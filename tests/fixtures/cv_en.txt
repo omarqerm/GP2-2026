@@ -1,0 +1,36 @@
+Jane Doe
+Senior Software Engineer | Amman, Jordan | jane.doe@example.com | +962 7 0000 0000
+
+PROFESSIONAL SUMMARY
+Backend engineer with 7 years of experience designing Python services, data pipelines and
+cloud infrastructure for HR technology and fintech products. Led a team of four engineers
+and cut API latency by 45% through caching and query optimisation.
+
+EXPERIENCE
+Senior Software Engineer, Nimbus HR Systems, Amman (2021 - present)
+- Designed a multi-tenant payroll API in FastAPI serving 300 enterprise customers
+- Introduced PostgreSQL partitioning and reduced monthly reporting time from 6 hours to 20 minutes
+- Mentored four engineers; ran the hiring loop for backend roles
+- Technologies: Python, FastAPI, PostgreSQL, Redis, Docker, Kubernetes, AWS, Terraform
+
+Software Engineer, Levant Payments, Amman (2018 - 2021)
+- Built transaction reconciliation services processing 2 million records per day
+- Migrated a Django monolith to containerised services on AWS ECS
+- Implemented PCI-DSS logging and audit controls
+- Technologies: Python, Django, Celery, RabbitMQ, MySQL, AWS
+
+Junior Developer, Petra Digital Agency, Amman (2017 - 2018)
+- Developed client websites and internal tools in PHP and JavaScript
+
+EDUCATION
+BSc Computer Science, University of Jordan, 2017
+
+SKILLS
+Python, SQL, FastAPI, Django, PostgreSQL, Redis, Docker, Kubernetes, AWS, Terraform,
+system design, data modelling, mentoring, technical writing
+
+CERTIFICATIONS
+AWS Certified Solutions Architect - Associate (2022)
+
+LANGUAGES
+Arabic (native), English (fluent)

@@ -1,0 +1,146 @@
+"""Turn uploaded bytes or raw text into a stored CV row (deduplicated by text hash)."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from dataclasses import dataclass
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from cv_agent.config import Settings
+from cv_agent.db.models import Cv
+from cv_agent.db.repositories import CvRepository
+from cv_agent.errors import PayloadTooLargeError, ValidationFailedError
+from cv_agent.ingestion import extractors, normalize
+
+log = logging.getLogger(__name__)
+EXTRACT_TIMEOUT_S = 45
+
+
+@dataclass
+class IngestResult:
+    cv: Cv
+    deduplicated: bool
+
+
+async def ingest_bytes(
+    session: AsyncSession,
+    settings: Settings,
+    *,
+    data: bytes,
+    filename: str | None,
+    declared_type: str | None,
+) -> IngestResult:
+    if len(data) > settings.max_upload_bytes:
+        raise PayloadTooLargeError(
+            f"File exceeds {settings.max_upload_mb} MB",
+            details={"limit_mb": settings.max_upload_mb},
+        )
+    if not data:
+        raise ValidationFailedError("Uploaded file is empty", code="empty_file")
+
+    kind = extractors.sniff_kind(data, filename, declared_type)
+    try:
+        doc = await asyncio.wait_for(
+            asyncio.to_thread(extractors.extract, data, kind), timeout=EXTRACT_TIMEOUT_S
+        )
+    except TimeoutError as exc:
+        raise ValidationFailedError(
+            "Text extraction timed out; the file may be malformed", code="extraction_timeout"
+        ) from exc
+    except Exception as exc:
+        log.warning("extraction failed", extra={"kind": kind, "error": str(exc)[:200]})
+        raise ValidationFailedError(
+            f"Could not read the {kind.upper()} file", code="extraction_failed"
+        ) from exc
+
+    return await _store(
+        session,
+        settings,
+        text=doc.text,
+        page_count=doc.page_count,
+        notes=doc.notes,
+        filename=filename,
+        content_type=doc.content_type,
+        size_bytes=len(data),
+        file_data=data if settings.store_original_files else None,
+    )
+
+
+async def ingest_text(
+    session: AsyncSession, settings: Settings, *, text: str, filename: str | None = None
+) -> IngestResult:
+    raw = text.encode("utf-8")
+    if len(raw) > settings.max_upload_bytes:
+        raise PayloadTooLargeError(f"Text exceeds {settings.max_upload_mb} MB")
+    return await _store(
+        session,
+        settings,
+        text=text,
+        page_count=None,
+        notes=[],
+        filename=filename,
+        content_type="text/plain",
+        size_bytes=len(raw),
+        file_data=None,
+    )
+
+
+async def _store(
+    session: AsyncSession,
+    settings: Settings,
+    *,
+    text: str,
+    page_count: int | None,
+    notes: list[str],
+    filename: str | None,
+    content_type: str,
+    size_bytes: int,
+    file_data: bytes | None,
+) -> IngestResult:
+    clean = normalize.normalize_text(text)
+    clean, truncated = normalize.truncate(clean, settings.max_cv_chars)
+    quality, quality_notes = normalize.assess_quality(clean, page_count=page_count)
+    all_notes = [*notes, *quality_notes]
+    if truncated:
+        all_notes.append(f"text truncated to {settings.max_cv_chars} characters")
+    if quality == "empty":
+        raise ValidationFailedError(
+            "No readable text found in the document. Scanned PDFs need OCR, which is not "
+            "supported yet; upload a text-based PDF, a DOCX, or paste the text.",
+            code="no_text",
+            details={"notes": all_notes},
+        )
+
+    repo = CvRepository(session)
+    sha = normalize.sha256_text(clean)
+    existing = await repo.get_by_hash(sha)
+    if existing is not None:
+        return IngestResult(cv=existing, deduplicated=True)
+
+    cv = await repo.create(
+        text_sha256=sha,
+        original_filename=(filename or None) and filename[:255],
+        content_type=content_type,
+        size_bytes=size_bytes,
+        file_data=file_data,
+        raw_text=clean,
+        char_count=len(clean),
+        page_count=page_count,
+        detected_script=normalize.detect_script(clean),
+        extraction_quality=quality,
+        extraction_notes="; ".join(all_notes) or None,
+        truncated=truncated,
+    )
+    log.info(
+        "cv ingested",
+        extra={
+            "cv_id": str(cv.id),
+            "content_type": content_type,
+            "chars": cv.char_count,
+            "script": cv.detected_script,
+            "quality": quality,
+        },
+    )
+    return IngestResult(cv=cv, deduplicated=False)
