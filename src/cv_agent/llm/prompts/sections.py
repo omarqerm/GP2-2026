@@ -80,11 +80,12 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "specific tool versions and vendor products are perishable."
         ),
         task=(
-            "For every meaningful skill in the profile, classify it as durable, evolving or "
-            "perishable, estimate its half-life in years, its current market relevance (0-100), "
-            "decay risk, one concrete refresh action and likely successor skills. Summarise the "
-            "portfolio as percentages and a median half-life, and state the methodology in two "
-            "sentences."
+            "Select the 8 to 15 most significant skills in the profile (merge near-duplicates, "
+            "skip spoken languages). For each, classify it as durable, evolving or perishable, "
+            "estimate its half-life in years, its current market relevance (0-100), decay risk, "
+            "one concrete refresh action (one sentence) and up to three successor skills. "
+            "Summarise the portfolio as percentages and a median half-life, and state the "
+            "methodology in two sentences. Keep every text field short."
         ),
     ),
     "interview_questions": SectionPrompt(
