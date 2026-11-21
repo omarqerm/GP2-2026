@@ -78,3 +78,11 @@ export interface StreamEvent {
   section?: string;
   data?: Json;
 }
+
+/** Client-side timing of one worker (a section, or 'profile'), from the SSE lifecycle events. */
+export interface WorkerTiming {
+  worker: number | null;
+  startedAt: number;
+  endedAt: number | null;
+  failed?: boolean;
+}

@@ -100,11 +100,11 @@
 
   <section class="content">
     @if (current(); as a) {
-      <app-analysis-view [analysis]="a" [events]="events()" [drafts]="drafts()" [elapsedMs]="elapsedMs()" />
+      <app-analysis-view [analysis]="a" [events]="events()" [drafts]="drafts()" [timings]="timings()" [elapsedMs]="elapsedMs()" />
     } @else {
       <div class="card empty">
         <h2>Nothing open</h2>
-        <p>Start a new analysis on the left or pick a recent one. A full run takes about a minute; each card fills in token by token while the agent writes it.</p>
+        <p>Start a new analysis on the left or pick a recent one. A full run takes about a minute; eight workers write the eight sections at the same time, token by token.</p>
       </div>
     }
   </section>

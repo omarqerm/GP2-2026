@@ -117,3 +117,26 @@ async def test_sections_run_in_parallel(cv_text: str) -> None:
     assert final["status"] == "completed"
     assert model.max_concurrent_seen >= 4
     assert elapsed < 1.2, f"sections appear sequential: {elapsed:.2f}s"
+
+
+async def test_each_section_has_its_own_worker_and_all_start_together(cv_text: str) -> None:
+    model, graph = make(FakeChatModel(delay_s=0.2))
+    markers: list[dict] = []
+    first_section_update: int | None = None
+    i = 0
+    async for mode, chunk in graph.astream(
+        state(cv_text), config=CFG, stream_mode=["custom", "updates"]
+    ):
+        i += 1
+        if mode == "custom":
+            markers.append({**chunk, "i": i})
+        elif first_section_update is None and any(k in SECTIONS for k in chunk):
+            first_section_update = i
+    started = [m for m in markers if m["type"] == "section_started"]
+    assert {m["section"] for m in started} == set(SECTIONS)
+    assert sorted(m["worker"] for m in started) == list(range(1, len(SECTIONS) + 1))
+    # every worker announced itself before the first section result came back
+    assert first_section_update is not None and max(m["i"] for m in started) < first_section_update
+    span = max(m["at"] for m in started) - min(m["at"] for m in started)
+    assert span < 0.1, f"workers did not start together: {span:.3f}s"
+    assert model.max_concurrent_seen == len(SECTIONS)

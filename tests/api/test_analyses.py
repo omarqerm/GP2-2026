@@ -138,6 +138,18 @@ async def _stream_scenario(client: AsyncClient, text: str) -> None:
         assert first_delta < done
     assert order.index("profile_delta") < order.index("profile_ready")
 
+    # one worker per section, all started before any section finished
+    started = [d for e, d in events if e == "section_started"]
+    assert {d["section"] for d in started} == set(SECTIONS)
+    assert sorted(d["data"]["worker"] for d in started) == list(range(1, len(SECTIONS) + 1))
+    last_start = max(i for i, e in enumerate(order) if e == "section_started")
+    first_done = min(i for i, e in enumerate(order) if e == "section_completed")
+    assert last_start < first_done
+    # profile_started fires the instant the run begins, which can be before this client
+    # subscribed; when it is seen it must precede the first profile token
+    if "profile_started" in order:
+        assert order.index("profile_started") < order.index("profile_delta")
+
     # streaming a finished analysis replays snapshot + terminal immediately
     async with client.stream("GET", acc["stream_url"], timeout=30) as resp:
         got = [line async for line in resp.aiter_lines() if line.startswith("event:")]

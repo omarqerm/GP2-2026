@@ -3,7 +3,13 @@
   <div class="line">
     <h3>{{ label() }}</h3>
     @if (streaming()) {
-      <span class="writing"><span class="pulse"></span> writing · {{ chars() | number }} chars</span>
+      <span class="writing">
+        <span class="pulse"></span>
+        @if (worker()) {
+          worker {{ worker() }} ·
+        }
+        writing · {{ chars() | number }} chars
+      </span>
     }
   </div>
 

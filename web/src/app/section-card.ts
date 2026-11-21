@@ -23,6 +23,7 @@ export class SectionCard {
   readonly payload = input.required<Json>();
   /** True while the payload is a partial document still being streamed by the agent. */
   readonly streaming = input(false);
+  readonly worker = input<number | null>(null);
   readonly chars = input(0);
   protected readonly dimensions = DIMENSIONS;
 

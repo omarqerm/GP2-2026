@@ -20,7 +20,39 @@
       @if (a().error) {
         <span class="error">{{ a().error }}</span>
       }
+      @if (overlap(); as o) {
+        <span class="muted">
+          · {{ o.n }} workers started within {{ o.spread | number }} ms · {{ o.sum }}s of work in {{ o.wall }}s wall-clock
+        </span>
+      }
     </div>
+    @if (lanes().length) {
+      <div class="lanes" aria-label="Workers timeline">
+        @for (l of lanes(); track l.key) {
+          <div class="lane">
+            <span class="lane-label">
+              @if (l.worker) {
+                <span class="w">{{ l.worker }}</span>
+              } @else {
+                <span class="w p">P</span>
+              }
+              {{ l.label }}
+            </span>
+            <div class="lane-track">
+              <div
+                class="lane-bar"
+                [class.live]="l.live"
+                [class.failed]="l.failed"
+                [style.left.%]="l.left"
+                [style.width.%]="l.width"
+                [title]="l.seconds + 's'"
+              ></div>
+            </div>
+            <span class="lane-time">{{ l.seconds }}s</span>
+          </div>
+        }
+      </div>
+    }
   </header>
 
   @if (profile(); as p) {
@@ -95,14 +127,22 @@
           [label]="s.label"
           [payload]="draft"
           [streaming]="true"
+          [worker]="lane(s.key)?.worker ?? null"
           [chars]="drafts()[s.key]?.length ?? 0"
         />
       } @else {
-        <section class="card pending">
-          <h3>{{ s.label }}</h3>
+        <section class="card pending" [class.streaming]="!!lane(s.key)">
+          <div class="line">
+            <h3>{{ s.label }}</h3>
+            @if (lane(s.key); as t) {
+              <span class="writing"><span class="pulse"></span> worker {{ t.worker }} · {{ sinceStart(s.key) }}s</span>
+            }
+          </div>
           <p class="muted">
             @if (drafts()[s.key]; as text) {
               <span class="spinner"></span> Writing… {{ text.length | number }} chars
+            } @else if (lane(s.key)) {
+              <span class="spinner"></span> Started, waiting for the first token…
             } @else if (isRunning()) {
               <span class="spinner"></span> Waiting for the profile…
             } @else {

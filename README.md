@@ -64,7 +64,7 @@ backend, never from the browser.
 | POST | `/v1/analyses` | upload and analyse in one call (multipart; options as form fields) |
 | POST | `/v1/analyses/text` | text and analyse in one call (JSON) |
 | GET | `/v1/analyses/{id}` | status, progress, profile and the sections finished so far |
-| GET | `/v1/analyses/{id}/stream` | Server-Sent Events: `snapshot`, `started`, `profile_delta`*, `profile_ready`, `section_delta`*, `section_completed` (with payload), `section_failed`, then `completed` / `partial` / `failed` |
+| GET | `/v1/analyses/{id}/stream` | Server-Sent Events: `snapshot`, `started`, `profile_started`, `profile_delta`*, `profile_ready`, `section_started` (with `worker`), `section_delta`*, `section_completed` (with payload), `section_failed`, then `completed` / `partial` / `failed` |
 | GET | `/v1/analyses?cv_id=&status=&limit=&cursor=` | list, newest first |
 | DELETE | `/v1/analyses/{id}` | delete one analysis |
 
@@ -74,6 +74,16 @@ to roughly ten events per second per section; `reset` is true when the model sta
 schema-repair round). Concatenate the deltas to get the JSON document the model is producing;
 the final `section_completed` payload is authoritative. The web front end parses the partial
 JSON on the fly and renders each card while it is being written.
+
+**Eight workers, one per section.** After the profile is extracted, LangGraph fans out to the
+eight section nodes in a single superstep; each runs as its own concurrent task with a fixed
+worker id (1 = professional summary … 8 = cognitive style), announced by `section_started`
+`{"worker": n, "at": <unix time>}`. Concurrency is bounded by `LLM_MAX_CONCURRENCY`, which
+defaults to at least eight for Anthropic so no worker ever queues behind another. For Ollama it
+defaults to 2 because a stock Ollama server answers one request at a time; raise it together with
+`OLLAMA_NUM_PARALLEL` on the server to get true eight-way parallelism there. The front end draws
+a workers timeline from these events. These are asyncio tasks, not OS threads: the work is
+network I/O, and threads would not add concurrency.
 
 Errors always look like `{"error": {"code": "...", "message": "...", "details": {...}, "request_id": "..."}}`,
 and every response carries an `X-Request-ID` header. Interactive docs live at `/docs` (hidden when
