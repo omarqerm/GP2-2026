@@ -1,8 +1,174 @@
 # CV Intelligence API
 
-A uv-managed FastAPI service with a LangGraph agent that turns a CV into eight analysis sections
-(professional summary, career field suggestions, improvement tips, career trajectory, skill
-half-life, interview questions, AI automation risk, cognitive style). LLM provider is switchable
-between Anthropic and Ollama. PostgreSQL stores CVs, analyses and LangGraph checkpoints.
+A uv-managed FastAPI service with a LangGraph agent that turns a CV into eight analysis sections:
+professional summary, career field suggestions, improvement tips, career trajectory, skill
+half-life, interview questions, AI automation risk and cognitive style. The LLM provider is
+switchable between **Anthropic** and **Ollama** (and a deterministic **fake** for tests and
+key-less development). PostgreSQL stores CVs, analyses and LangGraph checkpoints.
 
-Full documentation is written in Phase 8 of `PLAN.md`.
+```
+client ──► POST /v1/analyses ──► 202 {analysis_id}
+       ──► GET  /v1/analyses/{id}          (poll)        ┐   FastAPI ─► LangGraph graph
+       ──► GET  /v1/analyses/{id}/stream   (SSE events)  ┘   validate ─► extract_profile ─► 8 sections in parallel ─► aggregate
+```
+
+## Quick start
+
+Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (a Neon or local database),
+and either an Anthropic API key or a running Ollama server.
+
+```bash
+cp .env.example .env            # fill in API_KEYS, DATABASE_URL and a provider
+uv sync                         # creates .venv with Python 3.13 and all dependencies
+uv run alembic upgrade head     # application tables
+uv run cv-agent setup-checkpointer   # LangGraph checkpoint tables (once per database)
+uv run cv-agent doctor          # checks database, provider and checkpoint tables
+uv run cv-agent serve --reload  # http://localhost:8000/docs
+```
+
+Analyse a file without the API (useful for prompt work):
+
+```bash
+uv run cv-agent analyze path/to/cv.pdf
+uv run cv-agent analyze path/to/cv.docx --sections professional_summary improvement_tips --language ar
+uv run cv-agent analyze path/to/cv.txt --provider ollama
+```
+
+### Providers
+
+| `LLM_PROVIDER` | Needs | Notes |
+|---|---|---|
+| `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`) | Structured output via Anthropic JSON schema. Leave `LLM_TEMPERATURE` unset: Claude 5 models reject overrides. |
+| `ollama` | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `llama3.1:8b`) | Any model that supports JSON-schema output; 8B+ recommended. `LLM_MAX_CONCURRENCY` defaults to 2. |
+| `fake` | nothing | Returns packaged fixtures instantly. Used by the test suite and CI; `FAKE_DELAY_S` simulates latency. |
+
+A request can override the provider and model (`"provider": "ollama"`, `"model": "..."`), so a
+website can offer a fast and a quality tier from one deployment.
+
+## API
+
+All `/v1` routes require `X-API-Key: <key>` (or `Authorization: Bearer <key>`). Keys come from the
+comma-separated `API_KEYS` setting; rotate by adding the new key, deploying, then removing the old
+one. The key identifies the calling application, not an end user: call this API from your website's
+backend, never from the browser.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/healthz`, `/readyz` | liveness; readiness (database, optional provider ping) |
+| GET | `/v1/meta` | active provider, model, versions, section names |
+| POST | `/v1/cvs` | upload a PDF, DOCX, TXT or Markdown file (multipart `file`) |
+| POST | `/v1/cvs/text` | submit CV text as JSON |
+| GET | `/v1/cvs/{cv_id}` | metadata; `?include_text=true` adds the extracted text |
+| DELETE | `/v1/cvs/{cv_id}` | delete the CV, its analyses and their checkpoints |
+| POST | `/v1/cvs/{cv_id}/analyses` | start an analysis; body `{sections?, output_language?, provider?, model?}` |
+| POST | `/v1/analyses` | upload and analyse in one call (multipart; options as form fields) |
+| POST | `/v1/analyses/text` | text and analyse in one call (JSON) |
+| GET | `/v1/analyses/{id}` | status, progress, profile and the sections finished so far |
+| GET | `/v1/analyses/{id}/stream` | Server-Sent Events: `snapshot`, `started`, `profile_ready`, `section_completed` (with payload), `section_failed`, then `completed` / `partial` / `failed` |
+| GET | `/v1/analyses?cv_id=&status=&limit=&cursor=` | list, newest first |
+| DELETE | `/v1/analyses/{id}` | delete one analysis |
+
+Errors always look like `{"error": {"code": "...", "message": "...", "details": {...}, "request_id": "..."}}`,
+and every response carries an `X-Request-ID` header. Interactive docs live at `/docs` (hidden when
+`APP_ENV=prod` unless `EXPOSE_DOCS=true`). `docs/api.http` has ready-to-run requests.
+
+### Typical website flow
+
+1. `POST /v1/analyses` with the uploaded file → `202` with `analysis_id`, `poll_url`, `stream_url`.
+2. Open `stream_url` with `EventSource` (through your backend) and render each
+   `section_completed` payload as it arrives, or poll `poll_url` every two seconds.
+3. On the terminal event, `GET /v1/analyses/{id}` for the complete object.
+
+A full eight-section analysis takes roughly 60 to 120 seconds on Anthropic (about 40k input and
+20k output tokens for a two-page CV) and longer on CPU-only Ollama; the `sections` option lets you
+request a cheap subset first.
+
+### The eight sections
+
+Each section carries `confidence` (0 to 1) and `evidence` (short quotes from the CV).
+`automation_risk` and `cognitive_style` also carry a fixed `disclaimer`. The schemas are in
+`src/cv_agent/agent/schemas.py` and appear in the OpenAPI document.
+
+Prompts forbid inferring or using age, gender, ethnicity, religion, nationality, marital status,
+disability or appearance, and profile extraction drops those fields even when the CV contains them.
+
+## How it works
+
+- **Ingestion** (`src/cv_agent/ingestion/`): type sniffing by magic bytes, text extraction with
+  pdfplumber (pypdf fallback), python-docx (tables included) or plain text; normalisation,
+  Arabic/Latin script detection, a quality heuristic, and de-duplication by text hash.
+- **Agent** (`src/cv_agent/agent/`): a LangGraph `StateGraph`. `extract_profile` produces a
+  structured `CandidateProfile`; the requested sections then run **in parallel** in one superstep,
+  each as its own node with a Pydantic schema; `aggregate` computes `completed`, `partial` or
+  `failed`. A failing section records an error instead of failing the run.
+- **LLM layer** (`src/cv_agent/llm/`): one factory for all providers, a `StructuredCaller` that
+  enforces schemas, repairs one invalid response, limits concurrency with a semaphore, applies
+  timeouts and captures token usage.
+- **Jobs** (`src/cv_agent/jobs/`): the API returns `202` and an in-process task runs the graph.
+  Progress is persisted after every node and published to SSE subscribers. On SIGTERM the server
+  waits `JOB_SHUTDOWN_GRACE_S` for in-flight runs; on startup it resumes runs that a previous
+  process left behind from their LangGraph checkpoint (up to `JOB_MAX_ATTEMPTS`).
+- **Persistence**: SQLAlchemy 2 (async, psycopg 3) with Alembic migrations for `cvs` and
+  `analyses`; the LangGraph `AsyncPostgresSaver` uses the same database. Checkpoints are deleted
+  when an analysis completes (`CHECKPOINT_RETENTION=on_completion`) and kept for failed runs until
+  `cv-agent prune-checkpoints` removes them.
+
+### Operational notes
+
+- **Single process.** The job manager is in-process, so run one uvicorn worker per container and
+  scale by replicas. A Redis-backed worker queue is the upgrade path if you need more.
+- **Neon / PgBouncer.** Connections disable server-side prepared statements; migrations and
+  `setup-checkpointer` prefer `DATABASE_URL_DIRECT` when set.
+- **SSE behind proxies.** Streams send a ping every 15 s. Raise idle timeouts on load balancers
+  (AWS ALB defaults to 60 s), disable buffering on nginx (`proxy_buffering off`,
+  `X-Accel-Buffering: no`), and keep `--timeout-keep-alive` above the ping interval.
+- **Privacy.** CV text and model outputs are never logged. `DELETE` endpoints are hard deletes.
+  `CV_RETENTION_DAYS` plus `cv-agent purge-cvs` implements a retention policy.
+
+## Development
+
+```bash
+make lint        # ruff format --check + ruff check
+make fmt         # format and autofix
+make typecheck   # mypy
+make test-unit   # fast tests, no database
+make test        # everything (needs TEST_DATABASE_URL pointing at a throwaway database)
+LIVE_PROVIDER=anthropic uv run pytest tests/live   # one real structured call
+make fixtures    # regenerate tests/fixtures (synthetic English and Arabic CVs)
+uv run python scripts/make_fake_fixtures.py        # regenerate the fake provider's answers
+```
+
+Tests under `tests/api` and `tests/integration` run against `TEST_DATABASE_URL` and recreate the
+schema at session start, so point it at a database you can wipe. Everything else runs with the
+fake provider and an in-memory checkpointer.
+
+## Docker
+
+```bash
+docker build -t cv-agent-api .
+docker compose up --build            # Postgres + API on :8000 (runs migrations first)
+docker compose --profile ollama up   # adds an Ollama server; pull a model once:
+docker compose exec ollama ollama pull llama3.1:8b
+```
+
+The image is a multi-stage build (uv builder, `python:3.13-slim` runtime, non-root user). Set
+`APP_ENV=prod`, `API_KEYS`, `DATABASE_URL` and provider variables in the environment of your
+platform (ECS, Cloud Run, Kubernetes, Fly.io). Run `alembic upgrade head` and
+`cv-agent setup-checkpointer` as a release step.
+
+## Project layout
+
+```
+src/cv_agent/
+  main.py bootstrap.py cli.py config.py logging.py errors.py
+  api/        deps.py (auth, sessions) middleware.py router.py routes/ schemas/
+  ingestion/  extractors.py normalize.py service.py
+  llm/        factory.py structured_call.py fake.py fake_fixtures/ prompts/
+  agent/      schemas.py state.py nodes.py graph.py runner.py checkpointer.py local.py
+  db/         engine.py models.py repositories.py
+  jobs/       manager.py maintenance.py
+migrations/   Alembic
+tests/        unit/ agent/ api/ integration/ live/ fixtures/
+```
+
+See `PLAN.md` for the design decisions and phase history.

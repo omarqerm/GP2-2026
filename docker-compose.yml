@@ -1,0 +1,49 @@
+# Local stack: Postgres + API (+ optional Ollama with `--profile ollama`).
+# Copy .env.example to .env first; the api service reads it.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cv_agent
+      POSTGRES_PASSWORD: cv_agent
+      POSTGRES_DB: cv_agent
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cv_agent -d cv_agent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://cv_agent:cv_agent@db:5432/cv_agent
+    command: ["sh", "-c", "alembic upgrade head && cv-agent setup-checkpointer"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      DATABASE_URL: postgresql://cv_agent:cv_agent@db:5432/cv_agent
+      OLLAMA_BASE_URL: http://ollama:11434
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    stop_grace_period: 75s
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    ports: ["11434:11434"]
+    volumes: ["ollama:/root/.ollama"]
+    # pull the configured model once the server is up:  docker compose exec ollama ollama pull llama3.1:8b
+
+volumes:
+  pgdata:
+  ollama:
