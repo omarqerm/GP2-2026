@@ -1,0 +1,86 @@
+[project]
+name = "cv-agent-api"
+version = "0.1.0"
+description = "CV Intelligence API: a LangGraph agent served by FastAPI that turns a CV into eight career-analysis sections"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "python-multipart",
+    "pydantic",
+    "pydantic-settings",
+    "sqlalchemy[asyncio]",
+    "alembic",
+    "psycopg[binary,pool]",
+    "langgraph",
+    "langchain",
+    "langchain-core",
+    "langchain-anthropic",
+    "langchain-ollama",
+    "langgraph-checkpoint-postgres",
+    "pdfplumber",
+    "pypdf",
+    "python-docx",
+    "sse-starlette",
+    "slowapi",
+]
+
+[project.scripts]
+cv-agent = "cv_agent.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "pytest-cov",
+    "httpx",
+    "asgi-lifespan",
+    "ruff",
+    "mypy",
+    "reportlab",
+    "pre-commit",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.0,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "cv_agent"
+
+[tool.uv]
+required-version = ">=0.12,<0.14"
+exclude-newer = "7 days"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "SIM", "RUF"]
+ignore = ["RUF012", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+    "integration: needs a reachable Postgres (TEST_DATABASE_URL)",
+    "live: calls a real LLM provider (LIVE_PROVIDER=anthropic|ollama)",
+]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.mypy]
+python_version = "3.13"
+packages = ["cv_agent"]
+mypy_path = "src"
+strict = false
+ignore_missing_imports = true
+warn_unused_ignores = true
+no_implicit_optional = true
+check_untyped_defs = true
