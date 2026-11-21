@@ -21,6 +21,8 @@ export class App {
   protected readonly history = signal<Analysis[]>([]);
   protected readonly current = signal<Analysis | null>(null);
   protected readonly events = signal<string[]>([]);
+  /** Raw JSON text streamed so far per section (and 'profile'), cleared once each one completes. */
+  protected readonly drafts = signal<Record<string, string>>({});
 
   protected readonly mode = signal<'file' | 'text'>('file');
   protected readonly file = signal<File | null>(null);
@@ -129,6 +131,7 @@ export class App {
       if (TERMINAL.has(row.status)) {
         this.stopStream();
         this.events.set([]);
+        this.drafts.set({});
       } else {
         this.watch(id);
       }
@@ -155,6 +158,7 @@ export class App {
   private watch(id: string): void {
     this.stopStream();
     this.events.set([]);
+    this.drafts.set({});
     this.ticker = setInterval(() => this.now.set(Date.now()), 1000);
     this.closeStream = this.api.stream(
       id,
@@ -187,6 +191,15 @@ export class App {
     this.current.set(next);
   }
 
+  private dropDraft(key: string): void {
+    this.drafts.update((all) => {
+      if (!(key in all)) return all;
+      const next = { ...all };
+      delete next[key];
+      return next;
+    });
+  }
+
   private async refresh(id: string): Promise<void> {
     const row = await this.api.get(id);
     if (this.current()?.id === id) this.current.set(row);
@@ -194,8 +207,18 @@ export class App {
 
   private async onEvent(id: string, evt: StreamEvent): Promise<void> {
     if (this.current()?.id !== id) return;
-    this.log(evt.section ? `${evt.type} ${evt.section}` : evt.type);
     const a = this.current()!;
+    if (evt.type === 'section_delta' || evt.type === 'profile_delta') {
+      const key = evt.type === 'profile_delta' ? 'profile' : evt.section;
+      if (!key) return;
+      const d = evt.data ?? {};
+      this.drafts.update((all) => ({
+        ...all,
+        [key]: (d['reset'] ? '' : (all[key] ?? '')) + (d['delta'] ?? ''),
+      }));
+      return;
+    }
+    this.log(evt.section ? `${evt.type} ${evt.section}` : evt.type);
     switch (evt.type) {
       case 'snapshot': {
         const d = evt.data ?? {};
@@ -210,10 +233,12 @@ export class App {
         this.patch({ status: 'running', started_at: a.started_at ?? new Date().toISOString() });
         return;
       case 'profile_ready':
+        this.dropDraft('profile');
         await this.refresh(id);
         return;
       case 'section_completed':
         if (evt.section) {
+          this.dropDraft(evt.section);
           this.patch({
             result: { ...a.result, [evt.section]: evt.data?.['payload'] ?? {} },
             sections_completed: [...new Set([...a.sections_completed, evt.section])],
@@ -222,6 +247,7 @@ export class App {
         return;
       case 'section_failed':
         if (evt.section) {
+          this.dropDraft(evt.section);
           this.patch({
             sections_failed: { ...a.sections_failed, [evt.section]: evt.data?.['code'] ?? 'error' },
           });
@@ -231,6 +257,7 @@ export class App {
       case 'partial':
       case 'failed':
         this.stopStream();
+        this.drafts.set({});
         await this.refresh(id);
         await this.loadHistory();
         return;

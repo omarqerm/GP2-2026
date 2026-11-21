@@ -1,4 +1,4 @@
-import { JsonPipe, PercentPipe, TitleCasePipe } from '@angular/common';
+import { DecimalPipe, JsonPipe, PercentPipe, TitleCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Json } from './models';
 
@@ -13,7 +13,7 @@ const DIMENSIONS: [string, string, string][] = [
 /** Renders one of the eight analysis sections from its JSON payload. */
 @Component({
   selector: 'app-section-card',
-  imports: [JsonPipe, PercentPipe, TitleCasePipe],
+  imports: [DecimalPipe, JsonPipe, PercentPipe, TitleCasePipe],
   templateUrl: './section-card.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -21,6 +21,9 @@ export class SectionCard {
   readonly name = input.required<string>();
   readonly label = input.required<string>();
   readonly payload = input.required<Json>();
+  /** True while the payload is a partial document still being streamed by the agent. */
+  readonly streaming = input(false);
+  readonly chars = input(0);
   protected readonly dimensions = DIMENSIONS;
 
   /** Maps a -100..100 score to a 0..100 marker position. */

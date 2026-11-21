@@ -8,14 +8,14 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from importlib import resources
 from typing import Any
 
-from langchain_core.callbacks import CallbackManagerForLLMRun
+from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage
-from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
+from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from langchain_core.runnables import Runnable, RunnableLambda
 from pydantic import BaseModel, ValidationError
 
@@ -39,6 +39,7 @@ class FakeChatModel(BaseChatModel):
     fail_schemas: set[str] = set()
     invalid_once_schemas: set[str] = set()
     delay_s: float = 0.0
+    chunk_chars: int = 24  # size of the pieces the fake "types" when streaming
     usage_per_call: dict[str, int] = {"input_tokens": 120, "output_tokens": 80, "total_tokens": 200}
 
     # mutable counters, excluded from pydantic validation
@@ -68,29 +69,71 @@ class FakeChatModel(BaseChatModel):
         messages: list[BaseMessage],
         stop: list[str] | None = None,
         run_manager: CallbackManagerForLLMRun | None = None,
+        *,
+        text: str | None = None,
         **kwargs: Any,
     ) -> ChatResult:
-        msg = AIMessage(content="fake response", usage_metadata=dict(self.usage_per_call))
+        msg = AIMessage(
+            content=text if text is not None else "fake response",
+            usage_metadata=dict(self.usage_per_call),  # type: ignore[arg-type]
+        )
         return ChatResult(generations=[ChatGeneration(message=msg)])
+
+    async def _agenerate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        *,
+        text: str | None = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        if self.delay_s:
+            await asyncio.sleep(self.delay_s)
+        return self._generate(messages, stop, text=text)
+
+    async def _astream(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        *,
+        text: str | None = None,
+        **kwargs: Any,
+    ) -> AsyncIterator[ChatGenerationChunk]:
+        """Types the answer out in small pieces so token streaming can be exercised offline."""
+        full = text if text is not None else "fake response"
+        size = max(1, self.chunk_chars)
+        pieces = [full[i : i + size] for i in range(0, len(full), size)] or [""]
+        pause = self.delay_s / len(pieces) if self.delay_s else 0.0
+        for i, piece in enumerate(pieces):
+            if pause:
+                await asyncio.sleep(pause)
+            last = i == len(pieces) - 1
+            message = AIMessageChunk(
+                content=piece,
+                usage_metadata=dict(self.usage_per_call) if last else None,  # type: ignore[arg-type]
+            )
+            yield ChatGenerationChunk(message=message)
 
     def with_structured_output(
         self, schema: Any, *, include_raw: bool = False, **kwargs: Any
     ) -> Runnable[Any, Any]:
         name = getattr(schema, "__name__", str(schema))
 
-        async def _run(_: Any) -> Any:
+        async def _run(messages: Any, config: Any = None) -> Any:
             self._calls.append(name)
             self._active += 1
             self._max_active = max(self._max_active, self._active)
             try:
-                if self.delay_s:
-                    await asyncio.sleep(self.delay_s)
                 if name in self.fail_schemas:
+                    if self.delay_s:
+                        await asyncio.sleep(self.delay_s)
                     raise RuntimeError(f"fake provider failure for {name}")
-                raw = AIMessage(content="", usage_metadata=dict(self.usage_per_call))
                 if name in self.invalid_once_schemas and name not in self._invalid_served:
                     self._invalid_served.add(name)
-                    raw.content = '{"not": "valid"}'
+                    # goes through the chat model so tokens stream like a real answer would
+                    raw = await self.ainvoke(messages, config=config, text='{"not": "valid"}')
                     err: Exception | None
                     try:
                         schema.model_validate({"not": "valid"})
@@ -99,7 +142,8 @@ class FakeChatModel(BaseChatModel):
                         err = exc
                     return {"raw": raw, "parsed": None, "parsing_error": err}
                 payload = self.fixtures.get(name) or load_fixture(name)
-                raw.content = json.dumps(payload, ensure_ascii=False)
+                text = json.dumps(payload, ensure_ascii=False, indent=1)
+                raw = await self.ainvoke(messages, config=config, text=text)
                 parsed: Any = payload
                 parsing_error: Exception | None = None
                 if isinstance(schema, type) and issubclass(schema, BaseModel):

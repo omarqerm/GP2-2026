@@ -569,6 +569,14 @@ What exists now, and where it deviates from the plan above.
   graph per pair. Section-completed SSE events include the section payload.
 - `testcontainers` and `pre-commit` were left out of the dev group (no Docker; hooks optional).
 
+**Added after the plan (same day)**
+- `web/`: an Angular 22 front end (upload or paste, section picker, live cards, history) served
+  by the Angular dev server with a proxy that injects the API key.
+- Token streaming: the runner consumes LangGraph's `messages` stream mode and publishes
+  `profile_delta` / `section_delta` SSE events; the front end parses the partial JSON and renders
+  each card while the model writes it. The fake provider streams as well, so this is covered by
+  tests without a key.
+
 **Still on placeholders**
 - `CORS_ORIGINS` is the localhost defaults until the website origin is known.
 - The API key in `.env` is a generated development key; rotate it for any shared environment.

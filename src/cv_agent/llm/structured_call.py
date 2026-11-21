@@ -93,7 +93,12 @@ class StructuredCaller:
         async with self._semaphore:
             for attempt in range(1, max_repairs + 2):
                 try:
-                    out = await asyncio.wait_for(runnable.ainvoke(messages), timeout=self.timeout_s)
+                    # the attempt number rides on run metadata so token streams can tell a
+                    # repair round apart from the first answer
+                    out = await asyncio.wait_for(
+                        runnable.ainvoke(messages, config={"metadata": {"llm_attempt": attempt}}),
+                        timeout=self.timeout_s,
+                    )
                 except TimeoutError as exc:
                     raise LLMCallError(
                         f"{node}: provider call timed out after {self.timeout_s:.0f}s",
