@@ -35,8 +35,13 @@ cd web && npx ng build && npx ng test --watch=false  # front end build / unit te
 - **Request → job → graph.** Routes in `api/routes/analyses.py` create an `analyses` row, commit
   explicitly, then call `app.state.jobs.start(id)`. `jobs/manager.py` runs
   `agent/runner.py:AnalysisRunner.run` as an asyncio task. The runner streams the LangGraph graph
-  with `stream_mode="updates"` and is the only thing that writes progress to the row and publishes
-  SSE events; graph nodes (`agent/nodes.py`) only call the LLM and return state updates.
+  with `stream_mode=["updates", "messages"]` and is the only thing that writes progress to the
+  row and publishes SSE events; graph nodes (`agent/nodes.py`) only call the LLM and return state
+  updates. The `messages` mode makes LangGraph attach a streaming callback, which upgrades the
+  nodes' plain `ainvoke` calls to token streaming; the runner coalesces tokens per node into
+  `section_delta` / `profile_delta` events (`STREAM_FLUSH_CHARS` / `STREAM_FLUSH_S`). The
+  `StructuredCaller` tags each call with `llm_attempt` metadata so a repair round shows up as a
+  `reset` delta instead of garbage appended to the first answer.
 - **Graph shape** (`agent/graph.py`): `validate_input → extract_profile → [requested sections in
   parallel] → aggregate`. Section nodes catch `LLMCallError` and record it in `state["errors"]`
   so one failure yields `partial`, not a crash. `aggregate` decides `completed|partial|failed`.
@@ -62,8 +67,10 @@ cd web && npx ng build && npx ng test --watch=false  # front end build / unit te
 
 Angular 22, standalone + signals + zoneless, plain CSS, no router. `web/proxy.conf.mjs` maps
 `/api/*` to the API and injects the API key read from `../.env`, so the browser never holds it.
-`api.service.ts` wraps the endpoints and the SSE stream; `app.ts` owns all state (form,
-history, the open analysis, live events); `analysis-view` renders progress, profile and the
+`api.service.ts` wraps the endpoints and the SSE stream (every event name must be listed in its
+`EVENT_TYPES`, or `EventSource` silently drops it); `app.ts` owns all state (form, history, the
+open analysis, live events, per-section `drafts` of streamed JSON); `partial-json.ts` parses a
+half-written document so cards render while the model is still typing; `analysis-view` renders progress, profile and the
 grid; `section-card` renders each of the eight payloads with `@switch` on the section name.
 Adding a section to the API means adding it to `models.ts:SECTIONS` and a `@case` in
 `section-card.html`. Arabic output flips the analysis view to `dir="rtl"`.
@@ -79,6 +86,9 @@ Adding a section to the API means adding it to `models.ts:SECTIONS` and a `@case
   `agent/state.py`, a fixture via `scripts/make_fake_fixtures.py`.
 - Keep lists in schemas bounded in the prompt text (the skill half-life section overflowed the
   output budget once); `LLM_MAX_TOKENS` defaults to 8192.
+- The fake provider streams too (`FakeChatModel._astream`, `chunk_chars`), so SSE tests assert on
+  real deltas; `tests/api/test_analyses.py` uses a slower fake so the subscription exists before
+  the first token.
 - Provider names arrive as strings from requests: always coerce with `Provider(x)` before
   comparing to the enum.
 - `uv` is pinned to `>=0.12,<0.14` with a 7-day `exclude-newer` cooldown; `uv lock --check`

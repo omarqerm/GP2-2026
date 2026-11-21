@@ -4,9 +4,13 @@ import asyncio
 import json
 from pathlib import Path
 
-from httpx import AsyncClient
+from asgi_lifespan import LifespanManager
+from httpx import ASGITransport, AsyncClient
 
-from cv_agent.config import SECTIONS
+from cv_agent.config import SECTIONS, Settings
+from cv_agent.db.engine import Database
+from cv_agent.main import create_app
+from tests.conftest import TEST_API_KEY
 
 
 async def _wait_terminal(client: AsyncClient, analysis_id: str, max_wait: float = 60) -> dict:
@@ -70,8 +74,24 @@ async def test_subset_text_and_list(client: AsyncClient, fixture_path: Path) -> 
     assert ids == {acc["analysis_id"], second["id"]}
 
 
-async def test_stream_emits_progress_then_terminal(client: AsyncClient, fixture_path: Path) -> None:
+async def test_stream_emits_progress_then_terminal(
+    settings: Settings, db: Database, fixture_path: Path
+) -> None:
+    # a slower fake so the subscription is in place before the first tokens are produced
+    slow = create_app(settings.model_copy(update={"fake_delay_s": 0.6}))
     text = (fixture_path / "cv_en.txt").read_text(encoding="utf-8")
+    async with (
+        LifespanManager(slow, startup_timeout=60, shutdown_timeout=30),
+        AsyncClient(
+            transport=ASGITransport(app=slow),
+            base_url="http://test",
+            headers={"X-API-Key": TEST_API_KEY},
+        ) as client,
+    ):
+        await _stream_scenario(client, text)
+
+
+async def _stream_scenario(client: AsyncClient, text: str) -> None:
     r = await client.post("/v1/analyses/text", json={"text": text})
     acc = r.json()
     events: list[tuple[str, dict]] = []
@@ -91,6 +111,32 @@ async def test_stream_emits_progress_then_terminal(client: AsyncClient, fixture_
     completed = [d for e, d in events if e == "section_completed"]
     assert {d["section"] for d in completed} <= set(SECTIONS)
     assert completed and "payload" in completed[0]["data"]
+
+    # LLM tokens arrive as coalesced deltas before each section completes, and the deltas
+    # for a section concatenate to the exact JSON document the model produced
+    deltas = [d for e, d in events if e == "section_delta"]
+    assert deltas, "expected section_delta events from token streaming"
+    assert any(e == "profile_delta" for e, _ in events)
+    streamed: dict[str, str] = {}
+    for d in deltas:
+        sec = d["section"]
+        streamed[sec] = ("" if d["data"]["reset"] else streamed.get(sec, "")) + d["data"]["delta"]
+        assert d["data"]["chars"] == len(streamed[sec])
+    order = [e for e, _ in events]
+    for d in completed:
+        sec = d["section"]
+        document = json.loads(streamed[sec])
+        payload = d["data"]["payload"]  # validated model dump, plus disclaimers on two sections
+        assert set(document) <= set(payload)
+        assert all(payload[k] == v for k, v in document.items())
+        first_delta = next(
+            i for i, (e, x) in enumerate(events) if e == "section_delta" and x["section"] == sec
+        )
+        done = next(
+            i for i, (e, x) in enumerate(events) if e == "section_completed" and x["section"] == sec
+        )
+        assert first_delta < done
+    assert order.index("profile_delta") < order.index("profile_ready")
 
     # streaming a finished analysis replays snapshot + terminal immediately
     async with client.stream("GET", acc["stream_url"], timeout=30) as resp:

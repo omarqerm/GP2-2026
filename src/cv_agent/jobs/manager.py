@@ -93,7 +93,7 @@ class JobManager:
 
     # ------------------------------------------------------------------ events
     def subscribe(self, analysis_id: uuid.UUID | str) -> asyncio.Queue[dict[str, Any]]:
-        q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=256)
+        q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=4096)  # token deltas are chatty
         self._subscribers.setdefault(str(analysis_id), set()).add(q)
         return q
 

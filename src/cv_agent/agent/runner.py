@@ -28,11 +28,27 @@ EventHandler = Callable[["ProgressEvent"], Awaitable[None]]
 CheckpointCleaner = Callable[[list[str]], Awaitable[None]]
 GraphResolver = Callable[[str | None, str | None], Any]
 
+STREAMING_NODES = (*SECTIONS, "extract_profile")
+STREAM_FLUSH_CHARS = 48  # coalesce LLM tokens into deltas of at least this size ...
+STREAM_FLUSH_S = 0.12  # ... or this often, whichever comes first
+
+
+@dataclass
+class _NodeStream:
+    """Accumulated LLM output for one node during a run (one JSON document per LLM call)."""
+
+    attempt: int = 1
+    text: str = ""
+    pending: str = ""
+    last_flush: float = 0.0
+
 
 @dataclass
 class ProgressEvent:
     analysis_id: str
-    type: str  # started|profile_ready|section_completed|section_failed|completed|partial|failed
+    # started | profile_delta | profile_ready | section_delta | section_completed | section_failed
+    # | completed | partial | failed
+    type: str
     section: str | None = None
     data: dict[str, Any] = field(default_factory=dict)
 
@@ -131,8 +147,15 @@ class AnalysisRunner:
                     log.exception("could not read checkpoint; starting fresh")
             await self._emit(ProgressEvent(aid, "started", data={"resumed": graph_input is None}))
 
-            async for chunk in graph.astream(graph_input, config=config, stream_mode="updates"):
+            streams: dict[str, _NodeStream] = {}
+            async for mode, chunk in graph.astream(
+                graph_input, config=config, stream_mode=["updates", "messages"]
+            ):
+                if mode == "messages":
+                    await self._handle_token(aid, chunk, streams)
+                    continue
                 for node_name, update in (chunk or {}).items():
+                    await self._flush_stream(aid, node_name, streams)
                     await self._handle_update(analysis_id, aid, node_name, update or {})
                     if node_name == "aggregate":
                         final_status = AnalysisStatus(update.get("status", "failed"))
@@ -178,6 +201,47 @@ class AnalysisRunner:
         log.info("analysis finished", extra={"status": final_status.value, "ms": duration_ms})
         return final_status
 
+    async def _handle_token(self, aid: str, chunk: Any, streams: dict[str, _NodeStream]) -> None:
+        """Forward LLM tokens from `stream_mode="messages"` as coalesced text deltas."""
+        try:
+            message, meta = chunk
+        except (TypeError, ValueError):
+            return
+        node = (meta or {}).get("langgraph_node")
+        if node not in STREAMING_NODES:
+            return
+        text = _chunk_text(message)
+        if not text:
+            return
+        st = streams.setdefault(node, _NodeStream())
+        attempt = int((meta or {}).get("llm_attempt") or 1)
+        reset = False
+        if attempt != st.attempt:  # a repair round: the model starts a new document
+            st.attempt, st.text, st.pending, reset = attempt, "", "", True
+        st.text += text
+        st.pending += text
+        now = time.monotonic()
+        if reset or len(st.pending) >= STREAM_FLUSH_CHARS or now - st.last_flush >= STREAM_FLUSH_S:
+            await self._flush_stream(aid, node, streams, reset=reset)
+
+    async def _flush_stream(
+        self, aid: str, node: str, streams: dict[str, _NodeStream], *, reset: bool = False
+    ) -> None:
+        st = streams.get(node)
+        if st is None or not st.pending:
+            return
+        delta, st.pending = st.pending, ""
+        st.last_flush = time.monotonic()
+        is_profile = node == "extract_profile"
+        await self._emit(
+            ProgressEvent(
+                aid,
+                "profile_delta" if is_profile else "section_delta",
+                section=None if is_profile else node,
+                data={"delta": delta, "chars": len(st.text), "reset": reset},
+            )
+        )
+
     async def _handle_update(
         self, analysis_id: uuid.UUID, aid: str, node_name: str, update: dict[str, Any]
     ) -> None:
@@ -218,3 +282,23 @@ class AnalysisRunner:
         if row.profile is None:
             return "profile extraction failed; see sections_failed"
         return "all requested sections failed" if row.sections_failed else None
+
+
+def _chunk_text(message: Any) -> str:
+    """Text carried by one streamed message chunk, whatever the provider's content shape."""
+    content = getattr(message, "content", "")
+    if isinstance(content, str):
+        return content
+    parts: list[str] = []
+    for block in content or ():
+        if isinstance(block, str):
+            parts.append(block)
+        elif isinstance(block, dict):
+            if block.get("type") == "text":
+                parts.append(str(block.get("text") or ""))
+            elif "partial_json" in block:
+                parts.append(str(block.get("partial_json") or ""))
+    if not parts:
+        for tc in getattr(message, "tool_call_chunks", None) or ():
+            parts.append(str(tc.get("args") or ""))
+    return "".join(parts)

@@ -1,6 +1,11 @@
 @let p = payload();
-<section class="card section" [attr.data-section]="name()">
-  <h3>{{ label() }}</h3>
+<section class="card section" [attr.data-section]="name()" [class.streaming]="streaming()">
+  <div class="line">
+    <h3>{{ label() }}</h3>
+    @if (streaming()) {
+      <span class="writing"><span class="pulse"></span> writing · {{ chars() | number }} chars</span>
+    }
+  </div>
 
   @switch (name()) {
     @case ('professional_summary') {
@@ -114,7 +119,7 @@
       @for (path of p['five_year_paths']; track $index) {
         <div class="item">
           <strong>{{ path.path_name }}</strong>
-          <p class="path">{{ path.steps.join(' → ') }}</p>
+          <p class="path">{{ path.steps?.join(' → ') }}</p>
           <p class="muted small">{{ path.note }}</p>
         </div>
       }
@@ -139,7 +144,7 @@
     }
 
     @case ('skill_half_life') {
-      @let ps = p['portfolio_summary'];
+      @let ps = p['portfolio_summary'] ?? {};
       <div class="stack">
         <div class="seg durable" [style.width.%]="ps.durable_pct" title="durable"></div>
         <div class="seg evolving" [style.width.%]="ps.evolving_pct" title="evolving"></div>
@@ -248,14 +253,16 @@
     }
 
     @case ('cognitive_style') {
-      <p class="callout">{{ p['dominant_style'] | titlecase }}</p>
+      <p class="callout">{{ (p['dominant_style'] ?? '') | titlecase }}</p>
       @for (d of dimensions; track d[0]) {
-        @let dim = p['dimensions'][d[0]];
-        <div class="dimension">
-          <span class="pole">{{ d[1] }}</span>
-          <div class="track"><span class="marker" [style.left.%]="pos(dim.score)"></span></div>
-          <span class="pole end">{{ d[2] }}</span>
-        </div>
+        @let dim = p['dimensions']?.[d[0]];
+        @if (dim?.score != null) {
+          <div class="dimension">
+            <span class="pole">{{ d[1] }}</span>
+            <div class="track"><span class="marker" [style.left.%]="pos(dim.score)"></span></div>
+            <span class="pole end">{{ d[2] }}</span>
+          </div>
+        }
       }
       <p>{{ p['communication_style'] }}</p>
       <div class="two">
@@ -284,10 +291,12 @@
   }
 
   <footer>
-    <div class="line small">
-      <span class="muted">confidence {{ p['confidence'] | percent }}</span>
-      <div class="bar inline"><div class="fill" [style.width.%]="p['confidence'] * 100"></div></div>
-    </div>
+    @if (p['confidence'] != null) {
+      <div class="line small">
+        <span class="muted">confidence {{ p['confidence'] | percent }}</span>
+        <div class="bar inline"><div class="fill" [style.width.%]="p['confidence'] * 100"></div></div>
+      </div>
+    }
     @if (p['evidence']?.length) {
       <details>
         <summary>Evidence from the CV ({{ p['evidence'].length }})</summary>

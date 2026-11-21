@@ -3,7 +3,7 @@
     <span class="logo">CV</span>
     <div>
       <h1>CV Intelligence</h1>
-      <p class="sub">Upload a CV and watch eight analyses arrive as the agent finishes them</p>
+      <p class="sub">Upload a CV and watch the agent write eight analyses in real time</p>
     </div>
   </div>
   <div class="apistate">
@@ -100,11 +100,11 @@
 
   <section class="content">
     @if (current(); as a) {
-      <app-analysis-view [analysis]="a" [events]="events()" [elapsedMs]="elapsedMs()" />
+      <app-analysis-view [analysis]="a" [events]="events()" [drafts]="drafts()" [elapsedMs]="elapsedMs()" />
     } @else {
       <div class="card empty">
         <h2>Nothing open</h2>
-        <p>Start a new analysis on the left or pick a recent one. A full run takes one to two minutes; sections render as soon as each one finishes.</p>
+        <p>Start a new analysis on the left or pick a recent one. A full run takes about a minute; each card fills in token by token while the agent writes it.</p>
       </div>
     }
   </section>

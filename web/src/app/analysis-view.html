@@ -7,6 +7,9 @@
       @if (tokens(); as t) {
         <span class="muted">{{ t | number }} tokens</span>
       }
+      @if (isRunning() && streamedChars()) {
+        <span class="writing"><span class="pulse"></span> streaming · {{ streamedChars() | number }} chars</span>
+      }
     </div>
     <div class="bar"><div class="fill" [style.width.%]="pct()"></div></div>
     <div class="line small">
@@ -20,26 +23,37 @@
     </div>
   </header>
 
-  @if (a().profile; as p) {
-    <section class="card profile">
-      <h2>{{ p['headline'] }}</h2>
+  @if (profile(); as p) {
+    <section class="card profile" [class.streaming]="profileStreaming()">
+      <div class="line">
+        <h2>{{ p['headline'] || 'Candidate profile' }}</h2>
+        @if (profileStreaming()) {
+          <span class="writing"><span class="pulse"></span> extracting</span>
+        }
+      </div>
       <div class="chips">
-        <span class="chip">{{ p['seniority'] }}</span>
+        @if (p['seniority']) {
+          <span class="chip">{{ p['seniority'] }}</span>
+        }
         @if (p['total_years_experience'] != null) {
           <span class="chip">{{ p['total_years_experience'] }} yrs</span>
         }
         @if (p['primary_domain']) {
           <span class="chip">{{ p['primary_domain'] }}</span>
         }
-        <span class="chip">CV language: {{ p['detected_language'] }}</span>
-        <span class="chip">extraction {{ p['extraction_confidence'] | percent }}</span>
+        @if (p['detected_language']) {
+          <span class="chip">CV language: {{ p['detected_language'] }}</span>
+        }
+        @if (p['extraction_confidence'] != null) {
+          <span class="chip">extraction {{ p['extraction_confidence'] | percent }}</span>
+        }
       </div>
       @if (topSkills().length) {
         <div class="chips skills">
           @for (s of topSkills(); track $index) {
-            <span class="chip soft" [title]="s.category + ' · ' + s.proficiency">{{ s.name }}</span>
+            <span class="chip soft" [title]="(s.category ?? '') + ' · ' + (s.proficiency ?? '')">{{ s.name }}</span>
           }
-          @if (p['skills'].length > 18) {
+          @if (p['skills']?.length > 18) {
             <span class="muted">+{{ p['skills'].length - 18 }} more</span>
           }
         </div>
@@ -56,7 +70,14 @@
       }
     </section>
   } @else if (isRunning()) {
-    <section class="card pending"><span class="spinner"></span> Extracting the candidate profile…</section>
+    <section class="card pending">
+      <span class="spinner"></span>
+      @if (drafts()['profile']) {
+        Extracting the candidate profile… {{ drafts()['profile'].length | number }} chars so far
+      } @else {
+        Extracting the candidate profile…
+      }
+    </section>
   }
 
   <div class="grid">
@@ -68,12 +89,22 @@
           <h3>{{ s.label }}</h3>
           <p class="error">Failed: {{ why }}</p>
         </section>
+      } @else if (parsed()[s.key]; as draft) {
+        <app-section-card
+          [name]="s.key"
+          [label]="s.label"
+          [payload]="draft"
+          [streaming]="true"
+          [chars]="drafts()[s.key]?.length ?? 0"
+        />
       } @else {
         <section class="card pending">
           <h3>{{ s.label }}</h3>
           <p class="muted">
-            @if (isRunning()) {
-              <span class="spinner"></span> Working…
+            @if (drafts()[s.key]; as text) {
+              <span class="spinner"></span> Writing… {{ text.length | number }} chars
+            } @else if (isRunning()) {
+              <span class="spinner"></span> Waiting for the profile…
             } @else {
               Not produced.
             }

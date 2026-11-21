@@ -3,10 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Accepted, Analysis, AnalysisList, AnalysisOptions, Meta, StreamEvent } from './models';
 
+/** Every named SSE event the API emits; EventSource only delivers names that have a listener. */
 const EVENT_TYPES = [
   'snapshot',
   'started',
+  'profile_delta',
   'profile_ready',
+  'section_delta',
   'section_completed',
   'section_failed',
   'completed',

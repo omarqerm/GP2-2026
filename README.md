@@ -64,9 +64,16 @@ backend, never from the browser.
 | POST | `/v1/analyses` | upload and analyse in one call (multipart; options as form fields) |
 | POST | `/v1/analyses/text` | text and analyse in one call (JSON) |
 | GET | `/v1/analyses/{id}` | status, progress, profile and the sections finished so far |
-| GET | `/v1/analyses/{id}/stream` | Server-Sent Events: `snapshot`, `started`, `profile_ready`, `section_completed` (with payload), `section_failed`, then `completed` / `partial` / `failed` |
+| GET | `/v1/analyses/{id}/stream` | Server-Sent Events: `snapshot`, `started`, `profile_delta`*, `profile_ready`, `section_delta`*, `section_completed` (with payload), `section_failed`, then `completed` / `partial` / `failed` |
 | GET | `/v1/analyses?cv_id=&status=&limit=&cursor=` | list, newest first |
 | DELETE | `/v1/analyses/{id}` | delete one analysis |
+
+\* **Token streaming.** The agent streams the model's output as it is written. `profile_delta`
+and `section_delta` carry `{"delta": "...", "chars": <total so far>, "reset": <bool>}`, coalesced
+to roughly ten events per second per section; `reset` is true when the model starts over (a
+schema-repair round). Concatenate the deltas to get the JSON document the model is producing;
+the final `section_completed` payload is authoritative. The web front end parses the partial
+JSON on the fly and renders each card while it is being written.
 
 Errors always look like `{"error": {"code": "...", "message": "...", "details": {...}, "request_id": "..."}}`,
 and every response carries an `X-Request-ID` header. Interactive docs live at `/docs` (hidden when
@@ -75,8 +82,9 @@ and every response carries an `X-Request-ID` header. Interactive docs live at `/
 ### Typical website flow
 
 1. `POST /v1/analyses` with the uploaded file → `202` with `analysis_id`, `poll_url`, `stream_url`.
-2. Open `stream_url` with `EventSource` (through your backend) and render each
-   `section_completed` payload as it arrives, or poll `poll_url` every two seconds.
+2. Open `stream_url` with `EventSource` (through your backend); render `section_delta` text as
+   it streams and replace it with the `section_completed` payload, or poll `poll_url` every two
+   seconds if you only need finished sections.
 3. On the terminal event, `GET /v1/analyses/{id}` for the complete object.
 
 A full eight-section analysis takes roughly 60 to 120 seconds on Anthropic (about 40k input and
@@ -104,8 +112,10 @@ disability or appearance, and profile extraction drops those fields even when th
 - **LLM layer** (`src/cv_agent/llm/`): one factory for all providers, a `StructuredCaller` that
   enforces schemas, repairs one invalid response, limits concurrency with a semaphore, applies
   timeouts and captures token usage.
-- **Jobs** (`src/cv_agent/jobs/`): the API returns `202` and an in-process task runs the graph.
-  Progress is persisted after every node and published to SSE subscribers. On SIGTERM the server
+- **Jobs** (`src/cv_agent/jobs/`): the API returns `202` and an in-process task runs the graph
+  with LangGraph's `updates` + `messages` stream modes, so every LLM token is observed as it is
+  produced. Progress is persisted after every node and published to SSE subscribers, tokens as
+  coalesced deltas. On SIGTERM the server
   waits `JOB_SHUTDOWN_GRACE_S` for in-flight runs; on startup it resumes runs that a previous
   process left behind from their LangGraph checkpoint (up to `JOB_MAX_ATTEMPTS`).
 - **Persistence**: SQLAlchemy 2 (async, psycopg 3) with Alembic migrations for `cvs` and
@@ -128,8 +138,8 @@ disability or appearance, and profile extraction drops those fields even when th
 ## Web front end
 
 `web/` is a small Angular app (standalone components, signals, no UI library) for trying the
-service: upload or paste a CV, pick sections and language, and watch the eight cards fill in
-live over the SSE stream. It also lists recent analyses and lets you reopen or delete them.
+service: upload or paste a CV, pick sections and language, and watch the eight cards being
+written token by token over the SSE stream. It also lists recent analyses and lets you reopen or delete them.
 
 ```bash
 make web-install      # once: cd web && npm ci
