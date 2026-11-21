@@ -1,0 +1,77 @@
+### CV Intelligence API examples (VS Code REST Client / JetBrains HTTP client)
+@base = http://localhost:8000
+@key = {{$dotenv API_KEYS}}
+
+### Liveness / readiness
+GET {{base}}/healthz
+
+###
+GET {{base}}/readyz
+
+### Active provider, model and section names
+GET {{base}}/v1/meta
+X-API-Key: {{key}}
+
+### Upload a CV file (PDF, DOCX, TXT, MD)
+POST {{base}}/v1/cvs
+X-API-Key: {{key}}
+Content-Type: multipart/form-data; boundary=----b
+
+------b
+Content-Disposition: form-data; name="file"; filename="cv_en.pdf"
+Content-Type: application/pdf
+
+< ../tests/fixtures/cv_en.pdf
+------b--
+
+### Submit CV text
+POST {{base}}/v1/cvs/text
+X-API-Key: {{key}}
+Content-Type: application/json
+
+{ "text": "Jane Doe\nSenior Software Engineer ...", "filename": "jane.txt" }
+
+### Start an analysis for a stored CV (subset of sections, Arabic output)
+# @name start
+POST {{base}}/v1/cvs/{{cv_id}}/analyses
+X-API-Key: {{key}}
+Content-Type: application/json
+
+{ "sections": ["professional_summary", "improvement_tips"], "output_language": "ar" }
+
+### One shot: upload and analyse (all sections)
+POST {{base}}/v1/analyses
+X-API-Key: {{key}}
+Content-Type: multipart/form-data; boundary=----b
+
+------b
+Content-Disposition: form-data; name="file"; filename="cv_en.pdf"
+Content-Type: application/pdf
+
+< ../tests/fixtures/cv_en.pdf
+------b
+Content-Disposition: form-data; name="sections"
+
+professional_summary,career_fields,interview_questions
+------b--
+
+### Poll
+GET {{base}}/v1/analyses/{{analysis_id}}
+X-API-Key: {{key}}
+
+### Stream progress (Server-Sent Events)
+GET {{base}}/v1/analyses/{{analysis_id}}/stream
+X-API-Key: {{key}}
+Accept: text/event-stream
+
+### List analyses for a CV
+GET {{base}}/v1/analyses?cv_id={{cv_id}}&limit=20
+X-API-Key: {{key}}
+
+### Delete an analysis / a CV (and everything derived from it)
+DELETE {{base}}/v1/analyses/{{analysis_id}}
+X-API-Key: {{key}}
+
+###
+DELETE {{base}}/v1/cvs/{{cv_id}}
+X-API-Key: {{key}}
