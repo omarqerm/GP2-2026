@@ -462,3 +462,82 @@ pre {
 .section .line h3 {
   margin: 0;
 }
+
+/* ---------- workers timeline */
+.lanes {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.6rem;
+  font-size: 0.78rem;
+}
+.lane {
+  display: grid;
+  grid-template-columns: 190px 1fr 42px;
+  align-items: center;
+  gap: 0.5rem;
+}
+.lane-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lane-label .w {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.7rem;
+}
+.lane-label .w.p {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.lane-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.lane-bar {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ok);
+  transition: width 0.3s linear;
+}
+.lane-bar.live {
+  background: var(--accent);
+  background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 35%), transparent);
+  background-size: 40% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+.lane-bar.failed {
+  background: var(--bad);
+}
+@keyframes shimmer {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}
+.lane-time {
+  text-align: end;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .lane {
+    grid-template-columns: 120px 1fr 38px;
+  }
+}

@@ -41,7 +41,14 @@ cd web && npx ng build && npx ng test --watch=false  # front end build / unit te
   nodes' plain `ainvoke` calls to token streaming; the runner coalesces tokens per node into
   `section_delta` / `profile_delta` events (`STREAM_FLUSH_CHARS` / `STREAM_FLUSH_S`). The
   `StructuredCaller` tags each call with `llm_attempt` metadata so a repair round shows up as a
-  `reset` delta instead of garbage appended to the first answer.
+  `reset` delta instead of garbage appended to the first answer. Nodes also write lifecycle
+  markers (`profile_started`, `section_started` with `worker`) to LangGraph's `custom` stream via
+  `get_stream_writer()`; `agent/nodes.py:WORKER_OF` fixes worker ids 1..8 to section names.
+- **Parallelism**: the eight section nodes are one LangGraph superstep, so they run as eight
+  concurrent asyncio tasks; `Settings.effective_llm_concurrency` keeps the semaphore at least
+  `len(SECTIONS)` for Anthropic/fake. `tests/agent/test_graph.py` asserts all eight start within
+  100 ms and reach `max_concurrent_seen == 8`. Do not "parallelise" further with threads: the
+  calls are network-bound and the checkpointer is asyncio-only.
 - **Graph shape** (`agent/graph.py`): `validate_input → extract_profile → [requested sections in
   parallel] → aggregate`. Section nodes catch `LLMCallError` and record it in `state["errors"]`
   so one failure yields `partial`, not a crash. `aggregate` decides `completed|partial|failed`.

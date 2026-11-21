@@ -577,6 +577,10 @@ What exists now, and where it deviates from the plan above.
   each card while the model writes it. The fake provider streams as well, so this is covered by
   tests without a key.
 
+- Explicit worker model: fixed worker ids per section, `section_started` / `profile_started`
+  markers on LangGraph's custom stream, a workers timeline in the UI. Measured on a real run:
+  all eight workers start within 1 ms, about 130 s of section work completes in about 32 s.
+
 **Still on placeholders**
 - `CORS_ORIGINS` is the localhost defaults until the website origin is known.
 - The API key in `.env` is a generated development key; rotate it for any shared environment.

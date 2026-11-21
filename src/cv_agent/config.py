@@ -115,9 +115,17 @@ class Settings(BaseSettings):
 
     @property
     def effective_llm_concurrency(self) -> int:
+        """Concurrent LLM calls per process: at least one worker per section, so the eight
+        section workers never queue behind each other. Ollama is the exception: a stock server
+        answers requests one at a time unless OLLAMA_NUM_PARALLEL is raised, so it defaults low."""
         if self.llm_max_concurrency:
             return self.llm_max_concurrency
-        return {Provider.anthropic: 8, Provider.ollama: 2, Provider.fake: 16}[self.llm_provider]
+        workers = len(SECTIONS)
+        return {
+            Provider.anthropic: workers,
+            Provider.ollama: 2,
+            Provider.fake: 2 * workers,
+        }[self.llm_provider]
 
     @property
     def max_upload_bytes(self) -> int:

@@ -2,7 +2,16 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { AnalysisView } from './analysis-view';
 import { ApiService, describeError } from './api.service';
-import { Analysis, Meta, OutputLanguage, SECTIONS, SectionKey, StreamEvent, TERMINAL } from './models';
+import {
+  Analysis,
+  Meta,
+  OutputLanguage,
+  SECTIONS,
+  SectionKey,
+  StreamEvent,
+  TERMINAL,
+  WorkerTiming,
+} from './models';
 
 @Component({
   selector: 'app-root',
@@ -23,6 +32,8 @@ export class App {
   protected readonly events = signal<string[]>([]);
   /** Raw JSON text streamed so far per section (and 'profile'), cleared once each one completes. */
   protected readonly drafts = signal<Record<string, string>>({});
+  /** When each worker started and finished (client clock), keyed by section or 'profile'. */
+  protected readonly timings = signal<Record<string, WorkerTiming>>({});
 
   protected readonly mode = signal<'file' | 'text'>('file');
   protected readonly file = signal<File | null>(null);
@@ -132,6 +143,7 @@ export class App {
         this.stopStream();
         this.events.set([]);
         this.drafts.set({});
+        this.timings.set({});
       } else {
         this.watch(id);
       }
@@ -159,6 +171,7 @@ export class App {
     this.stopStream();
     this.events.set([]);
     this.drafts.set({});
+    this.timings.set({});
     this.ticker = setInterval(() => this.now.set(Date.now()), 1000);
     this.closeStream = this.api.stream(
       id,
@@ -191,6 +204,20 @@ export class App {
     this.current.set(next);
   }
 
+  private markStart(key: string, worker: number | null): void {
+    this.timings.update((all) =>
+      key in all ? all : { ...all, [key]: { worker, startedAt: Date.now(), endedAt: null } },
+    );
+  }
+
+  private markEnd(key: string, failed = false): void {
+    this.timings.update((all) => {
+      const t = all[key];
+      if (!t || t.endedAt) return all;
+      return { ...all, [key]: { ...t, endedAt: Date.now(), failed } };
+    });
+  }
+
   private dropDraft(key: string): void {
     this.drafts.update((all) => {
       if (!(key in all)) return all;
@@ -211,6 +238,10 @@ export class App {
     if (evt.type === 'section_delta' || evt.type === 'profile_delta') {
       const key = evt.type === 'profile_delta' ? 'profile' : evt.section;
       if (!key) return;
+      if (!this.timings()[key]) {
+        const idx = SECTIONS.findIndex((s) => s.key === key);
+        this.markStart(key, idx >= 0 ? idx + 1 : null);
+      }
       const d = evt.data ?? {};
       this.drafts.update((all) => ({
         ...all,
@@ -218,8 +249,17 @@ export class App {
       }));
       return;
     }
-    this.log(evt.section ? `${evt.type} ${evt.section}` : evt.type);
+    const worker = evt.data?.['worker'];
+    this.log(
+      (evt.section ? `${evt.type} ${evt.section}` : evt.type) + (worker ? ` (worker ${worker})` : ''),
+    );
     switch (evt.type) {
+      case 'profile_started':
+        this.markStart('profile', null);
+        return;
+      case 'section_started':
+        if (evt.section) this.markStart(evt.section, typeof worker === 'number' ? worker : null);
+        return;
       case 'snapshot': {
         const d = evt.data ?? {};
         this.patch({
@@ -233,11 +273,13 @@ export class App {
         this.patch({ status: 'running', started_at: a.started_at ?? new Date().toISOString() });
         return;
       case 'profile_ready':
+        this.markEnd('profile');
         this.dropDraft('profile');
         await this.refresh(id);
         return;
       case 'section_completed':
         if (evt.section) {
+          this.markEnd(evt.section);
           this.dropDraft(evt.section);
           this.patch({
             result: { ...a.result, [evt.section]: evt.data?.['payload'] ?? {} },
@@ -247,6 +289,7 @@ export class App {
         return;
       case 'section_failed':
         if (evt.section) {
+          this.markEnd(evt.section, true);
           this.dropDraft(evt.section);
           this.patch({
             sections_failed: { ...a.sections_failed, [evt.section]: evt.data?.['code'] ?? 'error' },

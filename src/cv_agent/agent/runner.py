@@ -46,8 +46,8 @@ class _NodeStream:
 @dataclass
 class ProgressEvent:
     analysis_id: str
-    # started | profile_delta | profile_ready | section_delta | section_completed | section_failed
-    # | completed | partial | failed
+    # started | profile_started | profile_delta | profile_ready | section_started | section_delta
+    # | section_completed | section_failed | completed | partial | failed
     type: str
     section: str | None = None
     data: dict[str, Any] = field(default_factory=dict)
@@ -149,10 +149,13 @@ class AnalysisRunner:
 
             streams: dict[str, _NodeStream] = {}
             async for mode, chunk in graph.astream(
-                graph_input, config=config, stream_mode=["updates", "messages"]
+                graph_input, config=config, stream_mode=["updates", "messages", "custom"]
             ):
                 if mode == "messages":
                     await self._handle_token(aid, chunk, streams)
+                    continue
+                if mode == "custom":
+                    await self._handle_marker(aid, chunk)
                     continue
                 for node_name, update in (chunk or {}).items():
                     await self._flush_stream(aid, node_name, streams)
@@ -200,6 +203,16 @@ class AnalysisRunner:
                 log.exception("checkpoint cleanup failed")
         log.info("analysis finished", extra={"status": final_status.value, "ms": duration_ms})
         return final_status
+
+    async def _handle_marker(self, aid: str, chunk: Any) -> None:
+        """Lifecycle markers written by nodes: profile_started, section_started (with worker)."""
+        if not isinstance(chunk, dict) or chunk.get("type") not in (
+            "profile_started",
+            "section_started",
+        ):
+            return
+        data = {k: v for k, v in chunk.items() if k in ("worker", "at")}
+        await self._emit(ProgressEvent(aid, chunk["type"], section=chunk.get("section"), data=data))
 
     async def _handle_token(self, aid: str, chunk: Any, streams: dict[str, _NodeStream]) -> None:
         """Forward LLM tokens from `stream_mode="messages"` as coalesced text deltas."""

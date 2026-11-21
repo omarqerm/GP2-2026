@@ -7,8 +7,10 @@ import { Accepted, Analysis, AnalysisList, AnalysisOptions, Meta, StreamEvent } 
 const EVENT_TYPES = [
   'snapshot',
   'started',
+  'profile_started',
   'profile_delta',
   'profile_ready',
+  'section_started',
   'section_delta',
   'section_completed',
   'section_failed',

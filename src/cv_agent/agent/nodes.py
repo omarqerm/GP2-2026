@@ -5,8 +5,11 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any
+
+from langgraph.config import get_stream_writer
 
 from cv_agent.agent.schemas import SECTION_DISCLAIMERS, SECTION_SCHEMAS, CandidateProfile
 from cv_agent.agent.state import AgentState, NodeError, NodeUsage
@@ -17,6 +20,20 @@ from cv_agent.llm.prompts.sections import PROFILE_PROMPT, SECTION_PROMPTS
 from cv_agent.llm.structured_call import CallResult, StructuredCaller, wrap_cv
 
 log = logging.getLogger(__name__)
+
+# Fixed worker identity per section: worker 1 always writes the professional summary, worker 8
+# the cognitive style. The eight run as concurrent tasks in one LangGraph superstep.
+WORKER_OF: dict[str, int] = {name: i + 1 for i, name in enumerate(SECTIONS)}
+SECTION_WORKERS = len(SECTIONS)
+
+
+def _announce(event: dict[str, Any]) -> None:
+    """Publish a lifecycle marker on LangGraph's custom stream (a no-op outside streaming)."""
+    try:
+        get_stream_writer()({**event, "at": time.time()})
+    except Exception:  # never let telemetry break a node
+        log.debug("stream writer unavailable", exc_info=True)
+
 
 PROMPT_CV_CHARS = 20_000
 
@@ -63,6 +80,7 @@ class Nodes:
     # ------------------------------------------------------------------ extract_profile
     async def extract_profile(self, state: AgentState) -> dict[str, Any]:
         node = "extract_profile"
+        _announce({"type": "profile_started"})
         try:
             res = await self.caller.call(
                 CandidateProfile,
@@ -83,7 +101,11 @@ class Nodes:
         prompt = SECTION_PROMPTS[name]
         disclaimer = SECTION_DISCLAIMERS.get(name)
 
+        worker = WORKER_OF[name]
+
         async def _node(state: AgentState) -> dict[str, Any]:
+            _announce({"type": "section_started", "section": name, "worker": worker})
+            log.info("section worker started", extra={"section": name, "worker": worker})
             profile_json = json.dumps(state.get("profile") or {}, ensure_ascii=False)
             try:
                 res = await self.caller.call(
