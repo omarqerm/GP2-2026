@@ -1,0 +1,71 @@
+{
+  "confidence": 0.85,
+  "evidence": [
+    "multi-tenant payroll API",
+    "PostgreSQL partitioning",
+    "PCI-DSS logging"
+  ],
+  "suggestions": [
+    {
+      "field": "Platform / backend engineering leadership",
+      "fit_score": 92,
+      "rationale": "Seven years of backend delivery plus team leadership and hiring experience.",
+      "matching_skills": [
+        "Python",
+        "system design",
+        "mentoring"
+      ],
+      "missing_skills": [
+        "budgeting",
+        "roadmap ownership"
+      ],
+      "example_job_titles": [
+        "Staff Engineer",
+        "Engineering Manager",
+        "Platform Lead"
+      ],
+      "transition_difficulty": "low"
+    },
+    {
+      "field": "Data engineering",
+      "fit_score": 78,
+      "rationale": "Large-volume reconciliation pipelines and database optimisation work.",
+      "matching_skills": [
+        "PostgreSQL",
+        "Celery",
+        "data modelling"
+      ],
+      "missing_skills": [
+        "Spark",
+        "dbt",
+        "streaming systems"
+      ],
+      "example_job_titles": [
+        "Senior Data Engineer",
+        "Analytics Engineer"
+      ],
+      "transition_difficulty": "medium"
+    },
+    {
+      "field": "Solutions architecture",
+      "fit_score": 74,
+      "rationale": "AWS certification and migration leadership map directly onto architecture roles.",
+      "matching_skills": [
+        "AWS",
+        "Terraform",
+        "system design"
+      ],
+      "missing_skills": [
+        "pre-sales communication",
+        "multi-cloud"
+      ],
+      "example_job_titles": [
+        "Solutions Architect",
+        "Cloud Architect"
+      ],
+      "transition_difficulty": "medium"
+    }
+  ],
+  "best_fit": "Platform / backend engineering leadership",
+  "method_note": "Fit was judged on demonstrated outcomes and transferable skills in the CV, weighted toward recent roles."
+}

@@ -1,0 +1,119 @@
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import pytest
+from langgraph.checkpoint.memory import InMemorySaver
+
+from cv_agent.agent.graph import build_graph, initial_state
+from cv_agent.config import SECTIONS, Provider
+from cv_agent.llm.factory import ModelSpec
+from cv_agent.llm.fake import FakeChatModel
+from cv_agent.llm.structured_call import StructuredCaller
+
+
+def make(fake: FakeChatModel | None = None, **kw):
+    model = fake or FakeChatModel()
+    spec = ModelSpec(Provider.fake, "fake-v1", model, None)
+    caller = StructuredCaller(spec, max_concurrency=8, timeout_s=10)
+    return model, build_graph(caller, checkpointer=InMemorySaver(), **kw)
+
+
+def state(
+    text: str, sections: list[str] | None = None, language: str = "en", script: str = "latin"
+):
+    return initial_state(
+        analysis_id="t1",
+        cv_id="c1",
+        cv_text=text,
+        cv_script=script,
+        output_language=language,
+        requested_sections=sections or list(SECTIONS),
+    )
+
+
+CFG = {"configurable": {"thread_id": "t1"}}
+
+
+@pytest.fixture
+def cv_text(fixture_path: Path) -> str:
+    return (fixture_path / "cv_en.txt").read_text(encoding="utf-8")
+
+
+async def test_full_run_completes_all_sections(cv_text: str) -> None:
+    model, graph = make()
+    final = await graph.ainvoke(state(cv_text), config=CFG)
+    assert final["status"] == "completed"
+    assert final["profile"]["headline"]
+    for s in SECTIONS:
+        assert final[s], s
+    assert final["automation_risk"]["disclaimer"] and final["cognitive_style"]["disclaimer"]
+    assert final["usage_summary"]["totals"]["total_tokens"] == 200 * 9
+    assert set(final["usage_summary"]["per_node"]) == {"extract_profile", *SECTIONS}
+    assert model.calls.count("CandidateProfile") == 1 and len(model.calls) == 9
+    assert final["errors"] == []
+
+
+async def test_subset_only_runs_requested(cv_text: str) -> None:
+    model, graph = make()
+    final = await graph.ainvoke(
+        state(cv_text, sections=["professional_summary", "improvement_tips"]), config=CFG
+    )
+    assert final["status"] == "completed"
+    assert set(model.calls) == {"CandidateProfile", "ProfessionalSummary", "ImprovementTips"}
+    assert final.get("career_fields") is None and final["improvement_tips"]["overall_cv_score"]
+
+
+async def test_partial_when_one_section_fails(cv_text: str) -> None:
+    model, graph = make(FakeChatModel(fail_schemas={"SkillHalfLife"}))
+    final = await graph.ainvoke(state(cv_text), config=CFG)
+    assert final["status"] == "partial"
+    assert final["skill_half_life"] is None
+    assert [e["node"] for e in final["errors"]] == ["skill_half_life"]
+    assert final["errors"][0]["code"] == "llm_provider_error"
+    assert all(final[s] for s in SECTIONS if s != "skill_half_life")
+
+
+async def test_failed_when_profile_fails(cv_text: str) -> None:
+    model, graph = make(FakeChatModel(fail_schemas={"CandidateProfile"}))
+    final = await graph.ainvoke(state(cv_text), config=CFG)
+    assert final["status"] == "failed" and final["profile"] is None
+    assert model.calls == ["CandidateProfile"]
+    assert all(final.get(s) is None for s in SECTIONS)
+
+
+async def test_auto_language_follows_script(cv_text: str) -> None:
+    _, graph = make()
+    ar = await graph.ainvoke(state(cv_text, language="auto", script="arabic"), config=CFG)
+    assert ar["output_language"] == "ar"
+    _, graph = make()
+    en = await graph.ainvoke(state(cv_text, language="auto", script="latin"), config=CFG)
+    assert en["output_language"] == "en"
+
+
+async def test_empty_text_raises() -> None:
+    _, graph = make()
+    with pytest.raises(ValueError):
+        await graph.ainvoke(state("   "), config=CFG)
+
+
+async def test_resume_does_not_repeat_finished_nodes(cv_text: str) -> None:
+    model, graph = make(interrupt_before=["aggregate"])
+    first = await graph.ainvoke(state(cv_text), config=CFG)
+    assert "status" not in first and len(model.calls) == 9
+    snapshot = await graph.aget_state(CFG)
+    assert snapshot.next == ("aggregate",)
+    second = await graph.ainvoke(None, config=CFG)
+    assert second["status"] == "completed"
+    assert len(model.calls) == 9  # no LLM call repeated
+
+
+async def test_sections_run_in_parallel(cv_text: str) -> None:
+    model, graph = make(FakeChatModel(delay_s=0.2))
+    t0 = time.perf_counter()
+    final = await graph.ainvoke(state(cv_text), config=CFG)
+    elapsed = time.perf_counter() - t0
+    assert final["status"] == "completed"
+    assert model.max_concurrent_seen >= 4
+    assert elapsed < 1.2, f"sections appear sequential: {elapsed:.2f}s"
