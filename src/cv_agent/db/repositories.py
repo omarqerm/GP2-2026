@@ -1,0 +1,187 @@
+"""Repositories: thin, explicit data access. Callers own the session and the commit."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import cast, delete, func, select, update
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
+
+from cv_agent.db.models import Analysis, AnalysisStatus, Cv
+
+
+class CvRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.s = session
+
+    async def get(self, cv_id: uuid.UUID, *, include_deleted: bool = False) -> Cv | None:
+        stmt = select(Cv).where(Cv.id == cv_id)
+        if not include_deleted:
+            stmt = stmt.where(Cv.deleted_at.is_(None))
+        return (await self.s.execute(stmt)).scalar_one_or_none()
+
+    async def get_with_file(self, cv_id: uuid.UUID) -> Cv | None:
+        stmt = select(Cv).options(undefer(Cv.file_data)).where(Cv.id == cv_id)
+        return (await self.s.execute(stmt)).scalar_one_or_none()
+
+    async def get_by_hash(self, text_sha256: str) -> Cv | None:
+        stmt = select(Cv).where(Cv.text_sha256 == text_sha256, Cv.deleted_at.is_(None))
+        return (await self.s.execute(stmt)).scalar_one_or_none()
+
+    async def create(self, **fields: Any) -> Cv:
+        cv = Cv(**fields)
+        self.s.add(cv)
+        await self.s.flush()
+        return cv
+
+    async def soft_delete(self, cv_id: uuid.UUID) -> bool:
+        res = await self.s.execute(
+            update(Cv)
+            .where(Cv.id == cv_id, Cv.deleted_at.is_(None))
+            .values(deleted_at=func.now(), raw_text="", file_data=None)
+        )
+        return bool(res.rowcount)
+
+    async def hard_delete(self, cv_id: uuid.UUID) -> bool:
+        res = await self.s.execute(delete(Cv).where(Cv.id == cv_id))
+        return bool(res.rowcount)
+
+    async def purge(self, *, older_than_days: int) -> int:
+        """Hard-delete soft-deleted CVs and CVs older than the retention window."""
+        cutoff = datetime.now(UTC) - timedelta(days=older_than_days)
+        res = await self.s.execute(
+            delete(Cv).where((Cv.deleted_at.is_not(None)) | (Cv.created_at < cutoff))
+        )
+        return int(res.rowcount or 0)
+
+
+class AnalysisRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.s = session
+
+    async def create(
+        self,
+        *,
+        cv_id: uuid.UUID,
+        requested_sections: list[str],
+        provider: str,
+        model: str,
+        output_language: str,
+        pipeline_version: str,
+        prompt_version: str,
+    ) -> Analysis:
+        a = Analysis(
+            cv_id=cv_id,
+            requested_sections=list(requested_sections),
+            provider=provider,
+            model=model,
+            output_language=output_language,
+            pipeline_version=pipeline_version,
+            prompt_version=prompt_version,
+        )
+        self.s.add(a)
+        await self.s.flush()
+        return a
+
+    async def get(self, analysis_id: uuid.UUID) -> Analysis | None:
+        return (
+            await self.s.execute(select(Analysis).where(Analysis.id == analysis_id))
+        ).scalar_one_or_none()
+
+    async def list(
+        self,
+        *,
+        cv_id: uuid.UUID | None = None,
+        status: str | None = None,
+        limit: int = 20,
+        before: datetime | None = None,
+    ) -> list[Analysis]:
+        stmt = select(Analysis).order_by(Analysis.created_at.desc(), Analysis.id.desc())
+        if cv_id is not None:
+            stmt = stmt.where(Analysis.cv_id == cv_id)
+        if status is not None:
+            stmt = stmt.where(Analysis.status == status)
+        if before is not None:
+            stmt = stmt.where(Analysis.created_at < before)
+        return list((await self.s.execute(stmt.limit(limit))).scalars().all())
+
+    async def mark_running(self, analysis_id: uuid.UUID) -> None:
+        await self.s.execute(
+            update(Analysis)
+            .where(Analysis.id == analysis_id)
+            .values(
+                status=AnalysisStatus.running.value,
+                started_at=func.coalesce(Analysis.started_at, func.now()),
+                attempts=Analysis.attempts + 1,
+                error=None,
+            )
+        )
+
+    async def set_profile(self, analysis_id: uuid.UUID, profile: dict[str, Any]) -> None:
+        await self.s.execute(
+            update(Analysis).where(Analysis.id == analysis_id).values(profile=profile)
+        )
+
+    async def add_section(self, analysis_id: uuid.UUID, name: str, payload: dict[str, Any]) -> None:
+        """Atomic JSONB merge; idempotent on resume (array_remove then array_append)."""
+        await self.s.execute(
+            update(Analysis)
+            .where(Analysis.id == analysis_id)
+            .values(
+                result=Analysis.result.op("||")(cast({name: payload}, JSONB)),
+                sections_completed=func.array_append(
+                    func.array_remove(Analysis.sections_completed, name), name
+                ),
+                sections_failed=Analysis.sections_failed.op("-")(name),
+            )
+        )
+
+    async def add_section_failure(self, analysis_id: uuid.UUID, name: str, error: str) -> None:
+        await self.s.execute(
+            update(Analysis)
+            .where(Analysis.id == analysis_id)
+            .values(sections_failed=Analysis.sections_failed.op("||")(cast({name: error}, JSONB)))
+        )
+
+    async def finish(
+        self,
+        analysis_id: uuid.UUID,
+        *,
+        status: AnalysisStatus,
+        token_usage: dict[str, Any] | None = None,
+        duration_ms: int | None = None,
+        error: str | None = None,
+    ) -> None:
+        values: dict[str, Any] = {
+            "status": status.value,
+            "finished_at": func.now(),
+            "error": error,
+        }
+        if token_usage is not None:
+            values["token_usage"] = token_usage
+        if duration_ms is not None:
+            values["duration_ms"] = duration_ms
+        await self.s.execute(update(Analysis).where(Analysis.id == analysis_id).values(**values))
+
+    async def find_unfinished(self) -> list[Analysis]:
+        """Analyses left pending or running by a previous process."""
+        stmt = select(Analysis).where(
+            Analysis.status.in_([AnalysisStatus.pending.value, AnalysisStatus.running.value])
+        )
+        return list((await self.s.execute(stmt)).scalars().all())
+
+    async def finished_before(self, cutoff: datetime, *, limit: int = 1000) -> list[uuid.UUID]:
+        stmt = (
+            select(Analysis.id)
+            .where(Analysis.finished_at.is_not(None), Analysis.finished_at < cutoff)
+            .limit(limit)
+        )
+        return list((await self.s.execute(stmt)).scalars().all())
+
+    async def delete(self, analysis_id: uuid.UUID) -> bool:
+        res = await self.s.execute(delete(Analysis).where(Analysis.id == analysis_id))
+        return bool(res.rowcount)
