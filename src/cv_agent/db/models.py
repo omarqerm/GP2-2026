@@ -61,7 +61,7 @@ class Cv(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     analyses: Mapped[list[Analysis]] = relationship(
-        back_populates="cv", cascade="all, delete-orphan", passive_deletes=True
+        back_populates="cv", cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
     )
 
 
