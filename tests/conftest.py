@@ -73,6 +73,8 @@ def settings() -> Settings:
         api_keys=f"{TEST_API_KEY},test-key-2",
         database_url=TEST_DB_URL or "postgresql://unused:unused@localhost:5432/unused",
         llm_provider="fake",
+        anthropic_api_key=None,  # never let tests reach the real provider
+        rate_limit_analyses="",
         checkpointer="memory",
         store_original_files=True,
         job_shutdown_grace_s=5,

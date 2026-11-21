@@ -25,7 +25,7 @@ _FIXTURE_PACKAGE = "cv_agent.llm.fake_fixtures"
 def load_fixture(schema_name: str) -> dict[str, Any]:
     path = resources.files(_FIXTURE_PACKAGE).joinpath(f"{schema_name}.json")
     with path.open("r", encoding="utf-8") as fh:
-        return json.load(fh)  # type: ignore[no-any-return]
+        return json.load(fh)
 
 
 def available_fixtures() -> Iterator[str]:
@@ -70,7 +70,7 @@ class FakeChatModel(BaseChatModel):
         run_manager: CallbackManagerForLLMRun | None = None,
         **kwargs: Any,
     ) -> ChatResult:
-        msg = AIMessage(content="fake response", usage_metadata=dict(self.usage_per_call))  # type: ignore[arg-type]
+        msg = AIMessage(content="fake response", usage_metadata=dict(self.usage_per_call))
         return ChatResult(generations=[ChatGeneration(message=msg)])
 
     def with_structured_output(
@@ -87,7 +87,7 @@ class FakeChatModel(BaseChatModel):
                     await asyncio.sleep(self.delay_s)
                 if name in self.fail_schemas:
                     raise RuntimeError(f"fake provider failure for {name}")
-                raw = AIMessage(content="", usage_metadata=dict(self.usage_per_call))  # type: ignore[arg-type]
+                raw = AIMessage(content="", usage_metadata=dict(self.usage_per_call))
                 if name in self.invalid_once_schemas and name not in self._invalid_served:
                     self._invalid_served.add(name)
                     raw.content = '{"not": "valid"}'

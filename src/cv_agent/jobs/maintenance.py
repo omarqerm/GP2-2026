@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from cv_agent.config import Settings
@@ -51,6 +52,7 @@ async def prune_checkpoints(settings: Settings, *, older_than_days: int | None =
     days = settings.checkpoint_retention_days if older_than_days is None else older_than_days
     cutoff = datetime.now(UTC) - timedelta(days=days)
     db = Database(create_engine(settings))
+    ids: list[uuid.UUID] = []
     try:
         async with db.session() as s:
             ids = await AnalysisRepository(s).finished_before(cutoff)

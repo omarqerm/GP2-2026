@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from cv_agent import __version__
+from cv_agent.api import ratelimit
 from cv_agent.api.middleware import RequestContextMiddleware
 from cv_agent.api.router import api_v1, root_router
 from cv_agent.config import Settings, get_settings
@@ -59,6 +60,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
     app.state.settings = settings
+    ratelimit.configure(settings.rate_limit_analyses)
+    app.state.limiter = ratelimit.limiter
 
     app.add_middleware(
         CORSMiddleware,
@@ -90,6 +93,10 @@ def _register_error_handlers(app: FastAPI) -> None:
             details={"errors": exc.errors()},
         )
         return JSONResponse(status_code=422, content=err.envelope(request_id_var.get()))
+
+    from slowapi.errors import RateLimitExceeded
+
+    app.add_exception_handler(RateLimitExceeded, ratelimit.rate_limit_handler)
 
     @app.exception_handler(Exception)
     async def _unhandled(_: Request, exc: Exception) -> JSONResponse:

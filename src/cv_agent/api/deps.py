@@ -18,7 +18,7 @@ _bearer = HTTPBearer(auto_error=False, scheme_name="BearerApiKey")
 
 
 def get_app_settings(request: Request) -> Settings:
-    return request.app.state.settings  # type: ignore[no-any-return]
+    return request.app.state.settings
 
 
 async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:

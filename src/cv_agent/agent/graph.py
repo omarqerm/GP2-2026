@@ -26,7 +26,7 @@ def build_graph(
     builder.add_node("validate_input", nodes.validate_input)
     builder.add_node("extract_profile", nodes.extract_profile)
     for name in SECTIONS:
-        builder.add_node(name, nodes.section_node(name))
+        builder.add_node(name, nodes.section_node(name))  # type: ignore[arg-type]
     builder.add_node("aggregate", nodes.aggregate)
 
     builder.add_edge(START, "validate_input")

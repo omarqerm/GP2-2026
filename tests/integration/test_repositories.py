@@ -88,7 +88,7 @@ async def test_analysis_lifecycle_is_atomic_and_idempotent(db: Database) -> None
         assert row is not None and row.status == "completed" and row.finished_at is not None
         assert row.token_usage == {"total": 10} and row.duration_ms == 50
         assert await repo.find_unfinished() == []
-        listed = await repo.list(cv_id=cv_id)
+        listed = await repo.list_page(cv_id=cv_id)
         assert [x.id for x in listed] == [aid]
         assert await repo.delete(aid) is True
         assert await repo.get(aid) is None

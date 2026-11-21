@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     fake_delay_s: float = 0.0
     llm_timeout_s: int = 120
     llm_max_concurrency: int | None = None
-    llm_max_tokens: int = 4096
+    llm_max_tokens: int = 8192
     output_language: Literal["en", "ar", "auto"] = "en"
 
     # ingestion
@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     job_shutdown_grace_s: int = 60
     job_max_attempts: int = 3
     ready_check_provider: bool = False
+    rate_limit_analyses: str = "30/minute"  # empty string disables
 
     @field_validator("database_url", "database_url_direct")
     @classmethod
