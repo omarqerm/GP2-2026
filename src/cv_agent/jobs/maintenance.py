@@ -36,9 +36,8 @@ async def doctor(settings: Settings) -> int:
             from cv_agent.agent.checkpointer import checkpointer_tables_exist
 
             exists = await checkpointer_tables_exist(settings)
-            print(
-                f"checkpointer tables: {'ok' if exists else 'MISSING (run cv-agent setup-checkpointer)'}"
-            )
+            state = "ok" if exists else "MISSING (run cv-agent setup-checkpointer)"
+            print(f"checkpointer tables: {state}")
             ok = ok and exists
         except Exception as exc:
             print(f"checkpointer: check skipped ({type(exc).__name__})")

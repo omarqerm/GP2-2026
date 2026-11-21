@@ -1,0 +1,96 @@
+<article class="analysis" [attr.dir]="rtl() ? 'rtl' : 'ltr'">
+  <header class="card head">
+    <div class="line">
+      <span class="status" [attr.data-status]="a().status">{{ a().status }}</span>
+      <span class="muted">{{ a().provider }} · {{ a().model }} · {{ a().output_language }}</span>
+      <span class="muted" [class.live]="isRunning()">{{ timing() }}</span>
+      @if (tokens(); as t) {
+        <span class="muted">{{ t | number }} tokens</span>
+      }
+    </div>
+    <div class="bar"><div class="fill" [style.width.%]="pct()"></div></div>
+    <div class="line small">
+      <span>{{ a().progress.completed }} of {{ a().progress.total }} sections</span>
+      @if (a().progress.failed) {
+        <span class="error">{{ a().progress.failed }} failed</span>
+      }
+      @if (a().error) {
+        <span class="error">{{ a().error }}</span>
+      }
+    </div>
+  </header>
+
+  @if (a().profile; as p) {
+    <section class="card profile">
+      <h2>{{ p['headline'] }}</h2>
+      <div class="chips">
+        <span class="chip">{{ p['seniority'] }}</span>
+        @if (p['total_years_experience'] != null) {
+          <span class="chip">{{ p['total_years_experience'] }} yrs</span>
+        }
+        @if (p['primary_domain']) {
+          <span class="chip">{{ p['primary_domain'] }}</span>
+        }
+        <span class="chip">CV language: {{ p['detected_language'] }}</span>
+        <span class="chip">extraction {{ p['extraction_confidence'] | percent }}</span>
+      </div>
+      @if (topSkills().length) {
+        <div class="chips skills">
+          @for (s of topSkills(); track $index) {
+            <span class="chip soft" [title]="s.category + ' · ' + s.proficiency">{{ s.name }}</span>
+          }
+          @if (p['skills'].length > 18) {
+            <span class="muted">+{{ p['skills'].length - 18 }} more</span>
+          }
+        </div>
+      }
+      @if (p['gaps_and_inconsistencies']?.length) {
+        <details>
+          <summary>Gaps and inconsistencies ({{ p['gaps_and_inconsistencies'].length }})</summary>
+          <ul>
+            @for (g of p['gaps_and_inconsistencies']; track $index) {
+              <li>{{ g }}</li>
+            }
+          </ul>
+        </details>
+      }
+    </section>
+  } @else if (isRunning()) {
+    <section class="card pending"><span class="spinner"></span> Extracting the candidate profile…</section>
+  }
+
+  <div class="grid">
+    @for (s of ordered(); track s.key) {
+      @if (a().result[s.key]; as payload) {
+        <app-section-card [name]="s.key" [label]="s.label" [payload]="payload" />
+      } @else if (a().sections_failed[s.key]; as why) {
+        <section class="card failed">
+          <h3>{{ s.label }}</h3>
+          <p class="error">Failed: {{ why }}</p>
+        </section>
+      } @else {
+        <section class="card pending">
+          <h3>{{ s.label }}</h3>
+          <p class="muted">
+            @if (isRunning()) {
+              <span class="spinner"></span> Working…
+            } @else {
+              Not produced.
+            }
+          </p>
+        </section>
+      }
+    }
+  </div>
+
+  @if (events().length) {
+    <details class="card log">
+      <summary>Event log ({{ events().length }})</summary>
+      <ol>
+        @for (e of events(); track $index) {
+          <li>{{ e }}</li>
+        }
+      </ol>
+    </details>
+  }
+</article>

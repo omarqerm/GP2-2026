@@ -42,10 +42,10 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "on transferable skills, domain exposure and demonstrated outcomes, not aspiration."
         ),
         task=(
-            "Suggest 3 to 6 career fields for this candidate, best fit first. For each give a fit "
-            "score (0-100), a rationale grounded in the CV, matching skills, missing skills, 2 to 4 "
-            "example job titles and the transition difficulty. Name the single best fit and "
-            "explain the method in one or two sentences."
+            "Suggest 3 to 6 career fields for this candidate, best fit first. For each give a "
+            "fit score (0-100), a rationale grounded in the CV, matching skills, missing skills, "
+            "2 to 4 example job titles and the transition difficulty. Name the single best fit "
+            "and explain the method in one or two sentences."
         ),
     ),
     "improvement_tips": SectionPrompt(

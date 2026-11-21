@@ -9,8 +9,8 @@ from httpx import AsyncClient
 from cv_agent.config import SECTIONS
 
 
-async def _wait_terminal(client: AsyncClient, analysis_id: str, timeout: float = 60) -> dict:
-    deadline = asyncio.get_event_loop().time() + timeout
+async def _wait_terminal(client: AsyncClient, analysis_id: str, max_wait: float = 60) -> dict:
+    deadline = asyncio.get_event_loop().time() + max_wait
     while True:
         r = await client.get(f"/v1/analyses/{analysis_id}")
         assert r.status_code == 200, r.text

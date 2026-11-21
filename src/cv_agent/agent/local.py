@@ -24,7 +24,7 @@ async def analyze_file(
     output_language: str | None = None,
 ) -> dict[str, Any]:
     settings = get_settings()
-    data = path.read_bytes()
+    data = await asyncio.to_thread(path.read_bytes)
     kind = extractors.sniff_kind(data, path.name, None)
     doc = await asyncio.to_thread(extractors.extract, data, kind)
     text, _ = normalize.truncate(normalize.normalize_text(doc.text), settings.max_cv_chars)

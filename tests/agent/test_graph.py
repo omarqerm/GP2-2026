@@ -66,7 +66,7 @@ async def test_subset_only_runs_requested(cv_text: str) -> None:
 
 
 async def test_partial_when_one_section_fails(cv_text: str) -> None:
-    model, graph = make(FakeChatModel(fail_schemas={"SkillHalfLife"}))
+    _model, graph = make(FakeChatModel(fail_schemas={"SkillHalfLife"}))
     final = await graph.ainvoke(state(cv_text), config=CFG)
     assert final["status"] == "partial"
     assert final["skill_half_life"] is None

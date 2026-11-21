@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     expose_docs: bool | None = None
     api_keys: str = ""
-    cors_origins: str = "http://localhost:3000,http://localhost:5173"
+    cors_origins: str = "http://localhost:4200,http://localhost:3000,http://localhost:5173"
     host: str = "0.0.0.0"
     port: int = 8000
 

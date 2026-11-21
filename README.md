@@ -125,6 +125,26 @@ disability or appearance, and profile extraction drops those fields even when th
 - **Privacy.** CV text and model outputs are never logged. `DELETE` endpoints are hard deletes.
   `CV_RETENTION_DAYS` plus `cv-agent purge-cvs` implements a retention policy.
 
+## Web front end
+
+`web/` is a small Angular app (standalone components, signals, no UI library) for trying the
+service: upload or paste a CV, pick sections and language, and watch the eight cards fill in
+live over the SSE stream. It also lists recent analyses and lets you reopen or delete them.
+
+```bash
+make web-install      # once: cd web && npm ci
+make dev              # API on :8000 (terminal 1)
+make web              # Angular dev server on :4200 (terminal 2)
+open http://localhost:4200
+```
+
+The dev server proxies `/api/*` to the API and injects `X-API-Key` from the first key in
+`API_KEYS` (read from `.env`, then `web/.env`, then the environment; `API_URL` overrides the
+target). The browser never sees the key, which is the same shape a production deployment
+should have: serve the built app (`make web-build`, output in `web/dist/web/browser`) behind
+your website's backend or a reverse proxy that adds the key. The front end only needs the
+`/api` prefix to reach the API.
+
 ## Development
 
 ```bash
