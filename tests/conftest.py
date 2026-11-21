@@ -111,12 +111,15 @@ async def client(app):
     from asgi_lifespan import LifespanManager
     from httpx import ASGITransport, AsyncClient
 
-    async with LifespanManager(app, startup_timeout=60, shutdown_timeout=30), AsyncClient(
-        transport=ASGITransport(app=app),
-        base_url="http://test",
-        headers={"X-API-Key": TEST_API_KEY},
-        timeout=60,
-    ) as c:
+    async with (
+        LifespanManager(app, startup_timeout=60, shutdown_timeout=30),
+        AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers={"X-API-Key": TEST_API_KEY},
+            timeout=60,
+        ) as c,
+    ):
         yield c
 
 
@@ -125,6 +128,8 @@ async def anon_client(app):
     from asgi_lifespan import LifespanManager
     from httpx import ASGITransport, AsyncClient
 
-    async with LifespanManager(app, startup_timeout=60, shutdown_timeout=30):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-            yield c
+    async with (
+        LifespanManager(app, startup_timeout=60, shutdown_timeout=30),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c,
+    ):
+        yield c

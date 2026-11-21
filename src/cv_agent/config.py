@@ -53,7 +53,9 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1:8b"
     ollama_num_ctx: int = 16384
-    llm_temperature: float = 0.2
+    llm_temperature: float | None = None  # None = provider default (Claude 5 rejects overrides)
+    anthropic_structured_method: str | None = "json_schema"
+    fake_delay_s: float = 0.0
     llm_timeout_s: int = 120
     llm_max_concurrency: int | None = None
     llm_max_tokens: int = 4096

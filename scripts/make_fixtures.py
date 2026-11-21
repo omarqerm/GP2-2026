@@ -123,7 +123,7 @@ def write_pdf() -> None:
 
     def render(path: Path, text: str, font: str) -> None:
         c = canvas.Canvas(str(path), pagesize=A4)
-        width, height = A4
+        _, height = A4
         y = height - 50
         c.setFont(font, 10)
         for line in text.splitlines():
