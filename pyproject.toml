@@ -60,7 +60,7 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC", "SIM", "RUF"]
-ignore = ["RUF012", "B008"]
+ignore = ["RUF012", "B008", "RUF001", "RUF002", "RUF003"]  # RUF00x: Arabic/Unicode text is intentional
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
