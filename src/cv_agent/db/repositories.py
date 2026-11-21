@@ -92,7 +92,7 @@ class AnalysisRepository:
             await self.s.execute(select(Analysis).where(Analysis.id == analysis_id))
         ).scalar_one_or_none()
 
-    async def list(
+    async def list_page(
         self,
         *,
         cv_id: uuid.UUID | None = None,
@@ -184,4 +184,4 @@ class AnalysisRepository:
 
     async def delete(self, analysis_id: uuid.UUID) -> bool:
         res = await self.s.execute(delete(Analysis).where(Analysis.id == analysis_id))
-        return bool(res.rowcount)
+        return bool(res.rowcount)  # type: ignore[attr-defined]

@@ -44,7 +44,7 @@ async def setup_postgres_checkpointer(settings: Settings) -> None:
     from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
     async with await AsyncConnection.connect(settings.migration_url, **_CONN_KWARGS) as conn:
-        saver = AsyncPostgresSaver(conn)  # type: ignore[arg-type]
+        saver = AsyncPostgresSaver(conn)
         await saver.setup()
     log.info("checkpointer tables ready")
 
@@ -64,6 +64,6 @@ async def delete_threads(settings: Settings, thread_ids: list[str]) -> None:
     from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
     async with await AsyncConnection.connect(settings.psycopg_conninfo, **_CONN_KWARGS) as conn:
-        saver = AsyncPostgresSaver(conn)  # type: ignore[arg-type]
+        saver = AsyncPostgresSaver(conn)
         for tid in thread_ids:
             await saver.adelete_thread(tid)

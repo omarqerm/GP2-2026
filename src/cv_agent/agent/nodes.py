@@ -121,9 +121,10 @@ class Nodes:
         per_node: dict[str, Any] = {}
         totals = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
         for u in state.get("usage") or []:
-            per_node[u["node"]] = {k: v for k, v in u.items() if k != "node"}
+            entry: dict[str, Any] = dict(u)
+            per_node[str(entry.pop("node"))] = entry
             for key in totals:
-                totals[key] += int(u.get(key) or 0)
+                totals[key] += int(entry.get(key) or 0)
         return {"status": status, "usage_summary": {"per_node": per_node, "totals": totals}}
 
 

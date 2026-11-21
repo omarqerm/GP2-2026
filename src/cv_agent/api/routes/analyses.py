@@ -1,0 +1,305 @@
+"""Analysis endpoints: start, poll, stream, list, delete."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import uuid
+from datetime import datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, File, Form, Query, Request, Response, UploadFile, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from sse_starlette.sse import EventSourceResponse
+
+from cv_agent import PIPELINE_VERSION
+from cv_agent.api.deps import SessionDep, SettingsDep
+from cv_agent.api.ratelimit import analyses_limit, limiter
+from cv_agent.api.routes.cvs import read_upload_limited
+from cv_agent.api.schemas.analyses import (
+    AnalysisAccepted,
+    AnalysisList,
+    AnalysisOptions,
+    AnalysisOut,
+    AnalysisTextIn,
+)
+from cv_agent.api.schemas.common import ERROR_RESPONSES
+from cv_agent.config import SECTIONS, Settings
+from cv_agent.db.models import TERMINAL_STATUSES, Analysis
+from cv_agent.db.repositories import AnalysisRepository, CvRepository
+from cv_agent.errors import ConflictError, NotFoundError, ValidationFailedError
+from cv_agent.ingestion.service import ingest_bytes, ingest_text
+from cv_agent.llm.prompts.base import PROMPT_VERSION
+
+router = APIRouter(tags=["analyses"], responses=ERROR_RESPONSES)
+log = logging.getLogger(__name__)
+
+
+# ----------------------------------------------------------------------------- helpers
+def _parse_sections(raw: str | None) -> list[str] | None:
+    if not raw:
+        return None
+    items = [s.strip() for s in raw.split(",") if s.strip()]
+    bad = [s for s in items if s not in SECTIONS]
+    if bad:
+        raise ValidationFailedError(
+            "Unknown section name(s)", details={"unknown": bad, "allowed": list(SECTIONS)}
+        )
+    return items
+
+
+async def _create_and_start(
+    request: Request,
+    session: AsyncSession,
+    settings: Settings,
+    *,
+    cv_id: uuid.UUID,
+    options: AnalysisOptions,
+) -> Analysis:
+    provider = options.provider or settings.llm_provider.value
+    # resolve the model name through the registry so misconfiguration fails here, not in the job
+    graph_for = request.app.state.graph_for
+    graph_for(provider, options.model)
+    model_name = request.app.state.model_name_for(provider, options.model)
+
+    analysis = await AnalysisRepository(session).create(
+        cv_id=cv_id,
+        requested_sections=list(options.sections or SECTIONS),
+        provider=provider,
+        model=model_name,
+        output_language=options.output_language or settings.output_language,
+        pipeline_version=PIPELINE_VERSION,
+        prompt_version=PROMPT_VERSION,
+    )
+    await session.commit()  # the background task reads through its own connection
+    request.app.state.jobs.start(analysis.id)
+    return analysis
+
+
+def _accepted(analysis: Analysis, *, deduplicated: bool | None = None) -> AnalysisAccepted:
+    return AnalysisAccepted(
+        analysis_id=analysis.id,
+        cv_id=analysis.cv_id,
+        status=analysis.status,
+        poll_url=f"/v1/analyses/{analysis.id}",
+        stream_url=f"/v1/analyses/{analysis.id}/stream",
+        cv_deduplicated=deduplicated,
+    )
+
+
+def _accepted_response(response: Response, analysis: Analysis) -> None:
+    response.headers["Location"] = f"/v1/analyses/{analysis.id}"
+
+
+# ----------------------------------------------------------------------------- routes
+@router.post(
+    "/cvs/{cv_id}/analyses",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=AnalysisAccepted,
+    summary="Start an analysis of a stored CV",
+)
+@limiter.limit(analyses_limit)
+async def start_analysis(
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    settings: SettingsDep,
+    cv_id: uuid.UUID,
+    options: AnalysisOptions | None = None,
+) -> AnalysisAccepted:
+    cv = await CvRepository(session).get(cv_id)
+    if cv is None:
+        raise NotFoundError("CV not found")
+    analysis = await _create_and_start(
+        request, session, settings, cv_id=cv_id, options=options or AnalysisOptions()
+    )
+    _accepted_response(response, analysis)
+    return _accepted(analysis)
+
+
+@router.post(
+    "/analyses",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=AnalysisAccepted,
+    summary="Upload a CV file and start its analysis in one call",
+)
+@limiter.limit(analyses_limit)
+async def upload_and_analyze(
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    settings: SettingsDep,
+    file: Annotated[UploadFile, File()],
+    sections: Annotated[str | None, Form(description="Comma-separated subset of sections")] = None,
+    output_language: Annotated[str | None, Form()] = None,
+    provider: Annotated[str | None, Form()] = None,
+    model: Annotated[str | None, Form()] = None,
+) -> AnalysisAccepted:
+    options = AnalysisOptions.model_validate(
+        {
+            "sections": _parse_sections(sections),
+            "output_language": output_language or None,
+            "provider": provider or None,
+            "model": model or None,
+        }
+    )
+    data = await read_upload_limited(file, settings.max_upload_bytes)
+    ingested = await ingest_bytes(
+        session, settings, data=data, filename=file.filename, declared_type=file.content_type
+    )
+    analysis = await _create_and_start(
+        request, session, settings, cv_id=ingested.cv.id, options=options
+    )
+    _accepted_response(response, analysis)
+    return _accepted(analysis, deduplicated=ingested.deduplicated)
+
+
+@router.post(
+    "/analyses/text",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=AnalysisAccepted,
+    summary="Submit CV text and start its analysis in one call",
+)
+@limiter.limit(analyses_limit)
+async def text_and_analyze(
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    settings: SettingsDep,
+    body: AnalysisTextIn,
+) -> AnalysisAccepted:
+    ingested = await ingest_text(session, settings, text=body.text, filename=body.filename)
+    analysis = await _create_and_start(
+        request, session, settings, cv_id=ingested.cv.id, options=body
+    )
+    _accepted_response(response, analysis)
+    return _accepted(analysis, deduplicated=ingested.deduplicated)
+
+
+@router.get("/analyses", response_model=AnalysisList, summary="List analyses, newest first")
+async def list_analyses(
+    session: SessionDep,
+    cv_id: Annotated[uuid.UUID | None, Query()] = None,
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    cursor: Annotated[str | None, Query(description="created_at of the last item seen")] = None,
+) -> AnalysisList:
+    before = None
+    if cursor:
+        try:
+            before = datetime.fromisoformat(cursor)
+        except ValueError as exc:
+            raise ValidationFailedError("cursor must be an ISO-8601 timestamp") from exc
+    rows = await AnalysisRepository(session).list_page(
+        cv_id=cv_id, status=status_filter, limit=limit + 1, before=before
+    )
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    return AnalysisList(
+        items=[AnalysisOut.model_validate(r) for r in rows],
+        next_cursor=rows[-1].created_at.isoformat() if has_more and rows else None,
+    )
+
+
+@router.get(
+    "/analyses/{analysis_id}", response_model=AnalysisOut, summary="Get analysis status and results"
+)
+async def get_analysis(session: SessionDep, analysis_id: uuid.UUID) -> AnalysisOut:
+    row = await AnalysisRepository(session).get(analysis_id)
+    if row is None:
+        raise NotFoundError("Analysis not found")
+    return AnalysisOut.model_validate(row)
+
+
+@router.delete(
+    "/analyses/{analysis_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete an analysis and its checkpoints",
+)
+async def delete_analysis(
+    request: Request, session: SessionDep, analysis_id: uuid.UUID
+) -> Response:
+    if request.app.state.jobs.is_running(analysis_id):
+        raise ConflictError("Analysis is still running; wait for it to finish before deleting")
+    deleted = await AnalysisRepository(session).delete(analysis_id)
+    if not deleted:
+        raise NotFoundError("Analysis not found")
+    await request.app.state.delete_checkpoints([str(analysis_id)])
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/analyses/{analysis_id}/stream",
+    summary="Server-Sent Events: progress of an analysis",
+    response_class=EventSourceResponse,
+    responses={200: {"content": {"text/event-stream": {}}, "description": "SSE stream"}},
+)
+async def stream_analysis(
+    request: Request, session: SessionDep, analysis_id: uuid.UUID
+) -> EventSourceResponse:
+    repo = AnalysisRepository(session)
+    row = await repo.get(analysis_id)
+    if row is None:
+        raise NotFoundError("Analysis not found")
+    jobs = request.app.state.jobs
+    db = request.app.state.db
+
+    def snapshot(r: Analysis) -> dict[str, Any]:
+        return {
+            "analysis_id": str(r.id),
+            "type": "snapshot",
+            "data": {
+                "status": r.status,
+                "sections_completed": list(r.sections_completed or []),
+                "sections_failed": r.sections_failed or {},
+                "requested_sections": list(r.requested_sections or []),
+            },
+        }
+
+    async def generator():
+        yield {"event": "snapshot", "data": json.dumps(snapshot(row), ensure_ascii=False)}
+        if row.status in TERMINAL_STATUSES:
+            yield {
+                "event": row.status,
+                "data": json.dumps({"analysis_id": str(row.id), "type": row.status}),
+            }
+            return
+
+        q = jobs.subscribe(analysis_id)
+        try:
+            # the run may have finished between the snapshot and the subscription
+            async with db.session() as s:
+                fresh = await AnalysisRepository(s).get(analysis_id)
+            if fresh is not None and fresh.status in TERMINAL_STATUSES:
+                yield {
+                    "event": fresh.status,
+                    "data": json.dumps({"analysis_id": str(fresh.id), "type": fresh.status}),
+                }
+                return
+            while True:
+                try:
+                    evt = await asyncio.wait_for(q.get(), timeout=120)
+                except TimeoutError:
+                    # no progress for two minutes: check the row instead of hanging forever
+                    async with db.session() as s:
+                        current = await AnalysisRepository(s).get(analysis_id)
+                    if (
+                        current is None
+                        or current.status in TERMINAL_STATUSES
+                        or not jobs.is_running(analysis_id)
+                    ):
+                        final = current.status if current else "failed"
+                        yield {
+                            "event": final,
+                            "data": json.dumps({"analysis_id": str(analysis_id), "type": final}),
+                        }
+                        return
+                    continue
+                yield {"event": evt["type"], "data": json.dumps(evt, ensure_ascii=False)}
+                if evt["type"] in ("completed", "partial", "failed"):
+                    return
+        finally:
+            jobs.unsubscribe(analysis_id, q)
+
+    return EventSourceResponse(generator(), ping=15)

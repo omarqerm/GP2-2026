@@ -26,12 +26,13 @@ log = logging.getLogger(__name__)
 
 EventHandler = Callable[["ProgressEvent"], Awaitable[None]]
 CheckpointCleaner = Callable[[list[str]], Awaitable[None]]
+GraphResolver = Callable[[str | None, str | None], Any]
 
 
 @dataclass
 class ProgressEvent:
     analysis_id: str
-    type: str  # started | profile_ready | section_completed | section_failed | completed | partial | failed
+    type: str  # started|profile_ready|section_completed|section_failed|completed|partial|failed
     section: str | None = None
     data: dict[str, Any] = field(default_factory=dict)
 
@@ -49,13 +50,13 @@ class AnalysisRunner:
         self,
         *,
         db: Database,
-        graph: Any,
+        graph_for: GraphResolver,
         settings: Settings,
         on_event: EventHandler | None = None,
         delete_checkpoints: CheckpointCleaner | None = None,
     ) -> None:
         self.db = db
-        self.graph = graph
+        self.graph_for = graph_for
         self.settings = settings
         self.on_event = on_event
         self.delete_checkpoints = delete_checkpoints
@@ -91,6 +92,7 @@ class AnalysisRunner:
                 )
                 return AnalysisStatus.failed
             await AnalysisRepository(s).mark_running(analysis_id)
+            provider, model_name = analysis.provider, analysis.model
             requested = list(analysis.requested_sections or SECTIONS)
             fresh_state = initial_state(
                 analysis_id=aid,
@@ -113,25 +115,23 @@ class AnalysisRunner:
             "recursion_limit": 50,
         }
 
-        graph_input: Any = fresh_state
-        if resume:
-            try:
-                snapshot = await self.graph.aget_state(config)
-                if snapshot.next:
-                    graph_input = None
-                    log.info("resuming from checkpoint", extra={"next": list(snapshot.next)})
-            except Exception:
-                log.exception("could not read checkpoint; starting fresh")
-
-        await self._emit(ProgressEvent(aid, "started", data={"resumed": graph_input is None}))
-
         final_status = AnalysisStatus.failed
         usage_summary: dict[str, Any] = {}
         error_text: str | None = None
         try:
-            async for chunk in self.graph.astream(
-                graph_input, config=config, stream_mode="updates"
-            ):
+            graph = self.graph_for(provider, model_name)
+            graph_input: Any = fresh_state
+            if resume:
+                try:
+                    snapshot = await graph.aget_state(config)
+                    if snapshot.next:
+                        graph_input = None
+                        log.info("resuming from checkpoint", extra={"next": list(snapshot.next)})
+                except Exception:
+                    log.exception("could not read checkpoint; starting fresh")
+            await self._emit(ProgressEvent(aid, "started", data={"resumed": graph_input is None}))
+
+            async for chunk in graph.astream(graph_input, config=config, stream_mode="updates"):
                 for node_name, update in (chunk or {}).items():
                     await self._handle_update(analysis_id, aid, node_name, update or {})
                     if node_name == "aggregate":
@@ -193,7 +193,11 @@ class AnalysisRunner:
             if payload is not None:
                 async with self.db.session() as s:
                     await AnalysisRepository(s).add_section(analysis_id, node_name, payload)
-                await self._emit(ProgressEvent(aid, "section_completed", section=node_name))
+                await self._emit(
+                    ProgressEvent(
+                        aid, "section_completed", section=node_name, data={"payload": payload}
+                    )
+                )
             else:
                 errors = update.get("errors") or []
                 message = errors[-1]["message"] if errors else "unknown error"

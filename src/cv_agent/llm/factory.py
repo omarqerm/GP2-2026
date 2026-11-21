@@ -48,7 +48,7 @@ def build_chat_model(
         }
         if settings.llm_temperature is not None:
             kwargs["temperature"] = settings.llm_temperature
-        chat = ChatAnthropic(**kwargs)
+        chat: BaseChatModel = ChatAnthropic(**kwargs)
         return ModelSpec(prov, name, chat, structured_method=settings.anthropic_structured_method)
 
     if prov is Provider.ollama:
