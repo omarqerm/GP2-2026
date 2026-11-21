@@ -1,0 +1,56 @@
+{
+  "confidence": 0.88,
+  "evidence": [
+    "Developed client websites and internal tools in PHP and JavaScript"
+  ],
+  "overall_cv_score": 78,
+  "tips": [
+    {
+      "category": "impact",
+      "priority": "high",
+      "issue": "The Levant Payments role lists activities without business outcomes.",
+      "recommendation": "Add the measurable effect of the reconciliation and migration work.",
+      "example_before": "Built transaction reconciliation services processing 2 million records per day",
+      "example_after": "Built reconciliation services processing 2M records/day, cutting settlement discrepancies by 30% and manual review time by 10 hours a week"
+    },
+    {
+      "category": "keywords",
+      "priority": "high",
+      "issue": "No mention of observability, CI/CD or testing practice, which senior backend postings expect.",
+      "recommendation": "Add a short line on testing strategy, monitoring stack and deployment pipeline.",
+      "example_before": null,
+      "example_after": null
+    },
+    {
+      "category": "structure",
+      "priority": "medium",
+      "issue": "Skills are a flat comma list.",
+      "recommendation": "Group skills into languages, frameworks, data, cloud and leadership to help scanning.",
+      "example_before": null,
+      "example_after": null
+    },
+    {
+      "category": "content",
+      "priority": "medium",
+      "issue": "The junior role adds little and dilutes the senior narrative.",
+      "recommendation": "Compress it to one line or drop it.",
+      "example_before": null,
+      "example_after": null
+    },
+    {
+      "category": "formatting",
+      "priority": "low",
+      "issue": "Dates mix formats.",
+      "recommendation": "Use a consistent 'Mon YYYY - Mon YYYY' format throughout.",
+      "example_before": null,
+      "example_after": null
+    }
+  ],
+  "ats_keywords_missing": [
+    "CI/CD",
+    "observability",
+    "unit testing",
+    "microservices",
+    "REST API design"
+  ]
+}

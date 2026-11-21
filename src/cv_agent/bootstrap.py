@@ -1,4 +1,4 @@
-"""Startup and shutdown of long-lived resources (database, checkpointer, graph, jobs)."""
+"""Startup and shutdown of long-lived resources (database, LLM caller, checkpointer, graph, jobs)."""
 
 from __future__ import annotations
 
@@ -8,8 +8,11 @@ from typing import Any
 
 from fastapi import FastAPI
 
+from cv_agent.agent.graph import build_graph
 from cv_agent.config import Settings
 from cv_agent.db.engine import Database, create_engine
+from cv_agent.llm.factory import build_chat_model, provider_ping
+from cv_agent.llm.structured_call import StructuredCaller
 
 log = logging.getLogger(__name__)
 
@@ -22,12 +25,54 @@ class Resources:
 async def startup(app: FastAPI, settings: Settings) -> Resources:
     res = Resources()
 
+    # database
     db = Database(create_engine(settings))
     app.state.db = db
     app.state.db_ping = db.ping
     res.closers.append(db.dispose)
-    log.info("database engine ready")
 
+    # llm
+    spec = build_chat_model(settings)  # fails fast on misconfiguration
+    caller = StructuredCaller(
+        spec,
+        max_concurrency=settings.effective_llm_concurrency,
+        timeout_s=settings.llm_timeout_s,
+    )
+    app.state.caller = caller
+    if settings.ready_check_provider:
+
+        async def _ping() -> None:
+            await provider_ping(settings)
+
+        app.state.provider_ping = _ping
+
+    # checkpointer
+    if settings.checkpointer == "postgres":
+        from cv_agent.agent.checkpointer import make_saver, open_pool
+
+        pool = await open_pool(settings)
+        res.closers.append(pool.close)
+        saver = make_saver(pool)
+        if settings.app_env == "dev":
+            await saver.setup()
+    else:
+        from langgraph.checkpoint.memory import InMemorySaver
+
+        saver = InMemorySaver()
+
+    async def delete_checkpoints(thread_ids: list[str]) -> None:
+        for tid in thread_ids:
+            await saver.adelete_thread(str(tid))
+
+    app.state.saver = saver
+    app.state.delete_checkpoints = delete_checkpoints
+
+    # graph
+    app.state.graph = build_graph(caller, checkpointer=saver)
+    log.info(
+        "resources ready",
+        extra={"checkpointer": settings.checkpointer, "provider": spec.provider.value},
+    )
     return res
 
 

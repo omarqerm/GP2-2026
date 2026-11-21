@@ -1,0 +1,76 @@
+{
+  "confidence": 0.8,
+  "evidence": [
+    "Python, FastAPI, Django, PostgreSQL, Redis, Docker, Kubernetes, AWS, Terraform"
+  ],
+  "skills": [
+    {
+      "skill": "System design",
+      "category": "durable",
+      "estimated_half_life_years": 12.0,
+      "current_relevance": 95,
+      "decay_risk": "low",
+      "refresh_action": "Review one large-scale architecture case study per quarter",
+      "successor_skills": []
+    },
+    {
+      "skill": "Python",
+      "category": "evolving",
+      "estimated_half_life_years": 7.0,
+      "current_relevance": 95,
+      "decay_risk": "low",
+      "refresh_action": "Track typing and async ecosystem changes yearly",
+      "successor_skills": []
+    },
+    {
+      "skill": "FastAPI",
+      "category": "perishable",
+      "estimated_half_life_years": 3.0,
+      "current_relevance": 90,
+      "decay_risk": "medium",
+      "refresh_action": "Stay current with release notes; learn one alternative framework",
+      "successor_skills": [
+        "Litestar"
+      ]
+    },
+    {
+      "skill": "Kubernetes",
+      "category": "evolving",
+      "estimated_half_life_years": 5.0,
+      "current_relevance": 85,
+      "decay_risk": "medium",
+      "refresh_action": "Complete a CKA-level refresher",
+      "successor_skills": [
+        "platform engineering tooling"
+      ]
+    },
+    {
+      "skill": "Terraform",
+      "category": "perishable",
+      "estimated_half_life_years": 3.5,
+      "current_relevance": 80,
+      "decay_risk": "medium",
+      "refresh_action": "Evaluate OpenTofu and Pulumi",
+      "successor_skills": [
+        "OpenTofu",
+        "Pulumi"
+      ]
+    },
+    {
+      "skill": "Mentoring",
+      "category": "durable",
+      "estimated_half_life_years": 20.0,
+      "current_relevance": 90,
+      "decay_risk": "low",
+      "refresh_action": "Formal coaching training",
+      "successor_skills": []
+    }
+  ],
+  "portfolio_summary": {
+    "durable_pct": 35,
+    "evolving_pct": 35,
+    "perishable_pct": 30,
+    "median_half_life_years": 5.5
+  },
+  "methodology_note": "Half-life is the estimated number of years until a skill's market value halves without refresh. Foundational skills decay slowly; specific tools decay fastest."
+}

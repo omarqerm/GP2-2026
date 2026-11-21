@@ -1,0 +1,49 @@
+{
+  "confidence": 0.55,
+  "evidence": [
+    "Quantified outcomes throughout",
+    "Chose infrastructure and performance problems"
+  ],
+  "dominant_style": "structured analytical builder",
+  "dimensions": {
+    "analytical_vs_intuitive": {
+      "score": -60,
+      "evidence": [
+        "Metrics attached to most achievements"
+      ]
+    },
+    "structured_vs_exploratory": {
+      "score": -45,
+      "evidence": [
+        "Clear chronological CV, certification pursuit"
+      ]
+    },
+    "detail_vs_big_picture": {
+      "score": -20,
+      "evidence": [
+        "Database-level optimisation alongside architecture work"
+      ]
+    },
+    "independent_vs_collaborative": {
+      "score": 35,
+      "evidence": [
+        "Mentoring, hiring loop ownership"
+      ]
+    },
+    "execution_vs_strategy": {
+      "score": -30,
+      "evidence": [
+        "Hands-on delivery emphasised over roadmap ownership"
+      ]
+    }
+  },
+  "communication_style": "Concise and evidence-led; prefers numbers to adjectives",
+  "ideal_environment": [
+    "Product teams with ownership of backend platforms",
+    "Cultures that value measured improvement"
+  ],
+  "potential_blind_spots": [
+    "May under-invest in ambiguous, exploratory work",
+    "Could under-communicate strategic context"
+  ]
+}

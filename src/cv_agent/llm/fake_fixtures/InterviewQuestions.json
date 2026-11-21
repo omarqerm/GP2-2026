@@ -1,0 +1,142 @@
+{
+  "confidence": 0.9,
+  "evidence": [
+    "Introduced PostgreSQL partitioning",
+    "Migrated a Django monolith"
+  ],
+  "questions": [
+    {
+      "question": "Walk me through how you partitioned the reporting tables at Nimbus. What alternatives did you reject?",
+      "type": "technical",
+      "targets": "PostgreSQL partitioning claim",
+      "difficulty": "medium",
+      "what_strong_answer_includes": [
+        "partition key choice",
+        "migration strategy",
+        "measured before/after"
+      ],
+      "red_flags": [
+        "cannot explain trade-offs"
+      ]
+    },
+    {
+      "question": "Tell me about a time a mentee disagreed with your technical direction.",
+      "type": "behavioral",
+      "targets": "mentoring and leadership",
+      "difficulty": "medium",
+      "what_strong_answer_includes": [
+        "listening",
+        "concrete resolution",
+        "outcome"
+      ],
+      "red_flags": [
+        "blames the mentee"
+      ]
+    },
+    {
+      "question": "How would you design multi-tenancy for payroll data with strict isolation requirements?",
+      "type": "case",
+      "targets": "multi-tenant API design",
+      "difficulty": "hard",
+      "what_strong_answer_includes": [
+        "isolation model",
+        "noisy-neighbour controls",
+        "auditability"
+      ],
+      "red_flags": [
+        "ignores compliance"
+      ]
+    },
+    {
+      "question": "What broke during the ECS migration and how did you recover?",
+      "type": "situational",
+      "targets": "migration ownership",
+      "difficulty": "medium",
+      "what_strong_answer_includes": [
+        "specific incident",
+        "rollback plan"
+      ],
+      "red_flags": [
+        "nothing went wrong"
+      ]
+    },
+    {
+      "question": "Why move from fintech to HR technology?",
+      "type": "motivational",
+      "targets": "career narrative",
+      "difficulty": "easy",
+      "what_strong_answer_includes": [
+        "clear reasoning"
+      ],
+      "red_flags": [
+        "purely compensation-driven"
+      ]
+    },
+    {
+      "question": "How do you decide what to cache and how do you invalidate it?",
+      "type": "technical",
+      "targets": "latency reduction claim",
+      "difficulty": "medium",
+      "what_strong_answer_includes": [
+        "consistency trade-offs"
+      ],
+      "red_flags": [
+        "cache everything"
+      ]
+    },
+    {
+      "question": "Describe your approach to PCI-DSS logging without leaking sensitive data.",
+      "type": "technical",
+      "targets": "compliance experience",
+      "difficulty": "hard",
+      "what_strong_answer_includes": [
+        "redaction",
+        "retention",
+        "access control"
+      ],
+      "red_flags": [
+        "logs raw card data"
+      ]
+    },
+    {
+      "question": "How did you run the hiring loop for backend roles and what would you change?",
+      "type": "behavioral",
+      "targets": "hiring experience",
+      "difficulty": "easy",
+      "what_strong_answer_includes": [
+        "structured process",
+        "bias awareness"
+      ],
+      "red_flags": [
+        "gut feel only"
+      ]
+    }
+  ],
+  "suggested_structure": [
+    {
+      "block": "Introductions and career narrative",
+      "minutes": 10,
+      "purpose": "Motivation and communication"
+    },
+    {
+      "block": "Deep dive on two achievements",
+      "minutes": 25,
+      "purpose": "Validate technical claims"
+    },
+    {
+      "block": "System design case",
+      "minutes": 30,
+      "purpose": "Assess senior-level design skill"
+    },
+    {
+      "block": "Leadership and behavioral",
+      "minutes": 15,
+      "purpose": "Mentoring and collaboration"
+    },
+    {
+      "block": "Candidate questions",
+      "minutes": 10,
+      "purpose": "Mutual fit"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "confidence": 0.84,
+  "evidence": [
+    "Junior Developer 2017",
+    "Software Engineer 2018",
+    "Senior Software Engineer 2021"
+  ],
+  "current_stage": "Senior individual contributor with informal team leadership",
+  "progression_so_far": [
+    {
+      "period": "2017-2018",
+      "role_level": "junior",
+      "note": "Agency web development"
+    },
+    {
+      "period": "2018-2021",
+      "role_level": "mid",
+      "note": "Fintech backend, first large-scale systems"
+    },
+    {
+      "period": "2021-present",
+      "role_level": "senior",
+      "note": "Owns a product API and mentors a team"
+    }
+  ],
+  "velocity": "fast",
+  "next_roles": [
+    {
+      "title": "Staff Engineer",
+      "timeframe_months": 12,
+      "readiness": 70,
+      "gaps": [
+        "cross-team technical strategy",
+        "written design reviews at org level"
+      ]
+    },
+    {
+      "title": "Engineering Manager",
+      "timeframe_months": 18,
+      "readiness": 60,
+      "gaps": [
+        "formal people management",
+        "hiring and performance processes"
+      ]
+    }
+  ],
+  "five_year_paths": [
+    {
+      "path_name": "Technical leadership",
+      "steps": [
+        "Staff Engineer",
+        "Principal Engineer"
+      ],
+      "note": "Builds on system design strength"
+    },
+    {
+      "path_name": "Management",
+      "steps": [
+        "Engineering Manager",
+        "Senior Engineering Manager"
+      ],
+      "note": "Builds on mentoring and hiring experience"
+    }
+  ],
+  "risks": [
+    "Staying on one product for too long narrows exposure"
+  ],
+  "accelerators": [
+    "Publishing design documents or talks",
+    "Leading a cross-team migration"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "confidence": 0.9,
+  "evidence": [
+    "Cut API latency by 45%",
+    "Led a team of four engineers"
+  ],
+  "headline": "Senior Python backend engineer for HR and payments platforms",
+  "summary": "Jane Doe is a senior backend engineer with over seven years of experience building Python services for HR technology and fintech products in Amman. At Nimbus HR Systems she designed a multi-tenant payroll API used by 300 enterprise customers, introduced PostgreSQL partitioning that reduced monthly reporting from six hours to twenty minutes, and mentored four engineers. Earlier, at Levant Payments, she built reconciliation services handling two million records a day and led a migration from a Django monolith to containerised services on AWS. She combines strong data modelling and system design with hands-on cloud and infrastructure skills, and holds an AWS Solutions Architect certification.",
+  "elevator_pitch": "A senior Python engineer who turns slow, monolithic HR and payment systems into fast, multi-tenant cloud services and grows the engineers around her.",
+  "key_strengths": [
+    "Backend performance and data modelling",
+    "Cloud migration on AWS",
+    "Technical leadership and mentoring",
+    "HR and payments domain depth"
+  ],
+  "years_experience": 7.5,
+  "seniority_level": "senior",
+  "primary_domain": "backend software engineering"
+}

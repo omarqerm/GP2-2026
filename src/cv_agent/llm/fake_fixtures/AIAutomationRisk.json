@@ -1,0 +1,61 @@
+{
+  "confidence": 0.75,
+  "evidence": [
+    "Designed a multi-tenant payroll API",
+    "Mentored four engineers"
+  ],
+  "overall_risk_score": 32,
+  "risk_level": "moderate",
+  "horizon_years": 5,
+  "task_exposure": [
+    {
+      "task": "Writing routine CRUD and integration code",
+      "share_of_role_pct": 30,
+      "automation_exposure": 70,
+      "rationale": "Code generation tools handle well-specified service code"
+    },
+    {
+      "task": "System and data architecture decisions",
+      "share_of_role_pct": 25,
+      "automation_exposure": 20,
+      "rationale": "Requires context, trade-offs and accountability"
+    },
+    {
+      "task": "Performance investigation and tuning",
+      "share_of_role_pct": 15,
+      "automation_exposure": 40,
+      "rationale": "Tools assist diagnosis; judgement remains human"
+    },
+    {
+      "task": "Mentoring, hiring and coordination",
+      "share_of_role_pct": 20,
+      "automation_exposure": 10,
+      "rationale": "Interpersonal and organisational work"
+    },
+    {
+      "task": "Compliance and audit controls",
+      "share_of_role_pct": 10,
+      "automation_exposure": 35,
+      "rationale": "Partially automatable with policy tooling"
+    }
+  ],
+  "augmentation_opportunities": [
+    "Use AI assistants for boilerplate and test generation",
+    "Automate reporting pipelines further"
+  ],
+  "resilient_strengths": [
+    "Architecture ownership",
+    "Domain knowledge in payroll",
+    "Team leadership"
+  ],
+  "mitigation_plan": [
+    {
+      "action": "Shift time from routine coding to design and review",
+      "timeframe": "6 months"
+    },
+    {
+      "action": "Build fluency with AI-assisted development workflows",
+      "timeframe": "3 months"
+    }
+  ]
+}
