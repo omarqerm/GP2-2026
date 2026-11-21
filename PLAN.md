@@ -1,6 +1,7 @@
 # CV Intelligence API: implementation plan
 
-Status: proposed, waiting for go-ahead. Written 2026-11-21.
+Status: **built and verified on 2026-11-21** (all phases executed in one run; see "Outcome" below).
+Original plan status line: proposed, waiting for go-ahead. Written 2026-11-21.
 Stack: uv 0.13.x, Python 3.13, FastAPI 0.165.x, LangGraph 1.2.x, PostgreSQL, Anthropic or Ollama.
 Research backing this plan: `reports/LangGraph uv FastAPI agent stack.md` (versions, pitfalls, Docker pattern).
 
@@ -532,3 +533,44 @@ GP/
     ├── fixtures/          cv_en.pdf  cv_en.docx  cv_en.txt  cv_ar.pdf  cv_ar.docx
     ├── unit/  agent/  api/  integration/  live/
 ```
+
+---
+
+## Outcome (2026-11-21)
+
+What exists now, and where it deviates from the plan above.
+
+**Built and verified**
+- Phases 1 to 8 complete; one commit per phase on `main` (plus one fix commit).
+- Test suite: 60 tests (unit, agent, API, integration) green against the Neon `cv_agent_test`
+  database; one live test runs on demand with `LIVE_PROVIDER=anthropic`.
+- Real Anthropic runs with `claude-sonnet-5-5`: English fixture CV, 8/8 sections, about 62k
+  tokens, 105 s end to end; Arabic fixture CV with `--language auto`, 8/8 sections in Arabic,
+  about 76k tokens, 67 s. Profile extraction is the long pole (about 50 s); sections run in
+  parallel.
+- Neon: `neondb` holds `cvs`, `analyses`, `alembic_version` and the four LangGraph checkpoint
+  tables; `cv_agent_test` is the throwaway test database. The pooled endpoint serves the app and
+  the direct endpoint serves migrations and checkpointer setup.
+
+**Deviations from the plan**
+- uv on this machine is 0.12.0 (Homebrew), so `required-version` is `>=0.12,<0.14` and the
+  Dockerfile pins `0.12.0`. Nothing else changed.
+- Docker and Ollama are not installed locally, so the Dockerfile, compose stack, CI workflow and
+  the Ollama provider path are written and reviewed but not executed here. First run on a
+  machine with Docker: `docker compose up --build`.
+- Anthropic specifics discovered at run time: Claude 5 models reject a non-default
+  `temperature` (now unset by default) and need `method="json_schema"` for structured output.
+- The skill half-life section overflowed a 4096-token output budget with 29 skills; the prompt
+  now asks for the 8 to 15 most significant skills and `LLM_MAX_TOKENS` defaults to 8192.
+- Logs go to stderr (not stdout) so `cv-agent analyze` can print clean JSON.
+- Rate limiting is implemented (slowapi, per API key, `RATE_LIMIT_ANALYSES`, default 30/minute)
+  rather than left as a stub.
+- A request may override `provider` and `model`; `bootstrap.GraphRegistry` caches one compiled
+  graph per pair. Section-completed SSE events include the section payload.
+- `testcontainers` and `pre-commit` were left out of the dev group (no Docker; hooks optional).
+
+**Still on placeholders**
+- `CORS_ORIGINS` is the localhost defaults until the website origin is known.
+- The API key in `.env` is a generated development key; rotate it for any shared environment.
+  The Anthropic key and database password were pasted into a chat transcript and should be
+  rotated once the project is handed over.
