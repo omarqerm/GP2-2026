@@ -177,7 +177,9 @@ class SkillPortfolioSummary(BaseModel):
 
 
 class SkillHalfLife(SectionBase):
-    skills: list[SkillHalfLifeItem] = Field(description="Every meaningful skill from the profile")
+    skills: list[SkillHalfLifeItem] = Field(
+        description="The 8 to 15 most significant skills from the profile"
+    )
     portfolio_summary: SkillPortfolioSummary
     methodology_note: str = Field(
         description="Define half-life as years until the skill's market value roughly halves"
