@@ -1,7 +1,16 @@
-.PHONY: dev test test-unit lint fmt typecheck migrate revision setup-checkpointer up down fixtures
+.PHONY: dev web web-install web-build test test-unit lint fmt typecheck migrate revision setup-checkpointer up down fixtures
 
 dev:            ## run the API with reload
 	uv run cv-agent serve --reload
+
+web-install:    ## install the Angular front end's dependencies
+	cd web && npm ci
+
+web:            ## run the Angular dev server on :4200 (proxies /api to the API on :8000 with the key from .env)
+	cd web && npm start
+
+web-build:      ## production build of the front end into web/dist
+	cd web && npm run build
 
 test:           ## full test suite (integration tests need TEST_DATABASE_URL)
 	uv run pytest -q

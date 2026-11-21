@@ -22,6 +22,8 @@ make test-unit                            # tests/unit + tests/agent, no network
 make test                                 # all; api+integration need TEST_DATABASE_URL
 uv run pytest tests/api/test_analyses.py::test_stream_emits_progress_then_terminal   # one test
 LIVE_PROVIDER=anthropic uv run pytest tests/live    # real provider smoke test
+make web-install && make web                        # Angular front end on :4200 (needs the API on :8000)
+cd web && npx ng build && npx ng test --watch=false  # front end build / unit test (vitest)
 ```
 
 `.env` holds real secrets and is gitignored; `.env.example` documents every setting. Tests load
@@ -55,6 +57,16 @@ LIVE_PROVIDER=anthropic uv run pytest tests/live    # real provider smoke test
   not Alembic-managed; `agent/checkpointer.py` creates them via `saver.setup()` on the direct URL.
 - **Ingestion** (`ingestion/`): magic-byte sniffing, pdfplumber→pypdf, python-docx with tables,
   NFKC normalisation, Arabic/Latin script ratio, quality heuristic, SHA-256 dedupe.
+
+## Front end (`web/`)
+
+Angular 22, standalone + signals + zoneless, plain CSS, no router. `web/proxy.conf.mjs` maps
+`/api/*` to the API and injects the API key read from `../.env`, so the browser never holds it.
+`api.service.ts` wraps the endpoints and the SSE stream; `app.ts` owns all state (form,
+history, the open analysis, live events); `analysis-view` renders progress, profile and the
+grid; `section-card` renders each of the eight payloads with `@switch` on the section name.
+Adding a section to the API means adding it to `models.ts:SECTIONS` and a `@case` in
+`section-card.html`. Arabic output flips the analysis view to `dir="rtl"`.
 
 ## Conventions and gotchas
 

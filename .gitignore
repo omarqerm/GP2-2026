@@ -23,3 +23,9 @@ research_notes/
 .DS_Store
 .idea/
 .vscode/
+
+# angular front end
+web/node_modules/
+web/dist/
+web/.angular/
+web/.env
