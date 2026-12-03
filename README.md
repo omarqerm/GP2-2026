@@ -1,10 +1,52 @@
+<div align="center">
+
 # CV Intelligence API
+
+**An AI agent that reads a CV and writes eight career-analysis reports in parallel, streamed live to the browser.**
+
+[![CI](https://github.com/Amrs03/GP2/actions/workflows/ci.yml/badge.svg)](https://github.com/Amrs03/GP2/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-async-009688?logo=fastapi&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-agent-1C3C3C)
+![Angular](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-4169E1?logo=postgresql&logoColor=white)
+
+</div>
+
+---
 
 A uv-managed FastAPI service with a LangGraph agent that turns a CV into eight analysis sections:
 professional summary, career field suggestions, improvement tips, career trajectory, skill
 half-life, interview questions, AI automation risk and cognitive style. The LLM provider is
 switchable between **Anthropic** and **Ollama** (and a deterministic **fake** for tests and
 key-less development). PostgreSQL stores CVs, analyses and LangGraph checkpoints.
+
+## Highlights
+
+- **Eight parallel workers.** After one profile-extraction step, all eight sections run at the same time in a single LangGraph superstep.
+- **Live token streaming.** Server-Sent Events carry the model's output as it is written, and the Angular front end renders each card from partial JSON while it is still arriving.
+- **Switchable providers.** Use Anthropic (Claude) or a self-hosted Ollama model, and change the provider or model on any single request.
+- **Resilient jobs.** Progress is checkpointed in PostgreSQL. Runs left unfinished by a restart resume where they stopped, and one failed section gives a `partial` result instead of a crash.
+- **English and Arabic.** Arabic/Latin script detection, Arabic output, and a right-to-left UI.
+- **Fair by design.** The prompts forbid using age, gender, ethnicity, religion, nationality, marital status, disability or appearance.
+- **Production-ready.** API-key auth, rate limiting, structured JSON logs, a Docker image, Compose stack and CI.
+
+## Tech stack
+
+| Layer | Technologies |
+|---|---|
+| API | FastAPI, Pydantic v2, SSE, uvicorn |
+| Agent | LangGraph, LangChain (Anthropic / Ollama), Postgres checkpointer |
+| Data | PostgreSQL (Neon), SQLAlchemy 2 async, psycopg 3, Alembic |
+| Ingestion | pdfplumber, pypdf, python-docx |
+| Front end | Angular 22 (standalone, signals, zoneless) |
+| Tooling | uv, ruff, mypy, pytest, vitest, Docker, GitHub Actions |
+
+## Contents
+
+[Quick start](#quick-start) · [API](#api) · [How it works](#how-it-works) · [Web front end](#web-front-end) · [Development](#development) · [Docker](#docker) · [Project layout](#project-layout)
+
+## Architecture
 
 ```
 client ──► POST /v1/analyses ──► 202 {analysis_id}
