@@ -60,6 +60,12 @@ Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (local via 
 hosted database), and a running Ollama server (default, see [docs/ollama-setup.md](docs/ollama-setup.md))
 or an Anthropic API key. [docs/database.md](docs/database.md) walks through the local database step
 by step, Windows included.
+Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (a Neon or local database),
+and a running Ollama server (default, see [docs/ollama-setup.md](docs/ollama-setup.md)) or an
+Anthropic API key.
+Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (local via Docker, or any
+hosted database), and either an Anthropic API key or a running Ollama server.
+[docs/database.md](docs/database.md) walks through the local database step by step, Windows included.
 
 ```bash
 cp .env.example .env            # fill in API_KEYS, POSTGRES_PASSWORD (+ the URLs) and a provider
