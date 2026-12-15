@@ -214,6 +214,20 @@ async function open(id) {
   }
 }
 
+async function cancel(id) {
+  try {
+    const row = await api.cancel(id);
+    if (state.current?.id === id) {
+      stopStream();
+      state.current = row;
+      renderContent();
+    }
+    await loadHistory();
+  } catch (err) {
+    setFormError(describe(err));
+  }
+}
+
 async function remove(id) {
   state.confirmDelete = null;
   try {
@@ -426,6 +440,11 @@ function wire() {
       state.confirmDelete = btn.dataset.askDelete;
       renderHistory();
     }
+  });
+
+  $('#content').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-cancel]');
+    if (btn) void cancel(btn.dataset.cancel);
   });
 
   $('#key-button').addEventListener('click', showKeyDialog);

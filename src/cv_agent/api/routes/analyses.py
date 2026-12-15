@@ -26,8 +26,9 @@ from cv_agent.api.schemas.common import ERROR_RESPONSES
 from cv_agent.config import SECTIONS, Settings
 from cv_agent.db.models import TERMINAL_STATUSES, Analysis
 from cv_agent.db.repositories import AnalysisRepository, CvRepository
-from cv_agent.errors import ConflictError, NotFoundError, ValidationFailedError
+from cv_agent.errors import NotFoundError, ValidationFailedError
 from cv_agent.ingestion.service import ingest_bytes, ingest_text
+from cv_agent.jobs.manager import STOPPED
 from cv_agent.llm.prompts.base import PROMPT_VERSION
 
 router = APIRouter(tags=["analyses"], responses=ERROR_RESPONSES)
@@ -216,13 +217,29 @@ async def get_analysis(session: SessionDep, analysis_id: uuid.UUID) -> AnalysisO
 async def delete_analysis(
     request: Request, session: SessionDep, analysis_id: uuid.UUID
 ) -> Response:
-    if request.app.state.jobs.is_running(analysis_id):
-        raise ConflictError("Analysis is still running; wait for it to finish before deleting")
+    await request.app.state.jobs.cancel(analysis_id)
     deleted = await AnalysisRepository(session).delete(analysis_id)
     if not deleted:
         raise NotFoundError("Analysis not found")
     await request.app.state.delete_checkpoints([str(analysis_id)])
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/analyses/{analysis_id}/cancel",
+    response_model=AnalysisOut,
+    summary="Stop a running analysis; sections already written are kept",
+)
+async def cancel_analysis(
+    request: Request, session: SessionDep, analysis_id: uuid.UUID
+) -> AnalysisOut:
+    if not await request.app.state.jobs.stop(request.app.state.db, analysis_id, STOPPED):
+        raise NotFoundError("Analysis not found")
+    session.expire_all()
+    row = await AnalysisRepository(session).get(analysis_id)
+    if row is None:
+        raise NotFoundError("Analysis not found")
+    return AnalysisOut.model_validate(row)
 
 
 @router.get(
