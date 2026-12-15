@@ -5,9 +5,11 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from typing import cast as typed
 
 from sqlalchemy import cast, delete, func, select, update
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -44,11 +46,11 @@ class CvRepository:
             .where(Cv.id == cv_id, Cv.deleted_at.is_(None))
             .values(deleted_at=func.now(), raw_text="", file_data=None)
         )
-        return bool(res.rowcount)
+        return bool(_rowcount(res))
 
     async def hard_delete(self, cv_id: uuid.UUID) -> bool:
         res = await self.s.execute(delete(Cv).where(Cv.id == cv_id))
-        return bool(res.rowcount)
+        return bool(_rowcount(res))
 
     async def purge(self, *, older_than_days: int) -> int:
         """Hard-delete soft-deleted CVs and CVs older than the retention window."""
@@ -56,7 +58,7 @@ class CvRepository:
         res = await self.s.execute(
             delete(Cv).where((Cv.deleted_at.is_not(None)) | (Cv.created_at < cutoff))
         )
-        return int(res.rowcount or 0)
+        return _rowcount(res)
 
 
 class AnalysisRepository:
@@ -184,4 +186,9 @@ class AnalysisRepository:
 
     async def delete(self, analysis_id: uuid.UUID) -> bool:
         res = await self.s.execute(delete(Analysis).where(Analysis.id == analysis_id))
-        return bool(res.rowcount)  # type: ignore[attr-defined]
+        return bool(_rowcount(res))
+
+
+def _rowcount(res: Any) -> int:
+    """Rows touched by an UPDATE/DELETE (a CursorResult; the async stubs type it as Result)."""
+    return int(typed("CursorResult[Any]", res).rowcount or 0)

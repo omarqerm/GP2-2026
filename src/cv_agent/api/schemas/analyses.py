@@ -15,7 +15,7 @@ OutputLanguage = Literal["en", "ar", "auto"]
 
 
 class AnalysisOptions(BaseModel):
-    sections: list[SectionName] | None = Field(  # type: ignore[valid-type]
+    sections: list[SectionName] | None = Field(
         default=None, description="Subset of sections to produce; default is all eight"
     )
     output_language: OutputLanguage | None = Field(default=None, description="Default from server")
