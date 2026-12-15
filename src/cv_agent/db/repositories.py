@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import typing
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -10,10 +11,17 @@ from typing import cast as typed
 from sqlalchemy import cast, delete, func, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import CursorResult
+from sqlalchemy.engine import CursorResult, Result
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from cv_agent.db.models import Analysis, AnalysisStatus, Cv
+
+
+def _rowcount(res: Result[Any]) -> int:
+    """Rows matched by an UPDATE/DELETE. DML returns a CursorResult at runtime, but
+    AsyncSession.execute is typed as the generic Result, which has no rowcount."""
+    return int(typing.cast(CursorResult[Any], res).rowcount or 0)
 
 
 class CvRepository:
