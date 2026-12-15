@@ -1,4 +1,4 @@
-.PHONY: dev web web-install web-build test test-unit lint fmt typecheck migrate revision setup-checkpointer up down fixtures
+.PHONY: dev web web-install web-build test test-unit lint fmt typecheck migrate revision setup-checkpointer up down fixtures db-up db-down db-setup db-psql db-reset db-seed
 
 dev:            ## run the API with reload
 	uv run cv-agent serve --reload
@@ -44,3 +44,25 @@ down:
 
 fixtures:       ## regenerate synthetic CV fixtures
 	uv run python scripts/make_fixtures.py
+
+# ----- local PostgreSQL (docker compose service `db`; see docs/database.md)
+db-up:          ## start only the Postgres container and wait until it is healthy
+	docker compose up -d --wait db
+
+db-down:        ## stop Postgres, keep the data
+	docker compose stop db
+
+db-setup:       ## create the app tables and the LangGraph checkpoint tables
+	uv run alembic upgrade head
+	uv run cv-agent setup-checkpointer
+
+db-psql:        ## psql shell inside the container
+	docker compose exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+
+db-reset:       ## DELETES all local data: drop the volume, start fresh, recreate the tables
+	docker compose rm --stop --force db
+	docker volume rm cv_agent_pgdata
+	$(MAKE) db-up db-setup
+
+db-seed:        ## two sample analyses through the running API (fake provider)
+	uv run python scripts/seed_db.py
