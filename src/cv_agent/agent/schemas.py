@@ -73,7 +73,7 @@ class SectionBase(BaseModel):
     confidence: float = Field(ge=0, le=1, description="How strongly the CV supports this section")
     evidence: list[str] = Field(
         default_factory=list,
-        description="Up to 8 short quotes or pointers from the CV that support the conclusions",
+        description="Up to 5 short quotes or pointers from the CV that support the conclusions",
     )
 
 
@@ -100,7 +100,7 @@ class CareerFieldSuggestion(BaseModel):
 
 
 class CareerFieldSuggestions(SectionBase):
-    suggestions: list[CareerFieldSuggestion] = Field(description="3 to 6, best fit first")
+    suggestions: list[CareerFieldSuggestion] = Field(description="3 to 5, best fit first")
     best_fit: str = Field(description="Name of the single best-fitting field")
     method_note: str = Field(description="One or two sentences on how fit was judged")
 
@@ -116,7 +116,7 @@ class ImprovementTip(BaseModel):
 
 class ImprovementTips(SectionBase):
     overall_cv_score: int = Field(ge=0, le=100)
-    tips: list[ImprovementTip] = Field(description="5 to 12 tips, highest priority first")
+    tips: list[ImprovementTip] = Field(description="5 to 8 tips, highest priority first")
     ats_keywords_missing: list[str] = Field(
         default_factory=list, description="Keywords the target roles expect but the CV lacks"
     )
@@ -145,7 +145,7 @@ class CareerTrajectory(SectionBase):
     current_stage: str
     progression_so_far: list[ProgressionStep]
     velocity: Literal["slow", "steady", "fast"]
-    next_roles: list[NextRole] = Field(description="2 to 4 realistic next roles")
+    next_roles: list[NextRole] = Field(description="2 or 3 realistic next roles")
     five_year_paths: list[CareerPath] = Field(description="2 to 3 alternative five-year paths")
     risks: list[str] = Field(default_factory=list)
     accelerators: list[str] = Field(default_factory=list)
@@ -170,7 +170,7 @@ class SkillPortfolioSummary(BaseModel):
 
 class SkillHalfLife(SectionBase):
     skills: list[SkillHalfLifeItem] = Field(
-        description="The 8 to 15 most significant skills from the profile"
+        description="The 6 to 10 most significant skills from the CV"
     )
     portfolio_summary: SkillPortfolioSummary
     methodology_note: str = Field(
@@ -194,7 +194,7 @@ class InterviewBlock(BaseModel):
 
 
 class InterviewQuestions(SectionBase):
-    questions: list[InterviewQuestion] = Field(description="8 to 15 questions tailored to this CV")
+    questions: list[InterviewQuestion] = Field(description="6 to 10 questions tailored to this CV")
     suggested_structure: list[InterviewBlock] = Field(description="Ordered interview blocks")
 
 

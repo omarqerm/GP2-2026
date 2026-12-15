@@ -36,6 +36,28 @@ def _announce(event: dict[str, Any]) -> None:
 
 PROMPT_CV_CHARS = 20_000
 
+# The profile fields the section prompts get next to the CV. The rest (responsibilities, skill
+# evidence...) is already in the CV text, and every extra token is read again by each section.
+_FACT_KEYS = ("headline", "seniority", "total_years_experience", "primary_domain", "education")
+_ROLE_KEYS = ("title", "company", "start", "end", "is_current")
+
+
+def profile_facts(profile: dict[str, Any] | None) -> str:
+    """A compact JSON view of the profile for the section prompts."""
+    if not profile:
+        return "{}"
+    facts: dict[str, Any] = {k: profile.get(k) for k in _FACT_KEYS if profile.get(k)}
+    roles = [
+        {k: r.get(k) for k in _ROLE_KEYS if r.get(k) not in (None, "", False)}
+        for r in profile.get("experience") or []
+    ]
+    if roles:
+        facts["experience"] = roles
+    skills = [sk.get("name") for sk in profile.get("skills") or [] if sk.get("name")]
+    if skills:
+        facts["skills"] = skills
+    return json.dumps(facts, ensure_ascii=False, separators=(",", ":"))
+
 
 def _usage(node: str, res: CallResult[Any]) -> NodeUsage:
     return NodeUsage(
@@ -77,15 +99,18 @@ class Nodes:
 
     async def extract_profile(self, state: AgentState) -> dict[str, Any]:
         node = "extract_profile"
-        _announce({"type": "profile_started"})
         try:
             res = await self.caller.call(
                 CandidateProfile,
-                system=system_prompt(PROFILE_PROMPT.role, state["output_language"]),
+                system=system_prompt(state["output_language"]),
                 user=user_prompt(
-                    task=PROFILE_PROMPT.task, profile_json=None, cv_block=state["cv_block"]
+                    role=PROFILE_PROMPT.role,
+                    task=PROFILE_PROMPT.task,
+                    profile_json=None,
+                    cv_block=state["cv_block"],
                 ),
                 node=node,
+                on_start=lambda: _announce({"type": "profile_started"}),
             )
         except LLMCallError as exc:
             log.warning("profile extraction failed", extra={"code": exc.code})
@@ -99,18 +124,23 @@ class Nodes:
 
         worker = WORKER_OF[name]
 
-        async def _node(state: AgentState) -> dict[str, Any]:
+        def _started() -> None:
             _announce({"type": "section_started", "section": name, "worker": worker})
             log.info("section worker started", extra={"section": name, "worker": worker})
-            profile_json = json.dumps(state.get("profile") or {}, ensure_ascii=False)
+
+        async def _node(state: AgentState) -> dict[str, Any]:
             try:
                 res = await self.caller.call(
                     schema,
-                    system=system_prompt(prompt.role, state["output_language"]),
+                    system=system_prompt(state["output_language"]),
                     user=user_prompt(
-                        task=prompt.task, profile_json=profile_json, cv_block=state["cv_block"]
+                        role=prompt.role,
+                        task=prompt.task,
+                        profile_json=profile_facts(state.get("profile")),
+                        cv_block=state["cv_block"],
                     ),
                     node=name,
+                    on_start=_started,
                 )
             except LLMCallError as exc:
                 log.warning("section failed", extra={"section": name, "code": exc.code})
