@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
+import typing
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import cast, delete, func, select, update
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.engine import CursorResult, Result
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from cv_agent.db.models import Analysis, AnalysisStatus, Cv
+
+
+def _rowcount(res: Result[Any]) -> int:
+    """Rows matched by an UPDATE/DELETE. DML returns a CursorResult at runtime, but
+    AsyncSession.execute is typed as the generic Result, which has no rowcount."""
+    return int(typing.cast(CursorResult[Any], res).rowcount or 0)
 
 
 class CvRepository:
@@ -44,11 +52,11 @@ class CvRepository:
             .where(Cv.id == cv_id, Cv.deleted_at.is_(None))
             .values(deleted_at=func.now(), raw_text="", file_data=None)
         )
-        return bool(res.rowcount)
+        return bool(_rowcount(res))
 
     async def hard_delete(self, cv_id: uuid.UUID) -> bool:
         res = await self.s.execute(delete(Cv).where(Cv.id == cv_id))
-        return bool(res.rowcount)
+        return bool(_rowcount(res))
 
     async def purge(self, *, older_than_days: int) -> int:
         """Hard-delete soft-deleted CVs and CVs older than the retention window."""
@@ -56,7 +64,7 @@ class CvRepository:
         res = await self.s.execute(
             delete(Cv).where((Cv.deleted_at.is_not(None)) | (Cv.created_at < cutoff))
         )
-        return int(res.rowcount or 0)
+        return _rowcount(res)
 
 
 class AnalysisRepository:
@@ -184,4 +192,4 @@ class AnalysisRepository:
 
     async def delete(self, analysis_id: uuid.UUID) -> bool:
         res = await self.s.execute(delete(Analysis).where(Analysis.id == analysis_id))
-        return bool(res.rowcount)  # type: ignore[attr-defined]
+        return bool(_rowcount(res))
