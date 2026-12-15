@@ -111,7 +111,7 @@ async def test_think_tagged_reply_is_recovered_without_a_repair_round() -> None:
     class ThinkingModel(FakeChatModel):
         def with_structured_output(self, schema, **kwargs):  # type: ignore[no-untyped-def,override]
             async def _run(messages, config=None):  # type: ignore[no-untyped-def]
-                seen.append(messages[0].content)
+                seen.append(messages[-1].content)
                 raw = AIMessage(
                     content='<think>The user wants a greeting.</think>{"text": "hi", "score": 4}',
                     usage_metadata={"input_tokens": 5, "output_tokens": 5, "total_tokens": 10},
@@ -125,7 +125,7 @@ async def test_think_tagged_reply_is_recovered_without_a_repair_round() -> None:
         Greeting, system="sys", user="u", node="greet"
     )
     assert res.value == Greeting(text="hi", score=4) and res.attempts == 1
-    assert seen[0].startswith("sys") and '"score"' in seen[0] and "JSON Schema" in seen[0]
+    assert seen[0].startswith("u") and '"score"' in seen[0] and "JSON Schema" in seen[0]
 
 
 def test_ollama_spec_disables_thinking_and_shows_schema() -> None:
@@ -139,3 +139,37 @@ def test_ollama_spec_disables_thinking_and_shows_schema() -> None:
     assert spec.schema_in_prompt is True and spec.structured_method == "json_schema"
     assert spec.chat_model.reasoning is False  # type: ignore[attr-defined]
     assert spec.chat_model.keep_alive == "30m"  # type: ignore[attr-defined]
+
+
+async def test_on_start_runs_only_when_a_slot_is_free() -> None:
+    model = FakeChatModel(fixtures={"Greeting": {"text": "hi", "score": 1}}, delay_s=0.05)
+    caller = _caller(model, conc=1)
+    started: list[str] = []
+
+    async def one(name: str) -> None:
+        await caller.call(
+            Greeting, system="s", user="u", node=name, on_start=lambda: started.append(name)
+        )
+
+    first = asyncio.create_task(one("a"))
+    second = asyncio.create_task(one("b"))
+    await asyncio.sleep(0.02)
+    assert started == ["a"]
+    await asyncio.gather(first, second)
+    assert started == ["a", "b"]
+
+
+def test_prompts_share_a_prefix_and_schema_has_no_titles() -> None:
+    from cv_agent.agent.nodes import profile_facts
+    from cv_agent.llm.prompts.base import system_prompt, user_prompt
+    from cv_agent.llm.structured_call import compact_schema
+
+    assert system_prompt("en") == system_prompt("en")
+    facts = profile_facts({"headline": "Dev", "skills": [{"name": "Python", "evidence": "x"}]})
+    a = user_prompt(role="r1", task="t1", profile_json=facts, cv_block="<cv>x</cv>")
+    b = user_prompt(role="r2", task="t2", profile_json=facts, cv_block="<cv>x</cv>")
+    shared = a[: a.index("r1")]
+    assert b.startswith(shared) and "<cv>x</cv>" in shared and '"Python"' in shared
+    assert '"evidence"' not in facts
+    assert "title" not in compact_schema(Greeting)
+    assert all("title" not in p for p in compact_schema(Greeting)["properties"].values())

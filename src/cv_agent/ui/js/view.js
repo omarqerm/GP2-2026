@@ -45,7 +45,6 @@ function overlap(rows) {
   const wall = (Math.max(...ends) - Math.min(...starts)) / 1000;
   return {
     n: sections.length,
-    spread: Math.max(...starts) - Math.min(...starts),
     sum: Math.round(sum * 10) / 10,
     wall: Math.round(wall * 10) / 10,
   };
@@ -89,8 +88,8 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs }) {
       ${when(a.error, () => `<span class="error">${esc(a.error)}</span>`)}
       ${when(
         ov,
-        () => `<span class="muted">· ${ov.n} workers started within ${fmtNumber(ov.spread)} ms ·
-          ${ov.sum}s of work in ${ov.wall}s wall-clock</span>`,
+        () => `<span class="muted">· ${ov.n} sections started ·
+          ${ov.sum}s of model time in ${ov.wall}s</span>`,
       )}
     </div>
     ${when(
@@ -174,6 +173,7 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs }) {
       let note;
       if (drafts[s.key]) note = `<span class="spinner"></span> Writing… ${fmtNumber(drafts[s.key].length)} chars`;
       else if (lane) note = '<span class="spinner"></span> Started, waiting for the first token…';
+      else if (running && profile && !profileStreaming) note = '<span class="spinner"></span> In the queue, starts when the model is free…';
       else if (running) note = '<span class="spinner"></span> Waiting for the profile…';
       else note = 'Not produced.';
       return `<section class="card pending ${lane ? 'streaming' : ''}">

@@ -52,9 +52,9 @@ class Settings(BaseSettings):
     ollama_keep_alive: str = "30m"
     llm_temperature: float | None = None
     fake_delay_s: float = 0.0
-    llm_timeout_s: int = 300  # per call; CPU-only Ollama needs the headroom
+    llm_timeout_s: int = 600  # per call, counted from when the call gets its turn
     llm_max_concurrency: int | None = None
-    llm_max_tokens: int = 8192
+    llm_max_tokens: int = 4096
     output_language: Literal["en", "ar", "auto"] = "en"
 
     max_upload_mb: int = 10
@@ -108,13 +108,15 @@ class Settings(BaseSettings):
 
     @property
     def effective_llm_concurrency(self) -> int:
-        """How many LLM calls may run at once. Ollama answers one request at a time unless
-        OLLAMA_NUM_PARALLEL is raised, so it defaults to 2; the fake provider runs all sections."""
+        """How many LLM calls may run at once. A local Ollama on a laptop works on one request
+        at a time, and extra requests only queue inside Ollama while their timeout runs, so it
+        defaults to 1 (raise it together with OLLAMA_NUM_PARALLEL on a GPU). The fake provider
+        runs all sections at once."""
         if self.llm_max_concurrency:
             return self.llm_max_concurrency
         workers = len(SECTIONS)
         return {
-            Provider.ollama: 2,
+            Provider.ollama: 1,
             Provider.fake: 2 * workers,
         }[self.llm_provider]
 
