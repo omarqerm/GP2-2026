@@ -64,6 +64,7 @@ ignore = ["RUF012", "B008", "RUF001", "RUF002", "RUF003"]  # RUF00x: Arabic/Unic
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+"scripts/make_fake_fixtures.py" = ["E501"]  # long fixture strings are data
 "scripts/make_fake_fixtures.py" = ["E501"]  # fixture prose; wrapping it hurts readability
 
 [tool.pytest.ini_options]

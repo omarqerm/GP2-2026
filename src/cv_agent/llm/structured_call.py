@@ -4,7 +4,9 @@ and token-usage capture. Every LangGraph node goes through `StructuredCaller.cal
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
@@ -85,6 +87,8 @@ class StructuredCaller:
         max_repairs: int = 1,
     ) -> CallResult[T]:
         runnable = self._runnable(schema)
+        if self.spec.schema_in_prompt:
+            system = system + schema_instruction(schema)
         messages: list[Any] = [SystemMessage(content=system), HumanMessage(content=user)]
         usage = Usage()
         started = time.perf_counter()
@@ -115,6 +119,12 @@ class StructuredCaller:
                 raw, parsed, parsing_error = _unpack(out)
                 if isinstance(raw, AIMessage):
                     usage.add(getattr(raw, "usage_metadata", None))
+
+                if parsing_error is not None or parsed is None:
+                    # local models sometimes wrap valid JSON in <think> text or ``` fences
+                    salvaged = salvage_json(_raw_text(raw)) if raw is not None else None
+                    if salvaged is not None:
+                        parsed, parsing_error = salvaged, None
 
                 value: T | None = None
                 if parsed is not None and parsing_error is None:
@@ -210,6 +220,40 @@ def _short_error(err: Any) -> str:
             parts.append(f"{loc}: {e.get('msg')}")
         return "; ".join(parts)
     return str(err)[:400] if err else "unknown validation error"
+
+
+_THINK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
+
+
+def schema_instruction(schema: type[BaseModel]) -> str:
+    """Appended to the system prompt for providers that need to see the schema (Ollama)."""
+    return (
+        "\n\nOutput format: reply with one JSON object only, no prose and no markdown fences. "
+        "It must validate against this JSON Schema:\n"
+        + json.dumps(schema.model_json_schema(), ensure_ascii=False, separators=(",", ":"))
+    )
+
+
+def salvage_json(text: str) -> dict[str, Any] | None:
+    """Best-effort recovery of a JSON object from a reply that has extra text around it:
+    reasoning models' <think> blocks, markdown fences, or a sentence before the object."""
+    if not text:
+        return None
+    text = _THINK.sub("", text)
+    if "</think>" in text:  # opening tag was eaten by the chat template
+        text = text.rsplit("</think>", 1)[1]
+    fenced = _FENCE.search(text)
+    if fenced:
+        text = fenced.group(1)
+    start, end = text.find("{"), text.rfind("}")
+    if start == -1 or end <= start:
+        return None
+    try:
+        obj = json.loads(text[start : end + 1])
+    except json.JSONDecodeError:
+        return None
+    return obj if isinstance(obj, dict) else None
 
 
 def wrap_cv(text: str) -> str:

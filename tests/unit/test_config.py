@@ -33,3 +33,12 @@ def test_concurrency_defaults_follow_provider() -> None:
     assert _settings(llm_provider="anthropic").effective_llm_concurrency == 8
     assert _settings(llm_provider="ollama").effective_llm_concurrency == 2
     assert _settings(llm_provider="ollama", llm_max_concurrency=5).effective_llm_concurrency == 5
+
+
+def test_local_ollama_is_the_default_provider() -> None:
+    # read the declared defaults: CI exports LLM_PROVIDER=fake, which _settings() would pick up
+    fields = Settings.model_fields
+    assert fields["llm_provider"].default.value == "ollama"
+    assert fields["ollama_model"].default == "qwen3.5:4b"
+    assert fields["ollama_reasoning"].default is False
+    assert fields["llm_timeout_s"].default == 300

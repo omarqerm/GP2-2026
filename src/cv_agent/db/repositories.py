@@ -6,9 +6,11 @@ import typing
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from typing import cast as typed
 
 from sqlalchemy import cast, delete, func, select, update
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.engine import CursorResult, Result
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
@@ -193,3 +195,8 @@ class AnalysisRepository:
     async def delete(self, analysis_id: uuid.UUID) -> bool:
         res = await self.s.execute(delete(Analysis).where(Analysis.id == analysis_id))
         return bool(_rowcount(res))
+
+
+def _rowcount(res: Any) -> int:
+    """Rows touched by an UPDATE/DELETE (a CursorResult; the async stubs type it as Result)."""
+    return int(typed("CursorResult[Any]", res).rowcount or 0)
