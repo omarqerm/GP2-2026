@@ -238,8 +238,6 @@ def schema_instruction(schema: type[BaseModel]) -> str:
 
 
 def compact_schema(schema: type[BaseModel]) -> dict[str, Any]:
-    """The JSON schema without `title` keys, which repeat the field names and only cost tokens."""
-
     def strip(node: Any) -> Any:
         if isinstance(node, dict):
             return {
