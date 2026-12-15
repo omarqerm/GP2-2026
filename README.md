@@ -37,7 +37,7 @@ key-less development). PostgreSQL stores CVs, analyses and LangGraph checkpoints
 |---|---|
 | API | FastAPI, Pydantic v2, SSE, uvicorn |
 | Agent | LangGraph, LangChain (Anthropic / Ollama), Postgres checkpointer |
-| Data | PostgreSQL (Neon), SQLAlchemy 2 async, psycopg 3, Alembic |
+| Data | PostgreSQL, SQLAlchemy 2 async, psycopg 3, Alembic |
 | Ingestion | pdfplumber, pypdf, python-docx |
 | Front end | Plain HTML, CSS and JavaScript (ES modules, no build step), served by FastAPI |
 | Tooling | uv, ruff, mypy, pytest, Docker, GitHub Actions |
@@ -57,11 +57,16 @@ client ──► POST /v1/analyses ──► 202 {analysis_id}
 ## Quick start
 
 Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (a Neon or local database),
-and either an Anthropic API key or a running Ollama server.
+and a running Ollama server (default, see [docs/ollama-setup.md](docs/ollama-setup.md)) or an
+Anthropic API key.
+Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (local via Docker, or any
+hosted database), and either an Anthropic API key or a running Ollama server.
+[docs/database.md](docs/database.md) walks through the local database step by step, Windows included.
 
 ```bash
-cp .env.example .env            # fill in API_KEYS, DATABASE_URL and a provider
+cp .env.example .env            # fill in API_KEYS, POSTGRES_PASSWORD (+ the URLs) and a provider
 uv sync                         # creates .venv with Python 3.13 and all dependencies
+docker compose up -d --wait db  # local PostgreSQL 17 on 127.0.0.1:5432 (or: make db-up)
 uv run alembic upgrade head     # application tables
 uv run cv-agent setup-checkpointer   # LangGraph checkpoint tables (once per database)
 uv run cv-agent doctor          # checks database, provider and checkpoint tables
@@ -81,7 +86,7 @@ uv run cv-agent analyze path/to/cv.txt --provider ollama
 | `LLM_PROVIDER` | Needs | Notes |
 |---|---|---|
 | `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`) | Structured output via Anthropic JSON schema. Leave `LLM_TEMPERATURE` unset: Claude 5 models reject overrides. |
-| `ollama` | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `llama3.1:8b`) | Any model that supports JSON-schema output; 8B+ recommended. `LLM_MAX_CONCURRENCY` defaults to 2. |
+| `ollama` (default) | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `qwen3.5:4b`) | Local, Arabic and English. Thinking is off (`OLLAMA_REASONING=false`) and the schema is shown in the prompt. `LLM_MAX_CONCURRENCY` defaults to 2. Setup: [docs/ollama-setup.md](docs/ollama-setup.md). |
 | `fake` | nothing | Returns packaged fixtures instantly. Used by the test suite and CI; `FAKE_DELAY_S` simulates latency. |
 
 A request can override the provider and model (`"provider": "ollama"`, `"model": "..."`), so a
@@ -234,9 +239,10 @@ fake provider and an in-memory checkpointer.
 
 ```bash
 docker build -t cv-agent-api .
+docker compose up -d --wait db       # just Postgres (credentials from .env)
 docker compose up --build            # Postgres + API on :8000 (runs migrations first)
 docker compose --profile ollama up   # adds an Ollama server; pull a model once:
-docker compose exec ollama ollama pull llama3.1:8b
+docker compose exec ollama ollama pull qwen3.5:4b
 ```
 
 The image is a multi-stage build (uv builder, `python:3.13-slim` runtime, non-root user). Set
