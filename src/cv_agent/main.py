@@ -5,11 +5,13 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from cv_agent import __version__
 from cv_agent.api import ratelimit
@@ -20,6 +22,8 @@ from cv_agent.errors import AppError
 from cv_agent.logging import configure_logging, request_id_var
 
 log = logging.getLogger(__name__)
+
+UI_DIR = Path(__file__).parent / "ui"  # the plain HTML/CSS/JS front end
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -76,6 +80,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     _register_error_handlers(app)
     app.include_router(root_router)
     app.include_router(api_v1)
+    if settings.serve_ui:
+        # mounted last so every API route above wins; html=True serves index.html at "/"
+        app.mount("/", StaticFiles(directory=UI_DIR, html=True), name="ui")
     return app
 
 
