@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from pathlib import Path
 
 import pytest
@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
+from cv_agent import eventloop  # noqa: E402
 from cv_agent.config import Settings, _sqlalchemy_url  # noqa: E402
 from cv_agent.db.engine import Database, create_engine  # noqa: E402
 from cv_agent.db.models import Base  # noqa: E402
@@ -44,6 +45,14 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(skip_live)
 
 
+if eventloop.WINDOWS:
+
+    def pytest_asyncio_loop_factories(
+        config: pytest.Config, item: pytest.Item
+    ) -> Mapping[str, Callable[[], asyncio.AbstractEventLoop]]:
+        return {"selector": asyncio.SelectorEventLoop}
+
+
 @pytest.fixture(scope="session")
 def _schema() -> Iterator[None]:
     """Recreate the schema once per test session (fresh loop, so no fixture-loop conflicts)."""
@@ -60,7 +69,7 @@ def _schema() -> Iterator[None]:
             await conn.run_sync(Base.metadata.create_all)
         await engine.dispose()
 
-    asyncio.run(_recreate())
+    eventloop.run(_recreate())
     yield
 
 

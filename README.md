@@ -123,8 +123,18 @@ make test          # all tests (needs TEST_DATABASE_URL, see docs/database.md)
 LIVE_PROVIDER=ollama uv run pytest tests/live   # one real call to Ollama
 ```
 
-On Windows without `make`, run the commands from the `Makefile` directly, e.g.
-`uv run pytest -q -m "not integration and not live"`.
+On Windows (PowerShell has no `make`), run the commands behind the targets directly:
+
+```powershell
+uv run ruff check . ; uv run ruff format --check .
+uv run mypy
+uv run pytest -q -m "not integration and not live"
+uv run pytest -q
+$env:LIVE_PROVIDER = "ollama"; uv run pytest tests/live; Remove-Item Env:LIVE_PROVIDER
+```
+
+Everything runs natively on Windows; async database access uses a selector event loop there,
+because psycopg cannot use the default Proactor loop.
 
 ## Running everything in Docker
 
