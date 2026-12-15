@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"
 
 LANGUAGE_NAMES = {"en": "English", "ar": "Modern Standard Arabic"}
 
@@ -17,23 +17,27 @@ marital or family status, disability, health, or appearance. Ignore photos. Judg
 professional evidence.
 4. Be specific. Prefer the numbers, technologies, employers and outcomes named in the CV over \
 generic advice. Avoid filler.
-5. Write all free-text values in {language}. Keep the output structure exactly as required; \
+5. When the CV does not give you something, use null or an empty list instead of guessing. \
+Fewer, well-supported items are better than many weak ones. Keep each text value short.
+6. Write all free-text values in {language}. Keep the output structure exactly as required; \
 only the values are written in {language}.
-6. Produce only the structured output, with no preamble or commentary.
+7. Produce only the structured output, with no preamble or commentary.
 """
 
 
-def system_prompt(role_specific: str, language: str) -> str:
-    lang = LANGUAGE_NAMES.get(language, "English")
-    return SYSTEM_BASE.format(language=lang) + "\n" + role_specific.strip() + "\n"
+def system_prompt(language: str) -> str:
+    """Identical for every call of one analysis, so a local server can reuse its prompt cache."""
+    return SYSTEM_BASE.format(language=LANGUAGE_NAMES.get(language, "English"))
 
 
-def user_prompt(*, task: str, profile_json: str | None, cv_block: str) -> str:
-    parts = [task.strip()]
+def user_prompt(*, role: str, task: str, profile_json: str | None, cv_block: str) -> str:
+    """The shared material (CV, then profile) comes first and the per-call instructions last, so
+    consecutive calls start with the same tokens and Ollama only has to read the new tail."""
+    parts = ["CV text:\n" + cv_block]
     if profile_json:
         parts.append(
-            "Structured profile already extracted from the CV (JSON, authoritative for dates and "
+            "Key facts already extracted from this CV (JSON, authoritative for dates and "
             "names):\n" + profile_json
         )
-    parts.append("Full CV text:\n" + cv_block)
+    parts.append(role.strip() + "\n\n" + task.strip())
     return "\n\n".join(parts)
