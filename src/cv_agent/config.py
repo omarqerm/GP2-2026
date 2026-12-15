@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:4200,http://localhost:3000,http://localhost:5173"
     host: str = "0.0.0.0"
     port: int = 8000
+    serve_ui: bool = True  # serve the web front end (src/cv_agent/ui) at "/"
 
     # database
     database_url: str
