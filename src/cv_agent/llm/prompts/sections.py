@@ -17,8 +17,10 @@ PROFILE_PROMPT = SectionPrompt(
         "Your current job is information extraction. Read the CV and fill the CandidateProfile "
         "schema faithfully. Copy names, titles, employers and dates as written; normalise dates "
         "to YYYY or YYYY-MM. Estimate total_years_experience from the dated roles (overlaps count "
-        "once). Classify every skill you can find, including skills implied by achievements. "
-        "Leave fields null when the CV does not say. Do not extract date of birth, photo, marital "
+        "once). List only skills the CV names or clearly shows, at most 20, with evidence of a "
+        "few words. Keep at most 3 responsibilities and 3 achievements per role, copied or "
+        "shortened from the CV. Leave fields null or lists empty when the CV does not say. "
+        "Do not extract date of birth, photo, marital "
         "status, nationality, religion or gender even if present."
     ),
     task="Extract the structured candidate profile from this CV.",
@@ -42,9 +44,9 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "on transferable skills, domain exposure and demonstrated outcomes, not aspiration."
         ),
         task=(
-            "Suggest 3 to 6 career fields for this candidate, best fit first. For each give a "
+            "Suggest 3 to 5 career fields for this candidate, best fit first. For each give a "
             "fit score (0-100), a rationale grounded in the CV, matching skills, missing skills, "
-            "2 to 4 example job titles and the transition difficulty. Name the single best fit "
+            "2 or 3 example job titles and the transition difficulty. Name the single best fit "
             "and explain the method in one or two sentences."
         ),
     ),
@@ -54,7 +56,7 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "knows what applicant tracking systems and hiring managers look for."
         ),
         task=(
-            "Review the CV and produce an overall score (0-100) and 5 to 12 improvement tips, "
+            "Review the CV and produce an overall score (0-100) and 5 to 8 improvement tips, "
             "highest priority first. Each tip names the category, the concrete issue, a specific "
             "recommendation, and where useful a before/after rewrite of an actual line from the "
             "CV. List keywords the candidate's target roles usually expect that are missing."
@@ -67,7 +69,7 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
         ),
         task=(
             "Describe the career trajectory: the current stage, the progression so far as dated "
-            "steps, the velocity of progression, 2 to 4 realistic next roles with a timeframe in "
+            "steps, the velocity of progression, 2 or 3 realistic next roles with a timeframe in "
             "months, readiness (0-100) and gaps, 2 to 3 alternative five-year paths, and the main "
             "risks and accelerators."
         ),
@@ -80,7 +82,7 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "specific tool versions and vendor products are perishable."
         ),
         task=(
-            "Select the 8 to 15 most significant skills in the profile (merge near-duplicates, "
+            "Select the 6 to 10 most significant skills in the CV (merge near-duplicates, "
             "skip spoken languages). For each, classify it as durable, evolving or perishable, "
             "estimate its half-life in years, its current market relevance (0-100), decay risk, "
             "one concrete refresh action (one sentence) and up to three successor skills. "
@@ -94,7 +96,7 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "achievements and gaps in this CV rather than generic competencies."
         ),
         task=(
-            "Write 8 to 15 interview questions tailored to this CV, mixing behavioral, technical, "
+            "Write 6 to 10 interview questions tailored to this CV, mixing behavioral, technical, "
             "situational, case and motivational types. For each state what it targets, the "
             "difficulty, what a strong answer includes and red flags. Then propose an interview "
             "structure as ordered blocks with minutes and purpose."

@@ -31,7 +31,7 @@ def test_lists_and_defaults() -> None:
 
 def test_concurrency_defaults_follow_provider() -> None:
     assert _settings(llm_provider="fake").effective_llm_concurrency == 16
-    assert _settings(llm_provider="ollama").effective_llm_concurrency == 2
+    assert _settings(llm_provider="ollama").effective_llm_concurrency == 1
     assert _settings(llm_provider="ollama", llm_max_concurrency=5).effective_llm_concurrency == 5
 
 
@@ -41,4 +41,4 @@ def test_local_ollama_is_the_default_provider() -> None:
     assert fields["llm_provider"].default.value == "ollama"
     assert fields["ollama_model"].default == "qwen3.5:4b"
     assert fields["ollama_reasoning"].default is False
-    assert fields["llm_timeout_s"].default == 300
+    assert fields["llm_timeout_s"].default == 600

@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
@@ -82,16 +83,19 @@ class StructuredCaller:
         user: str,
         node: str,
         max_repairs: int = 1,
+        on_start: Callable[[], None] | None = None,
     ) -> CallResult[T]:
         runnable = self._runnable(schema)
         if self.spec.schema_in_prompt:
-            system = system + schema_instruction(schema)
+            user = user + schema_instruction(schema)
         messages: list[Any] = [SystemMessage(content=system), HumanMessage(content=user)]
         usage = Usage()
         started = time.perf_counter()
         last_error: str | None = None
 
         async with self._semaphore:
+            if on_start is not None:
+                on_start()
             for attempt in range(1, max_repairs + 2):
                 try:
                     # the attempt number rides on run metadata so token streams can tell a
@@ -224,12 +228,26 @@ _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
 
 def schema_instruction(schema: type[BaseModel]) -> str:
-    """Appended to the system prompt for providers that need to see the schema (Ollama)."""
+    """Appended to the user message for providers that need to see the schema (Ollama)."""
     return (
         "\n\nOutput format: reply with one JSON object only, no prose and no markdown fences. "
         "It must validate against this JSON Schema:\n"
-        + json.dumps(schema.model_json_schema(), ensure_ascii=False, separators=(",", ":"))
+        + json.dumps(compact_schema(schema), ensure_ascii=False, separators=(",", ":"))
     )
+
+
+def compact_schema(schema: type[BaseModel]) -> dict[str, Any]:
+    def strip(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {
+                k: strip(v) for k, v in node.items() if not (k == "title" and isinstance(v, str))
+            }
+        if isinstance(node, list):
+            return [strip(v) for v in node]
+        return node
+
+    result: dict[str, Any] = strip(schema.model_json_schema())
+    return result
 
 
 def salvage_json(text: str) -> dict[str, Any] | None:
