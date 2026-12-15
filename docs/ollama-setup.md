@@ -52,19 +52,45 @@ with JSON straight away.
 
 ## Speed
 
-A full analysis is nine model calls (profile, then eight sections). The app sends two at a time to
-Ollama by default (`LLM_MAX_CONCURRENCY=2`). On a GPU you can run more in parallel: start Ollama
-with `OLLAMA_NUM_PARALLEL=4` (or 8) and set `LLM_MAX_CONCURRENCY` to the same number. On CPU only,
-keep it at 1 or 2 and expect several minutes per full analysis; use `--sections` to run only what
-you are testing. If calls time out, raise `LLM_TIMEOUT_S`.
+A full analysis is nine model calls: the profile, then eight sections. How long it takes depends
+mostly on whether Ollama runs on a graphics card. While an analysis runs, open a terminal and type:
 
-`OLLAMA_KEEP_ALIVE` (default `30m`) keeps the model in memory between analyses, so only the first
-request pays the loading time.
+```bash
+ollama ps
+```
+
+The `PROCESSOR` column says `100% GPU`, `100% CPU`, or a split such as `30%/70% CPU/GPU`.
+
+**On CPU only (most laptops)**
+
+- Keep `LLM_MAX_CONCURRENCY=1` (the default). A CPU does one call at a time; sending more only
+  makes them wait inside Ollama, where their timeout keeps running.
+- Keep `qwen3.5:4b`. `qwen3.5:9b` is roughly twice as slow on a CPU. `qwen3.5:2b` is faster but
+  makes more mistakes, and its Arabic is weaker.
+- Close other heavy programs, and keep the laptop plugged in: on battery Windows slows the CPU.
+- To test one thing, tick only the sections you need.
+
+**With a GPU**
+
+If `ollama ps` shows `GPU`, you can try `qwen3.5:9b` for better answers, and run calls in
+parallel: start Ollama with `OLLAMA_NUM_PARALLEL=4` and set `LLM_MAX_CONCURRENCY=4`.
+
+**What the app does to keep it fast**
+
+- Every call starts with the same text (the rules, the CV, the key facts), and only the last part
+  changes per section, so Ollama can reuse what it has already read.
+- Sections get a short list of key facts from the profile, not the whole profile again.
+- Answers have fixed, small list sizes, and `LLM_MAX_TOKENS` (4096) stops a runaway reply.
+- `OLLAMA_KEEP_ALIVE` (default `30m`) keeps the model in memory between analyses, so only the
+  first request pays the loading time.
 
 ## How the app keeps small models on the rails
 
 - The JSON schema of each section goes to Ollama's `format` field, so generation is constrained
-  to valid JSON, and is also written into the system prompt so the model knows what each field means.
+  to valid JSON, and is also written at the end of the prompt so the model knows what each field
+  means.
+- The rules tell the model to leave a field empty rather than guess, and to prefer a few
+  well-supported items over many weak ones.
 - If a reply still arrives wrapped in `<think>` text or markdown fences, the JSON is recovered
   before validation; otherwise one repair round asks the model to fix the listed errors.
 - A failed section marks the analysis `partial` instead of failing the whole run.
@@ -74,7 +100,7 @@ request pays the loading time.
 | Symptom | Fix |
 |---|---|
 | `doctor`: model is not pulled | `ollama pull <OLLAMA_MODEL>`; the name must match `ollama list` |
-| `llm_timeout` errors | raise `LLM_TIMEOUT_S`, lower `LLM_MAX_CONCURRENCY`, or use the 4b model |
+| `llm_timeout` errors | set `LLM_MAX_CONCURRENCY=1`, raise `LLM_TIMEOUT_S`, or use the 4b model |
 | `llm_invalid_output` on many sections | update Ollama; try `qwen3.5:9b` |
 | Connection refused | start Ollama (`ollama serve`, or open the desktop app) |
 | API in Docker, Ollama on the host | `OLLAMA_BASE_URL=http://host.docker.internal:11434` |

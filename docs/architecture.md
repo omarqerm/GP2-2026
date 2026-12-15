@@ -39,13 +39,16 @@ through `llm/structured_call.py:StructuredCaller`, which validates against the s
 repair round, limits concurrency, applies a timeout and records token usage.
 
 For Ollama the app sends `think: false`, puts the JSON schema in both Ollama's `format` field and
-the system prompt, and `salvage_json` strips `<think>` text or code fences before validating.
+the end of the user message, and `salvage_json` strips `<think>` text or code fences before validating.
 
 The `fake` provider returns the files in `llm/fake_fixtures/` (regenerate them with
 `scripts/make_fake_fixtures.py`). It streams too, so tests see real deltas.
 
-Concurrency: Ollama answers one request at a time unless `OLLAMA_NUM_PARALLEL` is raised, so
-`LLM_MAX_CONCURRENCY` defaults to 2 for it. Do not add threads: the work is network I/O and the
+Concurrency: a local Ollama answers one request at a time unless `OLLAMA_NUM_PARALLEL` is raised,
+so `LLM_MAX_CONCURRENCY` defaults to 1 for it. A section reports `section_started` only once it gets
+its turn. Prompts are built so every call of one analysis starts with the same text (system rules,
+CV, key facts from the profile) and only the tail (role, task, schema) differs, which lets Ollama
+reuse its prompt cache. Do not add threads: the work is network I/O and the
 checkpointer is asyncio-only.
 
 ## Database
