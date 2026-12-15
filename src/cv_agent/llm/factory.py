@@ -21,6 +21,8 @@ class ModelSpec:
     model_name: str
     chat_model: BaseChatModel
     structured_method: str | None  # passed to with_structured_output(method=...)
+    # small local models follow the schema far better when they can also read it
+    schema_in_prompt: bool = False
 
 
 def build_chat_model(
@@ -60,12 +62,15 @@ def build_chat_model(
             "base_url": settings.ollama_base_url,
             "num_ctx": settings.ollama_num_ctx,
             "num_predict": settings.llm_max_tokens,
+            "keep_alive": settings.ollama_keep_alive,
             "client_kwargs": {"timeout": settings.llm_timeout_s},
         }
+        if settings.ollama_reasoning is not None:
+            ollama_kwargs["reasoning"] = settings.ollama_reasoning
         if settings.llm_temperature is not None:
             ollama_kwargs["temperature"] = settings.llm_temperature
         chat = ChatOllama(**ollama_kwargs)
-        return ModelSpec(prov, name, chat, structured_method="json_schema")
+        return ModelSpec(prov, name, chat, structured_method="json_schema", schema_in_prompt=True)
 
     from cv_agent.llm.fake import FakeChatModel
 

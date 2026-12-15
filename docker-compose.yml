@@ -3,23 +3,30 @@
 services:
   db:
     image: postgres:17-alpine
+    # Credentials come from .env (POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB); there is no
+    # default password on purpose. They only apply the first time the pgdata volume is created.
     environment:
-      POSTGRES_USER: cv_agent
-      POSTGRES_PASSWORD: cv_agent
-      POSTGRES_DB: cv_agent
-    ports: ["5432:5432"]
-    volumes: ["pgdata:/var/lib/postgresql/data"]
+      POSTGRES_USER: ${POSTGRES_USER:-cv_agent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-cv_agent}
+    # Bound to localhost only, so the database is not reachable from the rest of the network.
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cv_agent -d cv_agent"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 20
+    restart: unless-stopped
 
   migrate:
     build: .
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://cv_agent:cv_agent@db:5432/cv_agent
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cv_agent}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-cv_agent}
+      DATABASE_URL_DIRECT: ""
     command: ["sh", "-c", "alembic upgrade head && cv-agent setup-checkpointer"]
     depends_on:
       db: { condition: service_healthy }
@@ -29,7 +36,8 @@ services:
     env_file: .env
     environment:
       APP_ENV: ${APP_ENV:-dev}
-      DATABASE_URL: postgresql://cv_agent:cv_agent@db:5432/cv_agent
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cv_agent}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-cv_agent}
+      DATABASE_URL_DIRECT: ""
       OLLAMA_BASE_URL: http://ollama:11434
     ports: ["8000:8000"]
     depends_on:
@@ -42,8 +50,9 @@ services:
     profiles: ["ollama"]
     ports: ["11434:11434"]
     volumes: ["ollama:/root/.ollama"]
-    # pull the configured model once the server is up:  docker compose exec ollama ollama pull llama3.1:8b
+    # pull the configured model once the server is up:  docker compose exec ollama ollama pull qwen3.5:4b
 
 volumes:
   pgdata:
+    name: cv_agent_pgdata   # fixed name, so `make db-reset` and the docs can refer to it
   ollama:
