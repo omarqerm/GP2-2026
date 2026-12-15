@@ -37,7 +37,7 @@ key-less development). PostgreSQL stores CVs, analyses and LangGraph checkpoints
 |---|---|
 | API | FastAPI, Pydantic v2, SSE, uvicorn |
 | Agent | LangGraph, LangChain (Anthropic / Ollama), Postgres checkpointer |
-| Data | PostgreSQL (Neon), SQLAlchemy 2 async, psycopg 3, Alembic |
+| Data | PostgreSQL, SQLAlchemy 2 async, psycopg 3, Alembic |
 | Ingestion | pdfplumber, pypdf, python-docx |
 | Front end | Angular 22 (standalone, signals, zoneless) |
 | Tooling | uv, ruff, mypy, pytest, vitest, Docker, GitHub Actions |
@@ -56,12 +56,14 @@ client ──► POST /v1/analyses ──► 202 {analysis_id}
 
 ## Quick start
 
-Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (a Neon or local database),
-and either an Anthropic API key or a running Ollama server.
+Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (local via Docker, or any
+hosted database), and either an Anthropic API key or a running Ollama server.
+[docs/database.md](docs/database.md) walks through the local database step by step, Windows included.
 
 ```bash
-cp .env.example .env            # fill in API_KEYS, DATABASE_URL and a provider
+cp .env.example .env            # fill in API_KEYS, POSTGRES_PASSWORD (+ the URLs) and a provider
 uv sync                         # creates .venv with Python 3.13 and all dependencies
+docker compose up -d --wait db  # local PostgreSQL 17 on 127.0.0.1:5432 (or: make db-up)
 uv run alembic upgrade head     # application tables
 uv run cv-agent setup-checkpointer   # LangGraph checkpoint tables (once per database)
 uv run cv-agent doctor          # checks database, provider and checkpoint tables
@@ -228,6 +230,7 @@ fake provider and an in-memory checkpointer.
 
 ```bash
 docker build -t cv-agent-api .
+docker compose up -d --wait db       # just Postgres (credentials from .env)
 docker compose up --build            # Postgres + API on :8000 (runs migrations first)
 docker compose --profile ollama up   # adds an Ollama server; pull a model once:
 docker compose exec ollama ollama pull llama3.1:8b
