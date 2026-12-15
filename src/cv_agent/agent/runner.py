@@ -1,7 +1,4 @@
-"""Runs one analysis through the graph, persisting progress and publishing events.
-
-Nodes stay pure; this is the only place that writes analysis rows during a run.
-"""
+"""Runs one analysis through the graph. The only place that writes progress during a run."""
 
 from __future__ import annotations
 

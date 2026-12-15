@@ -1,4 +1,4 @@
-"""Real-provider smoke tests. Run with LIVE_PROVIDER=anthropic (or ollama) set."""
+"""Smoke test against a real Ollama server. Run with LIVE_PROVIDER=ollama."""
 
 from __future__ import annotations
 

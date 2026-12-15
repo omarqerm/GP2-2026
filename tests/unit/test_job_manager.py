@@ -26,7 +26,7 @@ async def test_start_dedupes_and_publishes() -> None:
     aid = uuid.uuid4()
     q = m.subscribe(aid)
     assert m.start(aid) is True
-    assert m.start(aid) is False  # already running
+    assert m.start(aid) is False
     first = await asyncio.wait_for(q.get(), 1)
     assert first["type"] == "section_completed" and first["section"] == "x"
     assert m.is_running(aid) and m.running_count == 1

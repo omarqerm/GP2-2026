@@ -1,5 +1,3 @@
-"""Run the agent on a local file without the HTTP layer or the database (`cv-agent analyze`)."""
-
 from __future__ import annotations
 
 import asyncio

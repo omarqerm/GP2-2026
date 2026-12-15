@@ -1,8 +1,4 @@
-"""Deterministic fake chat model for tests, CI and key-less local development.
-
-`with_structured_output(Schema)` returns the packaged fixture for that schema name (or an override
-passed at construction). Behaviour knobs let tests exercise repair, failure and timeout paths.
-"""
+"""Fake chat model for tests. Returns the fixture for each schema and streams it in chunks."""
 
 from __future__ import annotations
 
@@ -39,10 +35,9 @@ class FakeChatModel(BaseChatModel):
     fail_schemas: set[str] = set()
     invalid_once_schemas: set[str] = set()
     delay_s: float = 0.0
-    chunk_chars: int = 24  # size of the pieces the fake "types" when streaming
+    chunk_chars: int = 24
     usage_per_call: dict[str, int] = {"input_tokens": 120, "output_tokens": 80, "total_tokens": 200}
 
-    # mutable counters, excluded from pydantic validation
     model_config = {"arbitrary_types_allowed": True}
 
     def __init__(self, **data: Any) -> None:
@@ -132,7 +127,6 @@ class FakeChatModel(BaseChatModel):
                     raise RuntimeError(f"fake provider failure for {name}")
                 if name in self.invalid_once_schemas and name not in self._invalid_served:
                     self._invalid_served.add(name)
-                    # goes through the chat model so tokens stream like a real answer would
                     raw = await self.ainvoke(messages, config=config, text='{"not": "valid"}')
                     err: Exception | None
                     try:
@@ -149,7 +143,7 @@ class FakeChatModel(BaseChatModel):
                 if isinstance(schema, type) and issubclass(schema, BaseModel):
                     try:
                         parsed = schema.model_validate(payload)
-                    except ValidationError as exc:  # mimic LangChain: report, do not raise
+                    except ValidationError as exc:
                         parsed, parsing_error = None, exc
                 if include_raw:
                     return {"raw": raw, "parsed": parsed, "parsing_error": parsing_error}

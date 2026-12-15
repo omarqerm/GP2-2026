@@ -1,7 +1,3 @@
-/**
- * Page controller: owns all state (form, history, the open analysis, live events, per-section
- * drafts of streamed JSON, worker timings) and re-renders the parts that depend on it.
- */
 import { ApiError, TERMINAL, api, getKey, setKey } from './api.js';
 import { each, esc, fmtDate, fmtNumber } from './html.js';
 import { SECTIONS } from './sections.js';
@@ -14,9 +10,8 @@ const state = {
   history: [],
   current: null,
   events: [],
-  /** Raw JSON text streamed so far per section (and 'profile'), dropped once each one completes. */
+  /** Partial JSON text per section while it streams. */
   drafts: {},
-  /** When each worker started and finished (client clock), keyed by section or 'profile'. */
   timings: {},
   mode: 'file',
   file: null,
@@ -27,9 +22,7 @@ const state = {
 let closeStream = null;
 let ticker = null;
 
-// ---------------------------------------------------------------------------- rendering
 let frame = 0;
-/** Coalesces renders to one per animation frame (deltas can arrive many times a second). */
 function scheduleRender() {
   if (!frame) frame = requestAnimationFrame(() => ((frame = 0), renderContent()));
 }
@@ -45,7 +38,6 @@ function renderContent() {
     </div>`;
     return;
   }
-  // keep <details> the user opened open across re-renders
   const open = new Set([...host.querySelectorAll('details[open][data-key]')].map((d) => d.dataset.key));
   host.innerHTML = renderAnalysis(a, {
     events: state.events,
@@ -135,14 +127,12 @@ function describe(err) {
   return err instanceof Error ? err.message : String(err);
 }
 
-// ---------------------------------------------------------------------------- API key dialog
 function showKeyDialog() {
   const dialog = $('#key-dialog');
   $('#key-input').value = getKey();
   if (!dialog.open) dialog.showModal();
 }
 
-// ---------------------------------------------------------------------------- boot
 async function boot() {
   renderSectionChecks();
   renderMode();
@@ -178,7 +168,6 @@ async function loadHistory() {
   }
 }
 
-// ---------------------------------------------------------------------------- form actions
 async function start() {
   const sections = SECTIONS.map((s) => s.key).filter((k) => state.selected.has(k));
   const text = $('#cv-text').value.trim();
@@ -240,7 +229,6 @@ async function remove(id) {
   }
 }
 
-// ---------------------------------------------------------------------------- live progress
 function resetLive() {
   state.events = [];
   state.drafts = {};
@@ -255,7 +243,6 @@ function watch(id) {
   scheduleRender();
 }
 
-/** Opens the stream; if it drops before a terminal event, re-reads the row and reconnects. */
 function connect(id) {
   closeStream = api.stream(
     id,
@@ -289,7 +276,6 @@ function log(line) {
   scheduleRender();
 }
 
-/** Applies a partial update to the open analysis and recomputes its progress counters. */
 function patch(partial) {
   const a = state.current;
   if (!a) return;
@@ -388,7 +374,6 @@ async function onEvent(id, evt) {
   }
 }
 
-// ---------------------------------------------------------------------------- wiring
 function wire() {
   for (const tab of document.querySelectorAll('[data-mode]')) {
     tab.addEventListener('click', () => {
@@ -445,7 +430,6 @@ function wire() {
 
   $('#key-button').addEventListener('click', showKeyDialog);
   $('#key-form').addEventListener('submit', () => {
-    // the dialog closes itself (method="dialog"); store the key and reload what needs it
     setKey($('#key-input').value);
     setFormError(null);
     void loadMeta().then(loadHistory);

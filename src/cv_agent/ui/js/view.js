@@ -1,4 +1,3 @@
-/** Renders the open analysis: header with progress and workers timeline, profile, section grid, log. */
 import { TERMINAL } from './api.js';
 import { each, esc, fmtNumber, fmtPercent, when } from './html.js';
 import { parsePartialJson } from './partial-json.js';
@@ -12,7 +11,6 @@ function duration(ms) {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 }
 
-/** Rows for the workers timeline: start/end as a percentage of the observed run window. */
 function lanes(ordered, timings) {
   const keys = ['profile', ...ordered.map((s) => s.key)].filter((k) => k in timings);
   if (keys.length === 0) return [];
@@ -53,7 +51,6 @@ function overlap(rows) {
   };
 }
 
-/** HTML for the whole analysis view. */
 export function renderAnalysis(a, { events, drafts, timings, elapsedMs }) {
   const running = !TERMINAL.has(a.status);
   const p = a.progress;

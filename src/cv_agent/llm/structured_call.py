@@ -1,6 +1,3 @@
-"""Structured LLM calls with schema validation, one repair round, concurrency limiting, timeouts
-and token-usage capture. Every LangGraph node goes through `StructuredCaller.call`."""
-
 from __future__ import annotations
 
 import asyncio

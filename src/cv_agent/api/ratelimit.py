@@ -1,8 +1,4 @@
-"""Per-API-key rate limiting for the expensive endpoints (slowapi, in-memory storage).
-
-Single-process by design, like the job manager. Configure with RATE_LIMIT_ANALYSES
-(for example "30/minute"); an empty value disables limiting.
-"""
+"""Per-key rate limit on the analysis routes (RATE_LIMIT_ANALYSES, empty disables)."""
 
 from __future__ import annotations
 
