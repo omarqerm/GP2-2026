@@ -1,0 +1,80 @@
+# Developer notes
+
+How the pieces fit together, for anyone changing the code.
+
+## Request to result
+
+1. A route in `api/routes/analyses.py` stores the CV, creates an `analyses` row, commits, and
+   calls `app.state.jobs.start(id)`.
+2. `jobs/manager.py` runs `agent/runner.py:AnalysisRunner.run` as an asyncio task.
+3. The runner streams the LangGraph graph and is the only place that writes progress to the
+   database and sends events to the browser. Graph steps (`agent/nodes.py`) only call the model
+   and return state updates.
+
+The graph (`agent/graph.py`):
+
+```
+validate_input -> extract_profile -> [requested sections, in parallel] -> aggregate
+```
+
+A section that fails records its error in `state["errors"]`, so the analysis ends as `partial`
+instead of crashing. `aggregate` decides between `completed`, `partial` and `failed`.
+
+## Streaming
+
+The runner uses `stream_mode=["updates", "messages", "custom"]`. The `messages` mode makes
+LangGraph stream tokens from the model, and the runner groups them into `profile_delta` and
+`section_delta` events. Each delta has a `reset` flag that is set when the model starts over after
+a schema repair. Steps also send `profile_started` and `section_started` markers through
+`get_stream_writer()`.
+
+The website reads the stream with `fetch()` (in `ui/js/api.js`) because `EventSource` cannot
+send the API key header. `ui/js/partial-json.js` parses half-written JSON so the cards fill in
+while the model is still writing.
+
+## Model
+
+`llm/factory.py:build_chat_model` returns a `ModelSpec` for `ollama` or `fake`. All calls go
+through `llm/structured_call.py:StructuredCaller`, which validates against the schema, allows one
+repair round, limits concurrency, applies a timeout and records token usage.
+
+For Ollama the app sends `think: false`, puts the JSON schema in both Ollama's `format` field and
+the system prompt, and `salvage_json` strips `<think>` text or code fences before validating.
+
+The `fake` provider returns the files in `llm/fake_fixtures/` (regenerate them with
+`scripts/make_fake_fixtures.py`). It streams too, so tests see real deltas.
+
+Concurrency: Ollama answers one request at a time unless `OLLAMA_NUM_PARALLEL` is raised, so
+`LLM_MAX_CONCURRENCY` defaults to 2 for it. Do not add threads: the work is network I/O and the
+checkpointer is asyncio-only.
+
+## Database
+
+SQLAlchemy async with psycopg 3. `db/repositories.py` writes section results with atomic JSONB
+updates so a resumed run does not duplicate work. LangGraph's checkpoint tables are not managed by
+Alembic; `cv-agent setup-checkpointer` creates them. On startup, `jobs.recover()` resumes
+unfinished analyses from their checkpoint (the checkpoint thread id is the analysis id).
+
+## Adding a report or a new step
+
+A new section (for example the planned Jordanian salary expectation) touches:
+
+- `agent/schemas.py`: the output schema, added to `SECTION_SCHEMAS`
+- `llm/prompts/sections.py`: the prompt (bump `PROMPT_VERSION` in `prompts/base.py`)
+- `config.py:SECTIONS`, and the state key in `agent/state.py`
+- a fake answer via `scripts/make_fake_fixtures.py`
+- `ui/js/sections.js`: add it to `SECTIONS` and `RENDERERS`
+
+If it should run after the other reports instead of alongside them (salary needs the profile and
+maybe the career fields), add it as its own node between the sections and `aggregate` in
+`agent/graph.py` rather than as a ninth parallel section.
+
+## Rules worth keeping
+
+- Logs are JSON on stderr. Never log CV text, profiles or model output.
+- Keep the fairness rules in `SYSTEM_BASE` (`llm/prompts/base.py`).
+- Keep lists in schemas bounded in the prompt text; long lists can run past `LLM_MAX_TOKENS`.
+- Provider names arrive as strings: convert with `Provider(x)` before comparing.
+- `uv.lock` is checked in CI (`uv lock --check`); commit it with any dependency change.
+- Run a single uvicorn worker per process; jobs live in memory.
+- Every value rendered by the website goes through `html.js:esc`.

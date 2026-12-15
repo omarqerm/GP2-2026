@@ -16,16 +16,8 @@ build/
 .coverage
 htmlcov/
 
-# research working files (reports are kept)
-research_notes/
 
 # editors / os
 .DS_Store
 .idea/
 .vscode/
-
-# angular front end
-web/node_modules/
-web/dist/
-web/.angular/
-web/.env

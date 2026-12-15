@@ -13,7 +13,7 @@ Seniority = Literal[
     "intern", "junior", "mid", "senior", "lead", "manager", "director", "executive", "unknown"
 ]
 
-# ----------------------------------------------------------------------------- profile
+# profile
 
 
 class ExperienceItem(BaseModel):
@@ -74,7 +74,7 @@ class CandidateProfile(BaseModel):
     extraction_confidence: float = Field(ge=0, le=1)
 
 
-# ----------------------------------------------------------------------------- sections
+# sections
 
 
 class SectionBase(BaseModel):

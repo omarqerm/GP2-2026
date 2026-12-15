@@ -55,7 +55,6 @@ class GraphRegistry:
             concurrency = (
                 self.settings.llm_max_concurrency
                 or {
-                    Provider.anthropic: 8,
                     Provider.ollama: 2,
                     Provider.fake: 16,
                 }[spec.provider]

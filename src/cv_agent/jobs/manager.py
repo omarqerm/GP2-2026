@@ -34,7 +34,7 @@ class JobManager:
         self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = {}
         self._accepting = True
 
-    # ------------------------------------------------------------------ lifecycle
+    # lifecycle
     def start(self, analysis_id: uuid.UUID, *, resume: bool = False) -> bool:
         """Schedule a run. Returns False when the analysis is already running."""
         if self.run_fn is None:
@@ -91,7 +91,7 @@ class JobManager:
                 extra={"count": len(still_pending)},
             )
 
-    # ------------------------------------------------------------------ events
+    # events
     def subscribe(self, analysis_id: uuid.UUID | str) -> asyncio.Queue[dict[str, Any]]:
         q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=4096)  # token deltas are chatty
         self._subscribers.setdefault(str(analysis_id), set()).add(q)
@@ -112,7 +112,7 @@ class JobManager:
             except asyncio.QueueFull:
                 log.warning("dropping event for slow subscriber", extra={"type": event.type})
 
-    # ------------------------------------------------------------------ recovery
+    # recovery
     async def recover(self, db: Database) -> dict[str, int]:
         """Re-schedule analyses left pending/running by a previous process."""
         resumed = abandoned = 0

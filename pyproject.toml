@@ -1,7 +1,7 @@
 [project]
 name = "cv-agent-api"
 version = "0.1.0"
-description = "CV Intelligence API: a LangGraph agent served by FastAPI that turns a CV into eight career-analysis sections"
+description = "AI CV analyzer for English and Arabic CVs, running on a local Qwen model"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -16,7 +16,6 @@ dependencies = [
     "langgraph",
     "langchain",
     "langchain-core",
-    "langchain-anthropic",
     "langchain-ollama",
     "langgraph-checkpoint-postgres",
     "pdfplumber",
@@ -72,7 +71,7 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 markers = [
     "integration: needs a reachable Postgres (TEST_DATABASE_URL)",
-    "live: calls a real LLM provider (LIVE_PROVIDER=anthropic|ollama)",
+    "live: calls a real LLM provider (LIVE_PROVIDER=ollama)",
 ]
 filterwarnings = ["ignore::DeprecationWarning"]
 
