@@ -36,14 +36,11 @@ def _announce(event: dict[str, Any]) -> None:
 
 PROMPT_CV_CHARS = 20_000
 
-# The profile fields the section prompts get next to the CV. The rest (responsibilities, skill
-# evidence...) is already in the CV text, and every extra token is read again by each section.
 _FACT_KEYS = ("headline", "seniority", "total_years_experience", "primary_domain", "education")
 _ROLE_KEYS = ("title", "company", "start", "end", "is_current")
 
 
 def profile_facts(profile: dict[str, Any] | None) -> str:
-    """A compact JSON view of the profile for the section prompts."""
     if not profile:
         return "{}"
     facts: dict[str, Any] = {k: profile.get(k) for k in _FACT_KEYS if profile.get(k)}

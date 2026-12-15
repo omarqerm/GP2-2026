@@ -26,13 +26,11 @@ only the values are written in {language}.
 
 
 def system_prompt(language: str) -> str:
-    """Identical for every call of one analysis, so a local server can reuse its prompt cache."""
     return SYSTEM_BASE.format(language=LANGUAGE_NAMES.get(language, "English"))
 
 
 def user_prompt(*, role: str, task: str, profile_json: str | None, cv_block: str) -> str:
-    """The shared material (CV, then profile) comes first and the per-call instructions last, so
-    consecutive calls start with the same tokens and Ollama only has to read the new tail."""
+    # shared text first, per-call instructions last, so Ollama can reuse its prompt cache
     parts = ["CV text:\n" + cv_block]
     if profile_json:
         parts.append(
