@@ -1,0 +1,265 @@
+/**
+ * Renders one of the eight analysis sections from its JSON payload (complete or still streaming).
+ * Adding a section to the API means adding it to SECTIONS and a renderer in RENDERERS.
+ */
+import { bar, each, esc, fmtNumber, fmtPercent, pct, titleCase, when } from './html.js';
+
+export const SECTIONS = [
+  { key: 'professional_summary', label: 'Professional summary' },
+  { key: 'career_fields', label: 'Career field suggestions' },
+  { key: 'improvement_tips', label: 'Improvement tips' },
+  { key: 'career_trajectory', label: 'Career trajectory' },
+  { key: 'skill_half_life', label: 'Skill half-life' },
+  { key: 'interview_questions', label: 'Interview questions' },
+  { key: 'automation_risk', label: 'AI automation risk' },
+  { key: 'cognitive_style', label: 'Cognitive style' },
+];
+
+const DIMENSIONS = [
+  ['analytical_vs_intuitive', 'Analytical', 'Intuitive'],
+  ['structured_vs_exploratory', 'Structured', 'Exploratory'],
+  ['detail_vs_big_picture', 'Detail', 'Big picture'],
+  ['independent_vs_collaborative', 'Independent', 'Collaborative'],
+  ['execution_vs_strategy', 'Execution', 'Strategy'],
+];
+
+const chip = (text, attrs = '', cls = '') => `<span class="chip ${cls}" ${attrs}>${esc(text)}</span>`;
+const level = (v) => `data-level="${esc(v)}"`;
+const list = (items) => `<ul>${each(items, (s) => `<li>${esc(s)}</li>`)}</ul>`;
+const twoLists = (a, aItems, b, bItems) => `
+  <div class="two">
+    <div><h4>${a}</h4>${list(aItems)}</div>
+    <div><h4>${b}</h4>${list(bItems)}</div>
+  </div>`;
+
+const RENDERERS = {
+  professional_summary: (p) => `
+    <p class="headline">${esc(p.headline)}</p>
+    <p>${esc(p.summary)}</p>
+    <blockquote>${esc(p.elevator_pitch)}</blockquote>
+    <div class="chips">
+      ${chip(p.seniority_level)}
+      ${when(p.years_experience != null, () => chip(`${p.years_experience} yrs`))}
+      ${chip(p.primary_domain)}
+    </div>
+    <h4>Key strengths</h4>
+    ${list(p.key_strengths)}`,
+
+  career_fields: (p) => `
+    <p class="callout">Best fit: <strong>${esc(p.best_fit)}</strong></p>
+    ${each(
+      p.suggestions,
+      (f) => `
+      <div class="item">
+        <div class="line">
+          <strong>${esc(f.field)}</strong>
+          ${chip(`${f.transition_difficulty ?? ''} transition`, level(f.transition_difficulty))}
+          <span class="num">${esc(f.fit_score)}</span>
+        </div>
+        ${bar(f.fit_score)}
+        <p>${esc(f.rationale)}</p>
+        <div class="chips">
+          ${each(f.matching_skills, (s) => chip(s, '', 'ok'))}
+          ${each(f.missing_skills, (s) => chip(s, '', 'warn'))}
+        </div>
+        ${when(f.example_job_titles?.length, () => `<p class="muted small">e.g. ${esc(f.example_job_titles.join(', '))}</p>`)}
+      </div>`,
+    )}
+    <p class="muted small">${esc(p.method_note)}</p>`,
+
+  improvement_tips: (p) => `
+    <div class="score">
+      <span class="big">${esc(p.overall_cv_score)}</span><span class="muted">/ 100 overall CV score</span>
+    </div>
+    ${bar(p.overall_cv_score)}
+    ${each(
+      p.tips,
+      (t) => `
+      <div class="item">
+        <div class="line">${chip(t.priority, level(t.priority))}${chip(t.category, '', 'soft')}</div>
+        <p><strong>${esc(t.issue)}</strong></p>
+        <p>${esc(t.recommendation)}</p>
+        ${when(
+          t.example_before || t.example_after,
+          () => `<div class="diff">
+            ${when(t.example_before, () => `<p class="before">${esc(t.example_before)}</p>`)}
+            ${when(t.example_after, () => `<p class="after">${esc(t.example_after)}</p>`)}
+          </div>`,
+        )}
+      </div>`,
+    )}
+    ${when(
+      p.ats_keywords_missing?.length,
+      () => `<h4>Missing ATS keywords</h4>
+        <div class="chips">${each(p.ats_keywords_missing, (k) => chip(k, '', 'warn'))}</div>`,
+    )}`,
+
+  career_trajectory: (p) => `
+    <p class="callout">${esc(p.current_stage)} · ${chip(`${p.velocity ?? ''} velocity`)}</p>
+    <h4>Progression so far</h4>
+    <ol class="timeline">
+      ${each(
+        p.progression_so_far,
+        (s) => `<li><strong>${esc(s.period)}</strong> · ${esc(s.role_level)}<br /><span class="muted">${esc(s.note)}</span></li>`,
+      )}
+    </ol>
+    <h4>Next roles</h4>
+    ${each(
+      p.next_roles,
+      (r) => `
+      <div class="item">
+        <div class="line">
+          <strong>${esc(r.title)}</strong>
+          <span class="muted">in ~${esc(r.timeframe_months)} months</span>
+          <span class="num">${esc(r.readiness)}% ready</span>
+        </div>
+        ${bar(r.readiness)}
+        ${when(r.gaps?.length, () => `<div class="chips">${each(r.gaps, (g) => chip(g, '', 'warn'))}</div>`)}
+      </div>`,
+    )}
+    <h4>Five-year paths</h4>
+    ${each(
+      p.five_year_paths,
+      (path) => `
+      <div class="item">
+        <strong>${esc(path.path_name)}</strong>
+        <p class="path">${esc((path.steps ?? []).join(' → '))}</p>
+        <p class="muted small">${esc(path.note)}</p>
+      </div>`,
+    )}
+    ${twoLists('Risks', p.risks, 'Accelerators', p.accelerators)}`,
+
+  skill_half_life: (p) => {
+    const ps = p.portfolio_summary ?? {};
+    return `
+    <div class="stack">
+      <div class="seg durable" style="width:${pct(ps.durable_pct)}%" title="durable"></div>
+      <div class="seg evolving" style="width:${pct(ps.evolving_pct)}%" title="evolving"></div>
+      <div class="seg perishable" style="width:${pct(ps.perishable_pct)}%" title="perishable"></div>
+    </div>
+    <p class="muted small">
+      ${esc(ps.durable_pct)}% durable · ${esc(ps.evolving_pct)}% evolving · ${esc(ps.perishable_pct)}% perishable ·
+      median half-life ${esc(ps.median_half_life_years)} years
+    </p>
+    <table>
+      <thead>
+        <tr><th>Skill</th><th>Type</th><th>Half-life</th><th>Relevance</th><th>Decay</th><th>Refresh</th></tr>
+      </thead>
+      <tbody>
+        ${each(
+          p.skills,
+          (s) => `<tr>
+            <td><strong>${esc(s.skill)}</strong></td>
+            <td>${chip(s.category, `data-cat="${esc(s.category)}"`)}</td>
+            <td>${esc(s.estimated_half_life_years)} y</td>
+            <td>${bar(s.current_relevance, 'inline')}</td>
+            <td>${chip(s.decay_risk, level(s.decay_risk))}</td>
+            <td class="small">${esc(s.refresh_action)}</td>
+          </tr>`,
+        )}
+      </tbody>
+    </table>
+    <p class="muted small">${esc(p.methodology_note)}</p>`;
+  },
+
+  interview_questions: (p, name) => `
+    ${when(
+      p.suggested_structure?.length,
+      () => `<div class="chips">${each(p.suggested_structure, (b) =>
+        chip(`${b.block ?? ''} · ${b.minutes ?? ''} min`, `title="${esc(b.purpose)}"`, 'soft'),
+      )}</div>`,
+    )}
+    <ol class="questions">
+      ${each(
+        p.questions,
+        (q, i) => `
+        <li>
+          <p><strong>${esc(q.question)}</strong></p>
+          <div class="chips">
+            ${chip(q.type, '', 'soft')}
+            ${chip(q.difficulty, level(q.difficulty))}
+            <span class="muted small">probes: ${esc(q.targets)}</span>
+          </div>
+          <details data-key="${name}:q${i}">
+            <summary>What a strong answer includes</summary>
+            ${list(q.what_strong_answer_includes)}
+            ${when(q.red_flags?.length, () => `<p class="small"><strong>Red flags:</strong> ${esc(q.red_flags.join('; '))}</p>`)}
+          </details>
+        </li>`,
+      )}
+    </ol>`,
+
+  automation_risk: (p) => `
+    <div class="score">
+      <span class="big">${esc(p.overall_risk_score)}</span>
+      ${chip(p.risk_level, level(p.risk_level))}
+      <span class="muted">over ${esc(p.horizon_years)} years</span>
+    </div>
+    ${bar(p.overall_risk_score, 'risk')}
+    <h4>Task exposure</h4>
+    ${each(
+      p.task_exposure,
+      (t) => `
+      <div class="item">
+        <div class="line">
+          <strong>${esc(t.task)}</strong>
+          <span class="muted small">${esc(t.share_of_role_pct)}% of role</span>
+          <span class="num">${esc(t.automation_exposure)}</span>
+        </div>
+        ${bar(t.automation_exposure, 'risk')}
+        <p class="small">${esc(t.rationale)}</p>
+      </div>`,
+    )}
+    ${twoLists('Resilient strengths', p.resilient_strengths, 'Augmentation opportunities', p.augmentation_opportunities)}
+    <h4>Mitigation plan</h4>
+    <ul>${each(p.mitigation_plan, (m) => `<li>${esc(m.action)} <span class="muted small">(${esc(m.timeframe)})</span></li>`)}</ul>`,
+
+  cognitive_style: (p) => `
+    <p class="callout">${esc(titleCase(p.dominant_style))}</p>
+    ${DIMENSIONS.map(([key, left, right]) => {
+      const dim = p.dimensions?.[key];
+      if (dim?.score == null) return '';
+      return `<div class="dimension">
+        <span class="pole">${left}</span>
+        <div class="track"><span class="marker" style="left:${pct((dim.score + 100) / 2)}%"></span></div>
+        <span class="pole end">${right}</span>
+      </div>`;
+    }).join('')}
+    <p>${esc(p.communication_style)}</p>
+    ${twoLists('Ideal environment', p.ideal_environment, 'Potential blind spots', p.potential_blind_spots)}`,
+};
+
+/** Full card for a section payload. `streaming` marks a partial payload still being written. */
+export function sectionCard(name, label, p, { streaming = false, worker = null, chars = 0 } = {}) {
+  const render = RENDERERS[name];
+  const body = render ? render(p, name) : `<pre>${esc(JSON.stringify(p, null, 2))}</pre>`;
+  return `
+  <section class="card section ${streaming ? 'streaming' : ''}" data-section="${esc(name)}">
+    <div class="line">
+      <h3>${esc(label)}</h3>
+      ${when(
+        streaming,
+        () => `<span class="writing"><span class="pulse"></span>
+          ${worker ? `worker ${worker} · ` : ''}writing · ${fmtNumber(chars)} chars</span>`,
+      )}
+    </div>
+    ${body}
+    <footer>
+      ${when(
+        p.confidence != null,
+        () => `<div class="line small">
+          <span class="muted">confidence ${fmtPercent(p.confidence)}</span>
+          ${bar(p.confidence * 100, 'inline')}
+        </div>`,
+      )}
+      ${when(
+        p.evidence?.length,
+        () => `<details data-key="${name}:evidence">
+          <summary>Evidence from the CV (${p.evidence.length})</summary>
+          <ul class="evidence">${each(p.evidence, (e) => `<li>“${esc(e)}”</li>`)}</ul>
+        </details>`,
+      )}
+      ${when(p.disclaimer, () => `<p class="disclaimer">${esc(p.disclaimer)}</p>`)}
+    </footer>
+  </section>`;
+}
