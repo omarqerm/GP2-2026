@@ -10,7 +10,7 @@ from cv_agent.api.schemas.common import ORMModel
 from cv_agent.config import SECTIONS
 
 SectionName = Literal[*SECTIONS]  # type: ignore[valid-type]
-ProviderName = Literal["anthropic", "ollama", "fake"]
+ProviderName = Literal["ollama", "fake"]
 OutputLanguage = Literal["en", "ar", "auto"]
 
 

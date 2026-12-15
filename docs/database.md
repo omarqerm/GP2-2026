@@ -36,8 +36,7 @@ Deleting a CV deletes its analyses (`ON DELETE CASCADE`). The schema is defined 
 
 ## 1. Create your `.env` with fresh credentials
 
-Never reuse the old Neon credentials from earlier versions of this project; they are considered
-leaked. Generate a new password (letters and digits only, so it is safe inside a URL):
+Generate a password (letters and digits only, so it is safe inside a URL):
 
 ```powershell
 Copy-Item .env.example .env

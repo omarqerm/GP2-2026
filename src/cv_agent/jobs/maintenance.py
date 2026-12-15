@@ -1,5 +1,3 @@
-"""Operational commands used by the CLI: doctor, prune-checkpoints, purge-cvs."""
-
 from __future__ import annotations
 
 import logging

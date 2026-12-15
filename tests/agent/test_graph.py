@@ -106,7 +106,7 @@ async def test_resume_does_not_repeat_finished_nodes(cv_text: str) -> None:
     assert snapshot.next == ("aggregate",)
     second = await graph.ainvoke(None, config=CFG)
     assert second["status"] == "completed"
-    assert len(model.calls) == 9  # no LLM call repeated
+    assert len(model.calls) == 9
 
 
 async def test_sections_run_in_parallel(cv_text: str) -> None:
@@ -135,7 +135,6 @@ async def test_each_section_has_its_own_worker_and_all_start_together(cv_text: s
     started = [m for m in markers if m["type"] == "section_started"]
     assert {m["section"] for m in started} == set(SECTIONS)
     assert sorted(m["worker"] for m in started) == list(range(1, len(SECTIONS) + 1))
-    # every worker announced itself before the first section result came back
     assert first_section_update is not None and max(m["i"] for m in started) < first_section_update
     span = max(m["at"] for m in started) - min(m["at"] for m in started)
     assert span < 0.1, f"workers did not start together: {span:.3f}s"

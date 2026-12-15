@@ -1,5 +1,3 @@
-"""Turn uploaded bytes or raw text into a stored CV row (deduplicated by text hash)."""
-
 from __future__ import annotations
 
 import asyncio

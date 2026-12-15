@@ -3,7 +3,7 @@
 - Unit tests need nothing external.
 - Tests under tests/integration and tests/api need TEST_DATABASE_URL (a dedicated Postgres
   database); they are skipped otherwise.
-- Tests marked `live` additionally need LIVE_PROVIDER=anthropic|ollama.
+- Tests marked `live` additionally need LIVE_PROVIDER=ollama.
 """
 
 from __future__ import annotations
@@ -73,7 +73,6 @@ def settings() -> Settings:
         api_keys=f"{TEST_API_KEY},test-key-2",
         database_url=TEST_DB_URL or "postgresql://unused:unused@localhost:5432/unused",
         llm_provider="fake",
-        anthropic_api_key=None,  # never let tests reach the real provider
         rate_limit_analyses="",
         checkpointer="memory",
         store_original_files=True,
@@ -96,9 +95,6 @@ async def db(settings: Settings, _schema: None) -> AsyncIterator[Database]:
 @pytest.fixture
 def fixture_path() -> Path:
     return FIXTURES
-
-
-# ----- application fixtures (API tests) -----
 
 
 @pytest.fixture

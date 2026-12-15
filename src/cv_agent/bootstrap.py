@@ -1,6 +1,3 @@
-"""Startup and shutdown of long-lived resources: database, LLM callers and graphs (per
-provider/model), checkpointer, background job manager, and crash recovery."""
-
 from __future__ import annotations
 
 import logging
@@ -55,7 +52,6 @@ class GraphRegistry:
             concurrency = (
                 self.settings.llm_max_concurrency
                 or {
-                    Provider.anthropic: 8,
                     Provider.ollama: 2,
                     Provider.fake: 16,
                 }[spec.provider]
@@ -71,7 +67,6 @@ class GraphRegistry:
 async def startup(app: FastAPI, settings: Settings) -> Resources:
     res = Resources()
 
-    # database
     db = Database(create_engine(settings))
     app.state.db = db
     app.state.db_ping = db.ping
@@ -84,7 +79,6 @@ async def startup(app: FastAPI, settings: Settings) -> Resources:
 
         app.state.provider_ping = _ping
 
-    # checkpointer
     if settings.checkpointer == "postgres":
         from cv_agent.agent.checkpointer import make_saver, open_pool
 
@@ -105,14 +99,12 @@ async def startup(app: FastAPI, settings: Settings) -> Resources:
     app.state.saver = saver
     app.state.delete_checkpoints = delete_checkpoints
 
-    # graphs (default one built eagerly so misconfiguration fails at startup)
     registry = GraphRegistry(settings, saver)
     app.state.graphs = registry
     app.state.graph_for = registry.graph_for
     app.state.model_name_for = registry.model_name_for
     app.state.graph = registry.graph_for()
 
-    # jobs
     jobs = JobManager(grace_s=settings.job_shutdown_grace_s, max_attempts=settings.job_max_attempts)
     runner = AnalysisRunner(
         db=db,
@@ -124,7 +116,7 @@ async def startup(app: FastAPI, settings: Settings) -> Resources:
     jobs.run_fn = runner.run
     app.state.jobs = jobs
     app.state.runner = runner
-    res.closers.append(jobs.shutdown)  # registered last so it runs first on shutdown
+    res.closers.append(jobs.shutdown)
 
     recovered = await jobs.recover(db)
     log.info(

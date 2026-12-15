@@ -29,7 +29,7 @@ def test_ui_served_at_root_and_api_still_routed() -> None:
     for asset in ("/app.css", "/js/app.js", "/js/api.js", "/js/partial-json.js"):
         assert client.get(asset).status_code == 200, asset
     assert client.get("/healthz").json() == {"status": "ok"}
-    assert client.get("/v1/meta").status_code == 401  # auth still applies to the API
+    assert client.get("/v1/meta").status_code == 401
 
 
 def test_ui_can_be_disabled() -> None:

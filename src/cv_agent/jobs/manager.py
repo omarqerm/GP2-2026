@@ -1,9 +1,4 @@
-"""In-process background job manager for analysis runs.
-
-One asyncio task per analysis, a fan-out bus for progress events (consumed by the SSE endpoint),
-graceful shutdown that waits for in-flight runs, and startup recovery of runs interrupted by a
-previous process. Single-process by design; a worker queue is the documented upgrade path.
-"""
+"""Background analysis jobs: one asyncio task each, progress events, shutdown and recovery."""
 
 from __future__ import annotations
 
@@ -21,7 +16,7 @@ from cv_agent.errors import ServiceUnavailableError
 
 log = logging.getLogger(__name__)
 
-RunFn = Callable[..., Awaitable[Any]]  # (analysis_id: uuid.UUID, *, resume: bool) -> status
+RunFn = Callable[..., Awaitable[Any]]
 TERMINAL_EVENTS = frozenset({"completed", "partial", "failed"})
 
 
@@ -34,7 +29,6 @@ class JobManager:
         self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = {}
         self._accepting = True
 
-    # ------------------------------------------------------------------ lifecycle
     def start(self, analysis_id: uuid.UUID, *, resume: bool = False) -> bool:
         """Schedule a run. Returns False when the analysis is already running."""
         if self.run_fn is None:
@@ -91,9 +85,8 @@ class JobManager:
                 extra={"count": len(still_pending)},
             )
 
-    # ------------------------------------------------------------------ events
     def subscribe(self, analysis_id: uuid.UUID | str) -> asyncio.Queue[dict[str, Any]]:
-        q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=4096)  # token deltas are chatty
+        q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=4096)
         self._subscribers.setdefault(str(analysis_id), set()).add(q)
         return q
 
@@ -112,7 +105,6 @@ class JobManager:
             except asyncio.QueueFull:
                 log.warning("dropping event for slow subscriber", extra={"type": event.type})
 
-    # ------------------------------------------------------------------ recovery
     async def recover(self, db: Database) -> dict[str, int]:
         """Re-schedule analyses left pending/running by a previous process."""
         resumed = abandoned = 0

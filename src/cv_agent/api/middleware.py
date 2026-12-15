@@ -1,5 +1,3 @@
-"""Pure-ASGI middleware: request id propagation and a one-line JSON access log."""
-
 from __future__ import annotations
 
 import logging

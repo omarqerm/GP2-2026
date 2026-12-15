@@ -142,7 +142,6 @@ def write_pdf() -> None:
     else:
         print("no Arabic-capable font found; skipping cv_ar.pdf")
 
-    # a PDF with no text layer (simulates a scanned document)
     c = canvas.Canvas(str(OUT / "blank.pdf"), pagesize=A4)
     c.rect(100, 100, 300, 500, fill=0)
     c.showPage()

@@ -152,7 +152,6 @@ def _extract_docx(data: bytes) -> ExtractedDocument:
             table = Table(child, doc)
             for row in table.rows:
                 cells = [c.text.strip() for c in row.cells]
-                # merged cells repeat; keep unique in order
                 seen: list[str] = []
                 for c in cells:
                     if c and (not seen or seen[-1] != c):
