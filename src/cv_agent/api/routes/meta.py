@@ -1,5 +1,3 @@
-"""Service metadata for clients: active provider and model, versions, section names."""
-
 from __future__ import annotations
 
 from fastapi import APIRouter

@@ -1,7 +1,4 @@
-"""Structured JSON logging with a per-request correlation id.
-
-Policy: never log CV text, extracted profiles, or model outputs.
-"""
+"""JSON logs on stderr. Never log CV text, profiles or model output."""
 
 from __future__ import annotations
 
@@ -44,7 +41,7 @@ class JsonFormatter(logging.Formatter):
 
 
 def configure_logging(level: str = "INFO") -> None:
-    handler = logging.StreamHandler(sys.stderr)  # stdout stays clean for CLI output
+    handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(JsonFormatter())
     root = logging.getLogger()
     root.handlers[:] = [handler]
@@ -53,7 +50,6 @@ def configure_logging(level: str = "INFO") -> None:
         lg = logging.getLogger(name)
         lg.handlers[:] = []
         lg.propagate = True
-    # our own access log replaces uvicorn's
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
     for noisy in ("httpx", "httpcore", "pdfminer", "psycopg.pool"):
         logging.getLogger(noisy).setLevel(logging.WARNING)

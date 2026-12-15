@@ -97,9 +97,6 @@ def fixture_path() -> Path:
     return FIXTURES
 
 
-# ----- application fixtures (API tests) -----
-
-
 @pytest.fixture
 async def app(settings: Settings, db: Database):
     from cv_agent.main import create_app

@@ -1,5 +1,3 @@
-"""Postgres checkpointer wiring (psycopg pool shared by the saver and the store)."""
-
 from __future__ import annotations
 
 import logging

@@ -1,5 +1,3 @@
-"""Application settings, loaded from the environment and an optional .env file."""
-
 from __future__ import annotations
 
 from enum import StrEnum
@@ -29,7 +27,6 @@ class Provider(StrEnum):
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    # app
     app_env: Literal["dev", "test", "prod"] = "dev"
     log_level: str = "INFO"
     expose_docs: bool | None = None
@@ -37,16 +34,14 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:8000"
     host: str = "0.0.0.0"
     port: int = 8000
-    serve_ui: bool = True  # serve the web front end (src/cv_agent/ui) at "/"
+    serve_ui: bool = True
 
-    # database
     database_url: str
     database_url_direct: str | None = None
     db_pool_min: int = 1
     db_pool_max: int = 10
     db_connect_timeout_s: int = 15
 
-    # llm
     llm_provider: Provider = Provider.ollama
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3.5:4b"
@@ -54,20 +49,18 @@ class Settings(BaseSettings):
     # False sends think=false: thinking models (Qwen 3.x, DeepSeek R1) answer straight away instead
     # of spending the output budget on <think> text. None leaves the model's own default.
     ollama_reasoning: bool | None = False
-    ollama_keep_alive: str = "30m"  # keep the model loaded between analyses
-    llm_temperature: float | None = None  # None = model default
+    ollama_keep_alive: str = "30m"
+    llm_temperature: float | None = None
     fake_delay_s: float = 0.0
     llm_timeout_s: int = 300  # per call; CPU-only Ollama needs the headroom
     llm_max_concurrency: int | None = None
     llm_max_tokens: int = 8192
     output_language: Literal["en", "ar", "auto"] = "en"
 
-    # ingestion
     max_upload_mb: int = 10
     max_cv_chars: int = 60_000
     store_original_files: bool = True
 
-    # durability / jobs
     checkpointer: Literal["postgres", "memory"] = "postgres"
     checkpoint_retention: Literal["on_completion", "keep"] = "on_completion"
     checkpoint_retention_days: int = 7
@@ -82,7 +75,6 @@ class Settings(BaseSettings):
     def _strip(cls, v: str | None) -> str | None:
         return v.strip() if isinstance(v, str) else v
 
-    # derived values
     @property
     def api_key_list(self) -> list[str]:
         return [k.strip() for k in self.api_keys.split(",") if k.strip()]

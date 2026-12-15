@@ -1,10 +1,4 @@
-/**
- * Calls the API on the same origin.
- *
- * The API key is typed once into the key dialog and kept in this browser's localStorage. The
- * progress stream is read with fetch() rather than EventSource, because EventSource cannot send
- * the X-API-Key header.
- */
+// The stream is read with fetch() because EventSource cannot send the X-API-Key header.
 
 const BASE = '/v1';
 const KEY_STORAGE = 'cv_agent_api_key';
@@ -79,10 +73,7 @@ export const api = {
     return request(`${BASE}/analyses/text`, { method: 'POST', json: { text, ...options } });
   },
 
-  /**
-   * Subscribes to the SSE progress stream. Calls onEvent for every event and onClosed once the
-   * server ends the stream (or the connection drops). Returns a function that aborts it.
-   */
+  /** Returns a function that aborts the stream. */
   stream(id, onEvent, onClosed) {
     const controller = new AbortController();
     (async () => {
@@ -116,7 +107,6 @@ export const api = {
   },
 };
 
-/** One SSE block -> the JSON payload of its data lines (comments and pings return null). */
 function parseBlock(block) {
   const data = [];
   for (const line of block.split(/\r?\n/)) {

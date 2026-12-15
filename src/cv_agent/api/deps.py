@@ -1,5 +1,3 @@
-"""FastAPI dependencies: settings, database session, and API-key authentication."""
-
 from __future__ import annotations
 
 import secrets

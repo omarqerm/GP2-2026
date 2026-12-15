@@ -37,7 +37,7 @@ async def test_repair_round_recovers_from_invalid_output() -> None:
     )
     res = await _caller(model).call(Greeting, system="s", user="u", node="greet")
     assert res.repaired is True and res.attempts == 2
-    assert res.usage.total_tokens == 400  # both attempts counted
+    assert res.usage.total_tokens == 400
 
 
 async def test_persistent_invalid_output_raises() -> None:
@@ -83,9 +83,6 @@ def test_wrap_cv_frames_text() -> None:
     assert wrap_cv("x") == "<cv>\nx\n</cv>"
 
 
-# ----- local-model robustness (Ollama) -----
-
-
 def test_salvage_json_strips_think_blocks_and_fences() -> None:
     from cv_agent.llm.structured_call import salvage_json
 
@@ -128,7 +125,6 @@ async def test_think_tagged_reply_is_recovered_without_a_repair_round() -> None:
         Greeting, system="sys", user="u", node="greet"
     )
     assert res.value == Greeting(text="hi", score=4) and res.attempts == 1
-    # the schema is shown to the local model in the system prompt
     assert seen[0].startswith("sys") and '"score"' in seen[0] and "JSON Schema" in seen[0]
 
 

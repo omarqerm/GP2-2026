@@ -1,7 +1,3 @@
-/**
- * Renders one of the eight analysis sections from its JSON payload (complete or still streaming).
- * Adding a section to the API means adding it to SECTIONS and a renderer in RENDERERS.
- */
 import { bar, each, esc, fmtNumber, fmtPercent, pct, titleCase, when } from './html.js';
 
 export const SECTIONS = [
@@ -229,7 +225,6 @@ const RENDERERS = {
     ${twoLists('Ideal environment', p.ideal_environment, 'Potential blind spots', p.potential_blind_spots)}`,
 };
 
-/** Full card for a section payload. `streaming` marks a partial payload still being written. */
 export function sectionCard(name, label, p, { streaming = false, worker = null, chars = 0 } = {}) {
   const render = RENDERERS[name];
   const body = render ? render(p, name) : `<pre>${esc(JSON.stringify(p, null, 2))}</pre>`;

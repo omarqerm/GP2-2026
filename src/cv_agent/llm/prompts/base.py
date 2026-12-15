@@ -1,5 +1,3 @@
-"""Shared prompt scaffolding: persona, grounding and fairness rules, language policy."""
-
 from __future__ import annotations
 
 PROMPT_VERSION = "1"

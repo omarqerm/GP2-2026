@@ -1,5 +1,3 @@
-"""Analysis endpoints: start, poll, stream, list, delete."""
-
 from __future__ import annotations
 
 import asyncio
@@ -36,7 +34,6 @@ router = APIRouter(tags=["analyses"], responses=ERROR_RESPONSES)
 log = logging.getLogger(__name__)
 
 
-# ----------------------------------------------------------------------------- helpers
 def _parse_sections(raw: str | None) -> list[str] | None:
     if not raw:
         return None
@@ -92,7 +89,6 @@ def _accepted_response(response: Response, analysis: Analysis) -> None:
     response.headers["Location"] = f"/v1/analyses/{analysis.id}"
 
 
-# ----------------------------------------------------------------------------- routes
 @router.post(
     "/cvs/{cv_id}/analyses",
     status_code=status.HTTP_202_ACCEPTED,
