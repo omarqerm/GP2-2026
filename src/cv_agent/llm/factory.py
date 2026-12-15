@@ -1,5 +1,3 @@
-"""Builds the chat model for the configured provider (Ollama, or the fake one in tests)."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -17,8 +15,7 @@ class ModelSpec:
     provider: Provider
     model_name: str
     chat_model: BaseChatModel
-    structured_method: str | None  # passed to with_structured_output(method=...)
-    # small local models follow the schema far better when they can also read it
+    structured_method: str | None
     schema_in_prompt: bool = False
 
 

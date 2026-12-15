@@ -61,8 +61,8 @@ async def test_analysis_lifecycle_is_atomic_and_idempotent(db: Database) -> None
         await repo.set_profile(aid, {"headline": "Engineer"})
         await repo.add_section_failure(aid, "career_fields", "timeout")
         await repo.add_section(aid, "professional_summary", {"summary": "x"})
-        await repo.add_section(aid, "professional_summary", {"summary": "y"})  # resume: overwrite
-        await repo.add_section(aid, "career_fields", {"best_fit": "Data"})  # clears failure
+        await repo.add_section(aid, "professional_summary", {"summary": "y"})
+        await repo.add_section(aid, "career_fields", {"best_fit": "Data"})
 
     async with db.session() as s:
         repo = AnalysisRepository(s)

@@ -1,5 +1,3 @@
-"""LangGraph state for one analysis run."""
-
 from __future__ import annotations
 
 import operator
@@ -22,16 +20,13 @@ class NodeUsage(TypedDict):
 
 
 class AgentState(TypedDict, total=False):
-    # inputs
     analysis_id: str
     cv_id: str
     cv_text: str
     cv_script: str
     output_language: str
     requested_sections: list[str]
-    # derived by validate_input
     cv_block: str
-    # outputs
     profile: dict[str, Any] | None
     professional_summary: dict[str, Any] | None
     career_fields: dict[str, Any] | None
@@ -41,9 +36,7 @@ class AgentState(TypedDict, total=False):
     interview_questions: dict[str, Any] | None
     automation_risk: dict[str, Any] | None
     cognitive_style: dict[str, Any] | None
-    # accumulators (parallel-safe)
     errors: Annotated[list[NodeError], operator.add]
     usage: Annotated[list[NodeUsage], operator.add]
-    # set by aggregate
     status: str
     usage_summary: dict[str, Any]

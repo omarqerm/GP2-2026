@@ -1,5 +1,3 @@
-"""Async SQLAlchemy engine and session management."""
-
 from __future__ import annotations
 
 from collections.abc import AsyncIterator

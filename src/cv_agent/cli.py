@@ -1,8 +1,3 @@
-"""`cv-agent` command line.
-
-Subcommands: serve, setup-checkpointer, analyze, prune-checkpoints, purge-cvs, doctor.
-"""
-
 from __future__ import annotations
 
 import argparse

@@ -1,5 +1,3 @@
-"""Liveness and readiness probes (unauthenticated)."""
-
 from __future__ import annotations
 
 import logging

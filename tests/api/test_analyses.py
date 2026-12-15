@@ -57,7 +57,6 @@ async def test_subset_text_and_list(client: AsyncClient, fixture_path: Path) -> 
     assert sorted(body["sections_completed"]) == ["interview_questions", "professional_summary"]
     assert set(body["result"]) == {"professional_summary", "interview_questions"}
 
-    # second analysis on the stored CV through the cv-scoped route
     r = await client.post(f"/v1/cvs/{acc['cv_id']}/analyses", json={"output_language": "ar"})
     assert r.status_code == 202
     second = await _wait_terminal(client, r.json()["analysis_id"])
@@ -126,7 +125,7 @@ async def _stream_scenario(client: AsyncClient, text: str) -> None:
     for d in completed:
         sec = d["section"]
         document = json.loads(streamed[sec])
-        payload = d["data"]["payload"]  # validated model dump, plus disclaimers on two sections
+        payload = d["data"]["payload"]
         assert set(document) <= set(payload)
         assert all(payload[k] == v for k, v in document.items())
         first_delta = next(
@@ -138,7 +137,6 @@ async def _stream_scenario(client: AsyncClient, text: str) -> None:
         assert first_delta < done
     assert order.index("profile_delta") < order.index("profile_ready")
 
-    # one worker per section, all started before any section finished
     started = [d for e, d in events if e == "section_started"]
     assert {d["section"] for d in started} == set(SECTIONS)
     assert sorted(d["data"]["worker"] for d in started) == list(range(1, len(SECTIONS) + 1))
@@ -150,7 +148,6 @@ async def _stream_scenario(client: AsyncClient, text: str) -> None:
     if "profile_started" in order:
         assert order.index("profile_started") < order.index("profile_delta")
 
-    # streaming a finished analysis replays snapshot + terminal immediately
     async with client.stream("GET", acc["stream_url"], timeout=30) as resp:
         got = [line async for line in resp.aiter_lines() if line.startswith("event:")]
     assert [g.split(":", 1)[1].strip() for g in got] == ["snapshot", "completed"]
@@ -166,7 +163,7 @@ async def test_validation_and_errors(client: AsyncClient, fixture_path: Path) ->
     )
     assert r.status_code == 422 and r.json()["error"]["details"]["unknown"] == ["bogus"]
     r = await client.post("/v1/analyses/text", json={"text": text, "provider": "openai"})
-    assert r.status_code == 422  # only ollama and fake exist
+    assert r.status_code == 422
 
     missing = "00000000-0000-0000-0000-000000000000"
     assert (await client.get(f"/v1/analyses/{missing}")).status_code == 404

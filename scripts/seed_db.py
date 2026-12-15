@@ -1,11 +1,7 @@
-"""Seed a running API with two sample analyses (the English and Arabic fixture CVs).
+"""Add two sample analyses (English and Arabic) through a running API.
 
-Uses the `fake` provider by default, so it needs no model and finishes in seconds; the rows land
-in the database exactly as real runs would, which gives the front end's history something to
-show and checks the whole API -> job -> database path.
-
-    uv run cv-agent serve              # in one terminal
-    uv run python scripts/seed_db.py   # in another (reads API_KEYS from .env)
+uv run cv-agent serve
+uv run python scripts/seed_db.py
 """
 
 from __future__ import annotations

@@ -1,5 +1,3 @@
-"""FastAPI application factory."""
-
 from __future__ import annotations
 
 import logging
@@ -23,7 +21,7 @@ from cv_agent.logging import configure_logging, request_id_var
 
 log = logging.getLogger(__name__)
 
-UI_DIR = Path(__file__).parent / "ui"  # the plain HTML/CSS/JS front end
+UI_DIR = Path(__file__).parent / "ui"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -41,7 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "model": settings.active_model,
             },
         )
-        from cv_agent.bootstrap import shutdown, startup  # late import keeps app import cheap
+        from cv_agent.bootstrap import shutdown, startup
 
         resources = await startup(app, settings)
         try:
@@ -81,7 +79,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(root_router)
     app.include_router(api_v1)
     if settings.serve_ui:
-        # mounted last so every API route above wins; html=True serves index.html at "/"
         app.mount("/", StaticFiles(directory=UI_DIR, html=True), name="ui")
     return app
 

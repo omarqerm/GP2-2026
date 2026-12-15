@@ -1,5 +1,3 @@
-"""Repositories: thin, explicit data access. Callers own the session and the commit."""
-
 from __future__ import annotations
 
 import uuid

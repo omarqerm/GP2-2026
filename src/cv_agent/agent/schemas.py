@@ -1,7 +1,4 @@
-"""Pydantic contracts for the extracted profile and the eight analysis sections.
-
-Field descriptions double as instructions to the model, so keep them precise.
-"""
+"""Field descriptions are also instructions to the model, so keep them precise."""
 
 from __future__ import annotations
 
@@ -12,8 +9,6 @@ from pydantic import BaseModel, Field
 Seniority = Literal[
     "intern", "junior", "mid", "senior", "lead", "manager", "director", "executive", "unknown"
 ]
-
-# profile
 
 
 class ExperienceItem(BaseModel):
@@ -72,9 +67,6 @@ class CandidateProfile(BaseModel):
         description="Employment gaps over 6 months, date conflicts, missing info",
     )
     extraction_confidence: float = Field(ge=0, le=1)
-
-
-# sections
 
 
 class SectionBase(BaseModel):

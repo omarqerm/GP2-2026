@@ -1,5 +1,3 @@
-"""SQLAlchemy ORM models. LangGraph checkpoint tables are managed by the checkpointer, not here."""
-
 from __future__ import annotations
 
 import enum
