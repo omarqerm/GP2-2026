@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 
 RunFn = Callable[..., Awaitable[Any]]
 TERMINAL_EVENTS = frozenset({"completed", "partial", "failed"})
+INTERRUPTED = "Interrupted: the server stopped before this analysis finished"
+STOPPED = "Stopped by the user"
 
 
 class JobManager:
@@ -58,6 +60,27 @@ class JobManager:
             await self.publish(
                 ProgressEvent(str(analysis_id), "failed", data={"error": "internal error"})
             )
+
+    async def cancel(self, analysis_id: uuid.UUID | str) -> bool:
+        task = self._tasks.get(str(analysis_id))
+        if task is None or task.done():
+            return False
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        return True
+
+    async def stop(self, db: Database, analysis_id: uuid.UUID, reason: str) -> bool:
+        """Cancel the run if it is active here and mark an unfinished row as failed."""
+        await self.cancel(analysis_id)
+        async with db.session() as s:
+            repo = AnalysisRepository(s)
+            row = await repo.get(analysis_id)
+            if row is None:
+                return False
+            if row.status in (AnalysisStatus.pending.value, AnalysisStatus.running.value):
+                await repo.finish(analysis_id, status=AnalysisStatus.failed, error=reason)
+        await self.publish(ProgressEvent(str(analysis_id), "failed", data={"error": reason}))
+        return True
 
     def is_running(self, analysis_id: uuid.UUID | str) -> bool:
         task = self._tasks.get(str(analysis_id))
@@ -105,15 +128,19 @@ class JobManager:
             except asyncio.QueueFull:
                 log.warning("dropping event for slow subscriber", extra={"type": event.type})
 
-    async def recover(self, db: Database) -> dict[str, int]:
-        """Re-schedule analyses left pending/running by a previous process."""
+    async def recover(self, db: Database, *, resume: bool = True) -> dict[str, int]:
+        """Analyses left pending/running by a previous process are resumed, or with
+        resume=False marked as interrupted."""
         resumed = abandoned = 0
         rows: list[Analysis] = []
         async with db.session() as s:
             repo = AnalysisRepository(s)
             rows = await repo.find_unfinished()
             for row in rows:
-                if row.attempts >= self.max_attempts:
+                if not resume:
+                    await repo.finish(row.id, status=AnalysisStatus.failed, error=INTERRUPTED)
+                    abandoned += 1
+                elif row.attempts >= self.max_attempts:
                     await repo.finish(
                         row.id,
                         status=AnalysisStatus.failed,
@@ -121,7 +148,7 @@ class JobManager:
                     )
                     abandoned += 1
         for row in rows:
-            if row.attempts < self.max_attempts:
+            if resume and row.attempts < self.max_attempts:
                 self.start(row.id, resume=True)
                 resumed += 1
         if resumed or abandoned:

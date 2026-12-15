@@ -118,7 +118,7 @@ async def startup(app: FastAPI, settings: Settings) -> Resources:
     app.state.runner = runner
     res.closers.append(jobs.shutdown)
 
-    recovered = await jobs.recover(db)
+    recovered = await jobs.recover(db, resume=settings.resume_unfinished)
     log.info(
         "resources ready",
         extra={

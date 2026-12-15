@@ -192,3 +192,31 @@ async def test_delete_analysis_and_cv_cascade(client: AsyncClient, fixture_path:
     await _wait_terminal(client, acc2["analysis_id"])
     assert (await client.delete(f"/v1/cvs/{acc2['cv_id']}")).status_code == 204
     assert (await client.get(f"/v1/analyses/{acc2['analysis_id']}")).status_code == 404
+
+
+async def test_running_analysis_can_be_stopped_or_deleted(
+    settings: Settings, db: Database, fixture_path: Path
+) -> None:
+    slow = create_app(settings.model_copy(update={"fake_delay_s": 2.0}))
+    text = (fixture_path / "cv_en.txt").read_text(encoding="utf-8")
+    async with (
+        LifespanManager(slow, startup_timeout=60, shutdown_timeout=30),
+        AsyncClient(
+            transport=ASGITransport(app=slow),
+            base_url="http://test",
+            headers={"X-API-Key": TEST_API_KEY},
+        ) as client,
+    ):
+        first = (await client.post("/v1/analyses/text", json={"text": text})).json()
+        r = await client.post(f"/v1/analyses/{first['analysis_id']}/cancel")
+        assert r.status_code == 200
+        assert r.json()["status"] == "failed" and r.json()["error"] == "Stopped by the user"
+        assert not slow.state.jobs.is_running(first["analysis_id"])
+
+        second = (await client.post("/v1/analyses/text", json={"text": text + "\nmore"})).json()
+        assert (await client.delete(f"/v1/analyses/{second['analysis_id']}")).status_code == 204
+        assert not slow.state.jobs.is_running(second["analysis_id"])
+        assert (await client.get(f"/v1/analyses/{second['analysis_id']}")).status_code == 404
+
+        missing = await client.post("/v1/analyses/00000000-0000-0000-0000-000000000000/cancel")
+        assert missing.status_code == 404

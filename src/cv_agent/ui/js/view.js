@@ -76,6 +76,7 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs }) {
       <span class="muted">${esc(a.provider)} · ${esc(a.model)} · ${esc(a.output_language)}</span>
       <span class="muted ${running ? 'live' : ''}">${duration(a.duration_ms ?? elapsedMs)}</span>
       ${when(tokens, () => `<span class="muted">${fmtNumber(tokens)} tokens</span>`)}
+      ${when(running, () => `<button type="button" class="link danger" data-cancel="${esc(a.id)}">stop</button>`)}
       ${when(
         running && streamedChars,
         () => `<span class="writing"><span class="pulse"></span> streaming · ${fmtNumber(streamedChars)} chars</span>`,
