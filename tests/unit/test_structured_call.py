@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel, Field
 
 from cv_agent.config import Provider, Settings
-from cv_agent.errors import LLMCallError, ServiceUnavailableError
+from cv_agent.errors import LLMCallError
 from cv_agent.llm.factory import ModelSpec, build_chat_model
 from cv_agent.llm.fake import FakeChatModel
 from cv_agent.llm.structured_call import StructuredCaller, wrap_cv
@@ -73,16 +73,8 @@ def test_factory_selects_provider() -> None:
     s = Settings(**base, llm_provider="fake")  # type: ignore[arg-type]
     assert isinstance(build_chat_model(s).chat_model, FakeChatModel)
 
-    s = Settings(**base, llm_provider="anthropic", anthropic_api_key=None)  # type: ignore[arg-type]
-    with pytest.raises(ServiceUnavailableError):
-        build_chat_model(s)
-
-    s = Settings(**base, llm_provider="anthropic", anthropic_api_key="k")  # type: ignore[arg-type]
-    spec = build_chat_model(s, model="claude-haiku-5-5")
-    assert spec.provider is Provider.anthropic and spec.model_name == "claude-haiku-5-5"
-    assert type(spec.chat_model).__name__ == "ChatAnthropic"
-
-    spec = build_chat_model(s, provider="ollama")
+    spec = build_chat_model(s, provider="ollama", model="qwen3.5:9b")
+    assert spec.model_name == "qwen3.5:9b"
     assert spec.provider is Provider.ollama and spec.structured_method == "json_schema"
     assert type(spec.chat_model).__name__ == "ChatOllama"
 

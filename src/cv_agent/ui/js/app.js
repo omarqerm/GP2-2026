@@ -27,7 +27,7 @@ const state = {
 let closeStream = null;
 let ticker = null;
 
-// ---------------------------------------------------------------------------- rendering
+// rendering
 let frame = 0;
 /** Coalesces renders to one per animation frame (deltas can arrive many times a second). */
 function scheduleRender() {
@@ -135,14 +135,14 @@ function describe(err) {
   return err instanceof Error ? err.message : String(err);
 }
 
-// ---------------------------------------------------------------------------- API key dialog
+// API key dialog
 function showKeyDialog() {
   const dialog = $('#key-dialog');
   $('#key-input').value = getKey();
   if (!dialog.open) dialog.showModal();
 }
 
-// ---------------------------------------------------------------------------- boot
+// boot
 async function boot() {
   renderSectionChecks();
   renderMode();
@@ -178,7 +178,7 @@ async function loadHistory() {
   }
 }
 
-// ---------------------------------------------------------------------------- form actions
+// form actions
 async function start() {
   const sections = SECTIONS.map((s) => s.key).filter((k) => state.selected.has(k));
   const text = $('#cv-text').value.trim();
@@ -240,7 +240,7 @@ async function remove(id) {
   }
 }
 
-// ---------------------------------------------------------------------------- live progress
+// live progress
 function resetLive() {
   state.events = [];
   state.drafts = {};
@@ -388,7 +388,7 @@ async function onEvent(id, evt) {
   }
 }
 
-// ---------------------------------------------------------------------------- wiring
+// wiring
 function wire() {
   for (const tab of document.querySelectorAll('[data-mode]')) {
     tab.addEventListener('click', () => {

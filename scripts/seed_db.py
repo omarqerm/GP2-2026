@@ -28,7 +28,7 @@ def main() -> int:
     load_dotenv(ROOT / ".env")
     parser = argparse.ArgumentParser(description="Seed the API with two sample analyses.")
     parser.add_argument("--base-url", default="http://localhost:8000")
-    parser.add_argument("--provider", default="fake", help="fake | ollama | anthropic")
+    parser.add_argument("--provider", default="fake", help="fake | ollama")
     parser.add_argument("--timeout", type=float, default=300.0, help="seconds to wait per run")
     args = parser.parse_args()
 

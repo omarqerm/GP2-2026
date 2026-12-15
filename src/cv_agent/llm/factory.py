@@ -1,8 +1,7 @@
-"""Build a LangChain chat model from settings. One place knows about providers."""
+"""Builds the chat model for the configured provider (Ollama, or the fake one in tests)."""
 
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,8 +10,6 @@ from langchain_core.language_models import BaseChatModel
 
 from cv_agent.config import Provider, Settings
 from cv_agent.errors import ServiceUnavailableError
-
-log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -33,26 +30,6 @@ def build_chat_model(
 ) -> ModelSpec:
     prov = Provider(provider) if provider else settings.llm_provider
 
-    if prov is Provider.anthropic:
-        if settings.anthropic_api_key is None:
-            raise ServiceUnavailableError(
-                "ANTHROPIC_API_KEY is not set", code="provider_not_configured"
-            )
-        from langchain_anthropic import ChatAnthropic
-
-        name = model or settings.anthropic_model
-        kwargs: dict[str, Any] = {
-            "model": name,
-            "api_key": settings.anthropic_api_key,
-            "max_tokens": settings.llm_max_tokens,
-            "timeout": settings.llm_timeout_s,
-            "max_retries": 2,
-        }
-        if settings.llm_temperature is not None:
-            kwargs["temperature"] = settings.llm_temperature
-        chat: BaseChatModel = ChatAnthropic(**kwargs)
-        return ModelSpec(prov, name, chat, structured_method=settings.anthropic_structured_method)
-
     if prov is Provider.ollama:
         from langchain_ollama import ChatOllama
 
@@ -69,7 +46,7 @@ def build_chat_model(
             ollama_kwargs["reasoning"] = settings.ollama_reasoning
         if settings.llm_temperature is not None:
             ollama_kwargs["temperature"] = settings.llm_temperature
-        chat = ChatOllama(**ollama_kwargs)
+        chat: BaseChatModel = ChatOllama(**ollama_kwargs)
         return ModelSpec(prov, name, chat, structured_method="json_schema", schema_in_prompt=True)
 
     from cv_agent.llm.fake import FakeChatModel
@@ -79,30 +56,10 @@ def build_chat_model(
 
 
 async def provider_ping(settings: Settings, *, provider: Provider | str | None = None) -> str:
-    """Cheap connectivity check (no tokens spent). Returns a short human-readable status."""
+    """Checks the provider is reachable without generating anything."""
     prov = Provider(provider) if provider else settings.llm_provider
     if prov is Provider.fake:
         return "fake provider"
-    if prov is Provider.anthropic:
-        if settings.anthropic_api_key is None:
-            raise ServiceUnavailableError("ANTHROPIC_API_KEY is not set")
-        async with httpx.AsyncClient(timeout=10) as client:
-            r = await client.get(
-                "https://api.anthropic.com/v1/models",
-                headers={
-                    "x-api-key": settings.anthropic_api_key.get_secret_value(),
-                    "anthropic-version": "2023-06-01",
-                },
-            )
-        if r.status_code != 200:
-            raise ServiceUnavailableError(f"Anthropic API returned {r.status_code}")
-        ids = {m["id"] for m in r.json().get("data", [])}
-        if settings.anthropic_model not in ids:
-            log.warning(
-                "configured Anthropic model not in /v1/models listing",
-                extra={"model": settings.anthropic_model},
-            )
-        return f"anthropic ok ({len(ids)} models visible)"
     async with httpx.AsyncClient(timeout=10) as client:
         r = await client.get(f"{settings.ollama_base_url.rstrip('/')}/api/tags")
     if r.status_code != 200:

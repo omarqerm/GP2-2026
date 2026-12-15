@@ -26,7 +26,7 @@ COPY migrations ./migrations
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-editable
 
-# ----------------------------------------------------------------------------- runtime
+# runtime
 FROM python:${PYTHON_VERSION}-slim-trixie AS runtime
 RUN groupadd --system --gid 999 nonroot \
     && useradd --system --gid 999 --uid 999 --create-home nonroot

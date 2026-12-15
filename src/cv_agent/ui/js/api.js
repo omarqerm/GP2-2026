@@ -1,5 +1,5 @@
 /**
- * Talks to the CV Intelligence API on the same origin.
+ * Calls the API on the same origin.
  *
  * The API key is typed once into the key dialog and kept in this browser's localStorage. The
  * progress stream is read with fetch() rather than EventSource, because EventSource cannot send

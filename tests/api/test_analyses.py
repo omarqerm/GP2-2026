@@ -165,8 +165,8 @@ async def test_validation_and_errors(client: AsyncClient, fixture_path: Path) ->
         "/v1/analyses", files=files, data={"sections": "professional_summary,bogus"}
     )
     assert r.status_code == 422 and r.json()["error"]["details"]["unknown"] == ["bogus"]
-    r = await client.post("/v1/analyses/text", json={"text": text, "provider": "anthropic"})
-    assert r.status_code == 503  # no key configured in the test settings
+    r = await client.post("/v1/analyses/text", json={"text": text, "provider": "openai"})
+    assert r.status_code == 422  # only ollama and fake exist
 
     missing = "00000000-0000-0000-0000-000000000000"
     assert (await client.get(f"/v1/analyses/{missing}")).status_code == 404

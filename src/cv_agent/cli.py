@@ -95,7 +95,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap = sub.add_parser("analyze", help="analyze a CV file locally and print JSON")
     ap.add_argument("file")
     ap.add_argument("--sections", nargs="+", choices=SECTIONS)
-    ap.add_argument("--provider", choices=["anthropic", "ollama", "fake"])
+    ap.add_argument("--provider", choices=["ollama", "fake"])
     ap.add_argument("--language", choices=["en", "ar", "auto"])
     ap.set_defaults(func=_cmd_analyze)
 

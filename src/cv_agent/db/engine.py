@@ -17,7 +17,7 @@ from cv_agent.config import Settings
 
 
 def create_engine(settings: Settings, *, url: str | None = None) -> AsyncEngine:
-    """Engine tuned for a PgBouncer-style pooler (Neon): no server-side prepared statements."""
+    """Async engine. Prepared statements are off so it also works behind PgBouncer."""
     return create_async_engine(
         url or settings.sqlalchemy_url,
         pool_size=settings.db_pool_max,

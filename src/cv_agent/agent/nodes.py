@@ -57,7 +57,7 @@ class Nodes:
     def __init__(self, caller: StructuredCaller) -> None:
         self.caller = caller
 
-    # ------------------------------------------------------------------ validate_input
+    # validate_input
     async def validate_input(self, state: AgentState) -> dict[str, Any]:
         text = (state.get("cv_text") or "").strip()
         if len(text) < 30:
@@ -77,7 +77,7 @@ class Nodes:
             "usage": [],
         }
 
-    # ------------------------------------------------------------------ extract_profile
+    # extract_profile
     async def extract_profile(self, state: AgentState) -> dict[str, Any]:
         node = "extract_profile"
         _announce({"type": "profile_started"})
@@ -95,7 +95,7 @@ class Nodes:
             return {"profile": None, "errors": [_error(node, exc)]}
         return {"profile": res.value.model_dump(mode="json"), "usage": [_usage(node, res)]}
 
-    # ------------------------------------------------------------------ sections
+    # sections
     def section_node(self, name: str) -> Callable[[AgentState], Awaitable[dict[str, Any]]]:
         schema = SECTION_SCHEMAS[name]
         prompt = SECTION_PROMPTS[name]
@@ -127,7 +127,7 @@ class Nodes:
         _node.__name__ = name
         return _node
 
-    # ------------------------------------------------------------------ aggregate
+    # aggregate
     async def aggregate(self, state: AgentState) -> dict[str, Any]:
         requested = state.get("requested_sections") or list(SECTIONS)
         done = [s for s in requested if state.get(s) is not None]

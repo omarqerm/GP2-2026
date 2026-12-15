@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 _CONN_KWARGS: dict[str, Any] = {
     "autocommit": True,
     "row_factory": dict_row,
-    "prepare_threshold": None,  # safe behind PgBouncer-style poolers (Neon)
+    "prepare_threshold": None,  # works behind PgBouncer-style poolers too
 }
 
 
