@@ -56,6 +56,10 @@ client ──► POST /v1/analyses ──► 202 {analysis_id}
 
 ## Quick start
 
+Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (local via Docker, or any
+hosted database), and a running Ollama server (default, see [docs/ollama-setup.md](docs/ollama-setup.md))
+or an Anthropic API key. [docs/database.md](docs/database.md) walks through the local database step
+by step, Windows included.
 Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (a Neon or local database),
 and a running Ollama server (default, see [docs/ollama-setup.md](docs/ollama-setup.md)) or an
 Anthropic API key.
