@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import os
 
 from alembic import context
@@ -10,6 +9,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from cv_agent import eventloop
 from cv_agent.config import get_settings
 from cv_agent.db.models import Base
 
@@ -55,7 +55,7 @@ async def _run_async() -> None:
 
 
 def run_migrations_online() -> None:
-    asyncio.run(_run_async())
+    eventloop.run(_run_async())
 
 
 if context.is_offline_mode():
