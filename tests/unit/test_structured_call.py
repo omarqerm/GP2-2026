@@ -89,3 +89,65 @@ def test_factory_selects_provider() -> None:
 
 def test_wrap_cv_frames_text() -> None:
     assert wrap_cv("x") == "<cv>\nx\n</cv>"
+
+
+# ----- local-model robustness (Ollama) -----
+
+
+def test_salvage_json_strips_think_blocks_and_fences() -> None:
+    from cv_agent.llm.structured_call import salvage_json
+
+    assert salvage_json('<think>plan the answer {"x": 1}</think>\n{"text": "hi", "score": 3}') == {
+        "text": "hi",
+        "score": 3,
+    }
+    assert salvage_json('reasoning</think>```json\n{"text": "مرحبا", "score": 2}\n```') == {
+        "text": "مرحبا",
+        "score": 2,
+    }
+    assert salvage_json('Here you go: {"text": "a", "score": 1} hope that helps') == {
+        "text": "a",
+        "score": 1,
+    }
+    assert salvage_json("no json here") is None
+    assert salvage_json("<think>only thinking</think>") is None
+
+
+async def test_think_tagged_reply_is_recovered_without_a_repair_round() -> None:
+    from langchain_core.messages import AIMessage
+    from langchain_core.runnables import RunnableLambda
+
+    seen: list[str] = []
+
+    class ThinkingModel(FakeChatModel):
+        def with_structured_output(self, schema, **kwargs):  # type: ignore[no-untyped-def,override]
+            async def _run(messages, config=None):  # type: ignore[no-untyped-def]
+                seen.append(messages[0].content)
+                raw = AIMessage(
+                    content='<think>The user wants a greeting.</think>{"text": "hi", "score": 4}',
+                    usage_metadata={"input_tokens": 5, "output_tokens": 5, "total_tokens": 10},
+                )
+                return {"raw": raw, "parsed": None, "parsing_error": ValueError("bad json")}
+
+            return RunnableLambda(_run)
+
+    spec = ModelSpec(Provider.ollama, "qwen3.5:4b", ThinkingModel(), "json_schema", True)
+    res = await StructuredCaller(spec, max_concurrency=1, timeout_s=5).call(
+        Greeting, system="sys", user="u", node="greet"
+    )
+    assert res.value == Greeting(text="hi", score=4) and res.attempts == 1
+    # the schema is shown to the local model in the system prompt
+    assert seen[0].startswith("sys") and '"score"' in seen[0] and "JSON Schema" in seen[0]
+
+
+def test_ollama_spec_disables_thinking_and_shows_schema() -> None:
+    settings = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        database_url="postgresql://u:p@h/db",
+        llm_provider=Provider.ollama,
+    )
+    spec = build_chat_model(settings)
+    assert spec.provider is Provider.ollama and spec.model_name == "qwen3.5:4b"
+    assert spec.schema_in_prompt is True and spec.structured_method == "json_schema"
+    assert spec.chat_model.reasoning is False  # type: ignore[attr-defined]
+    assert spec.chat_model.keep_alive == "30m"  # type: ignore[attr-defined]

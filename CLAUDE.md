@@ -55,7 +55,9 @@ cd web && npx ng build && npx ng test --watch=false  # front end build / unit te
 - **Provider switch** (`llm/factory.py`): `build_chat_model` returns a `ModelSpec`;
   `bootstrap.py:GraphRegistry` caches a compiled graph per (provider, model) sharing one
   checkpointer, so a request may override the provider. Anthropic uses `method="json_schema"`
-  and no `temperature` (Claude 5 rejects it). All calls go through
+  and no `temperature` (Claude 5 rejects it). Ollama is the default (`qwen3.5:4b`): it sends
+  `think: false` and sets `ModelSpec.schema_in_prompt`, and `structured_call.salvage_json` recovers
+  JSON wrapped in `<think>` text or fences before the repair round. All calls go through
   `llm/structured_call.py:StructuredCaller` (schema validation, one repair round, semaphore,
   timeout, usage capture). The `fake` provider serves `llm/fake_fixtures/*.json`, regenerated
   from the schemas by `scripts/make_fake_fixtures.py`.
