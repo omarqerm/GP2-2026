@@ -85,6 +85,7 @@ class StructuredCaller:
         max_repairs: int = 1,
         on_start: Callable[[], None] | None = None,
     ) -> CallResult[T]:
+        """`on_start` runs once a concurrency slot is free, when the model really starts."""
         runnable = self._runnable(schema)
         if self.spec.schema_in_prompt:
             user = user + schema_instruction(schema)
