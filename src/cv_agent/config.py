@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     cv_retention_days: int = 0
     job_shutdown_grace_s: int = 60
     job_max_attempts: int = 3
+    resume_unfinished: bool = False
     ready_check_provider: bool = False
     rate_limit_analyses: str = "30/minute"  # empty string disables
 

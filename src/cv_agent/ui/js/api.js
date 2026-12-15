@@ -60,6 +60,7 @@ export const api = {
   list: (limit = 15) => request(`${BASE}/analyses?limit=${limit}`),
   get: (id) => request(`${BASE}/analyses/${id}`),
   delete: (id) => request(`${BASE}/analyses/${id}`, { method: 'DELETE' }),
+  cancel: (id) => request(`${BASE}/analyses/${id}/cancel`, { method: 'POST' }),
 
   analyzeFile(file, { sections, output_language }) {
     const form = new FormData();
