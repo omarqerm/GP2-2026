@@ -75,7 +75,7 @@ class FakeChatModel(BaseChatModel):
     ) -> ChatResult:
         msg = AIMessage(
             content=text if text is not None else "fake response",
-            usage_metadata=dict(self.usage_per_call),  # type: ignore[arg-type]
+            usage_metadata=dict(self.usage_per_call),
         )
         return ChatResult(generations=[ChatGeneration(message=msg)])
 
