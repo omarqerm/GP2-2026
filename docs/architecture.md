@@ -55,8 +55,12 @@ checkpointer is asyncio-only.
 
 SQLAlchemy async with psycopg 3. `db/repositories.py` writes section results with atomic JSONB
 updates so a resumed run does not duplicate work. LangGraph's checkpoint tables are not managed by
-Alembic; `cv-agent setup-checkpointer` creates them. On startup, `jobs.recover()` resumes
-unfinished analyses from their checkpoint (the checkpoint thread id is the analysis id).
+Alembic; `cv-agent setup-checkpointer` creates them. On startup, `jobs.recover()` marks analyses
+left running by the previous server as failed ("Interrupted"); with `RESUME_UNFINISHED=true` it
+resumes them from their checkpoint instead (the checkpoint thread id is the analysis id).
+
+`POST /v1/analyses/{id}/cancel` stops a running analysis and keeps the sections already written;
+`DELETE /v1/analyses/{id}` stops it first if needed.
 
 ## Adding a report or a new step
 
