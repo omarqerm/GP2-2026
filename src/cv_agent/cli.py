@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 import sys
 from pathlib import Path
 
+from cv_agent import eventloop
 from cv_agent.config import SECTIONS, get_settings
 from cv_agent.logging import configure_logging
 
@@ -19,6 +19,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         host=args.host or s.host,
         port=args.port or s.port,
         reload=args.reload,
+        loop="asyncio:SelectorEventLoop" if eventloop.WINDOWS else "auto",
         proxy_headers=True,
         timeout_graceful_shutdown=s.job_shutdown_grace_s,
         timeout_keep_alive=30,
@@ -30,7 +31,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
 def _cmd_setup_checkpointer(_: argparse.Namespace) -> int:
     from cv_agent.agent.checkpointer import setup_postgres_checkpointer
 
-    asyncio.run(setup_postgres_checkpointer(get_settings()))
+    eventloop.run(setup_postgres_checkpointer(get_settings()))
     print("checkpointer tables are ready")
     return 0
 
@@ -38,7 +39,7 @@ def _cmd_setup_checkpointer(_: argparse.Namespace) -> int:
 def _cmd_analyze(args: argparse.Namespace) -> int:
     from cv_agent.agent.local import analyze_file
 
-    result = asyncio.run(
+    result = eventloop.run(
         analyze_file(
             Path(args.file),
             sections=args.sections,
@@ -54,7 +55,7 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
 def _cmd_prune_checkpoints(args: argparse.Namespace) -> int:
     from cv_agent.jobs.maintenance import prune_checkpoints
 
-    n = asyncio.run(prune_checkpoints(get_settings(), older_than_days=args.days))
+    n = eventloop.run(prune_checkpoints(get_settings(), older_than_days=args.days))
     print(f"pruned checkpoints for {n} finished analyses")
     return 0
 
@@ -62,7 +63,7 @@ def _cmd_prune_checkpoints(args: argparse.Namespace) -> int:
 def _cmd_purge_cvs(args: argparse.Namespace) -> int:
     from cv_agent.jobs.maintenance import purge_cvs
 
-    n = asyncio.run(purge_cvs(get_settings(), older_than_days=args.days))
+    n = eventloop.run(purge_cvs(get_settings(), older_than_days=args.days))
     print(f"purged {n} CVs")
     return 0
 
@@ -70,7 +71,7 @@ def _cmd_purge_cvs(args: argparse.Namespace) -> int:
 def _cmd_doctor(_: argparse.Namespace) -> int:
     from cv_agent.jobs.maintenance import doctor
 
-    return asyncio.run(doctor(get_settings()))
+    return eventloop.run(doctor(get_settings()))
 
 
 def build_parser() -> argparse.ArgumentParser:
