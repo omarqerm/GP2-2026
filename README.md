@@ -8,7 +8,7 @@
 ![Python](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-async-009688?logo=fastapi&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-agent-1C3C3C)
-![Angular](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white)
+![JavaScript](https://img.shields.io/badge/front_end-HTML%2FCSS%2FJS-F7DF1E?logo=javascript&logoColor=black)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-4169E1?logo=postgresql&logoColor=white)
 
 </div>
@@ -24,7 +24,7 @@ key-less development). PostgreSQL stores CVs, analyses and LangGraph checkpoints
 ## Highlights
 
 - **Eight parallel workers.** After one profile-extraction step, all eight sections run at the same time in a single LangGraph superstep.
-- **Live token streaming.** Server-Sent Events carry the model's output as it is written, and the Angular front end renders each card from partial JSON while it is still arriving.
+- **Live token streaming.** Server-Sent Events carry the model's output as it is written, and the web front end renders each card from partial JSON while it is still arriving.
 - **Switchable providers.** Use Anthropic (Claude) or a self-hosted Ollama model, and change the provider or model on any single request.
 - **Resilient jobs.** Progress is checkpointed in PostgreSQL. Runs left unfinished by a restart resume where they stopped, and one failed section gives a `partial` result instead of a crash.
 - **English and Arabic.** Arabic/Latin script detection, Arabic output, and a right-to-left UI.
@@ -37,10 +37,10 @@ key-less development). PostgreSQL stores CVs, analyses and LangGraph checkpoints
 |---|---|
 | API | FastAPI, Pydantic v2, SSE, uvicorn |
 | Agent | LangGraph, LangChain (Anthropic / Ollama), Postgres checkpointer |
-| Data | PostgreSQL (Neon), SQLAlchemy 2 async, psycopg 3, Alembic |
+| Data | PostgreSQL, SQLAlchemy 2 async, psycopg 3, Alembic |
 | Ingestion | pdfplumber, pypdf, python-docx |
-| Front end | Angular 22 (standalone, signals, zoneless) |
-| Tooling | uv, ruff, mypy, pytest, vitest, Docker, GitHub Actions |
+| Front end | Plain HTML, CSS and JavaScript (ES modules, no build step), served by FastAPI |
+| Tooling | uv, ruff, mypy, pytest, Docker, GitHub Actions |
 
 ## Contents
 
@@ -56,12 +56,15 @@ client ──► POST /v1/analyses ──► 202 {analysis_id}
 
 ## Quick start
 
-Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (a Neon or local database),
-and either an Anthropic API key or a running Ollama server.
+Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (local via Docker, or any
+hosted database), and a running Ollama server (default, see [docs/ollama-setup.md](docs/ollama-setup.md))
+or an Anthropic API key. [docs/database.md](docs/database.md) walks through the local database step
+by step, Windows included.
 
 ```bash
-cp .env.example .env            # fill in API_KEYS, DATABASE_URL and a provider
+cp .env.example .env            # fill in API_KEYS, POSTGRES_PASSWORD (+ the URLs) and a provider
 uv sync                         # creates .venv with Python 3.13 and all dependencies
+docker compose up -d --wait db  # local PostgreSQL 17 on 127.0.0.1:5432 (or: make db-up)
 uv run alembic upgrade head     # application tables
 uv run cv-agent setup-checkpointer   # LangGraph checkpoint tables (once per database)
 uv run cv-agent doctor          # checks database, provider and checkpoint tables
@@ -81,7 +84,7 @@ uv run cv-agent analyze path/to/cv.txt --provider ollama
 | `LLM_PROVIDER` | Needs | Notes |
 |---|---|---|
 | `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`) | Structured output via Anthropic JSON schema. Leave `LLM_TEMPERATURE` unset: Claude 5 models reject overrides. |
-| `ollama` | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `llama3.1:8b`) | Any model that supports JSON-schema output; 8B+ recommended. `LLM_MAX_CONCURRENCY` defaults to 2. |
+| `ollama` (default) | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `qwen3.5:4b`) | Local, Arabic and English. Thinking is off (`OLLAMA_REASONING=false`) and the schema is shown in the prompt. `LLM_MAX_CONCURRENCY` defaults to 2. Setup: [docs/ollama-setup.md](docs/ollama-setup.md). |
 | `fake` | nothing | Returns packaged fixtures instantly. Used by the test suite and CI; `FAKE_DELAY_S` simulates latency. |
 
 A request can override the provider and model (`"provider": "ollama"`, `"model": "..."`), so a
@@ -189,23 +192,29 @@ disability or appearance, and profile extraction drops those fields even when th
 
 ## Web front end
 
-`web/` is a small Angular app (standalone components, signals, no UI library) for trying the
-service: upload or paste a CV, pick sections and language, and watch the eight cards being
-written token by token over the SSE stream. It also lists recent analyses and lets you reopen or delete them.
+The API serves a plain HTML, CSS and JavaScript front end (no framework, no build step) from
+`src/cv_agent/ui/` at the root URL. Upload or paste a CV, pick sections and language, and watch
+the eight cards being written token by token over the SSE stream. It also lists recent analyses
+and lets you reopen or delete them. Arabic output switches the analysis view to right-to-left.
 
 ```bash
-make web-install      # once: cd web && npm ci
-make dev              # API on :8000 (terminal 1)
-make web              # Angular dev server on :4200 (terminal 2)
-open http://localhost:4200
+make dev              # API and front end on :8000
+open http://localhost:8000
 ```
 
-The dev server proxies `/api/*` to the API and injects `X-API-Key` from the first key in
-`API_KEYS` (read from `.env`, then `web/.env`, then the environment; `API_URL` overrides the
-target). The browser never sees the key, which is the same shape a production deployment
-should have: serve the built app (`make web-build`, output in `web/dist/web/browser`) behind
-your website's backend or a reverse proxy that adds the key. The front end only needs the
-`/api` prefix to reach the API.
+On first visit the page asks for an API key: paste one of the keys in `API_KEYS`. It is kept in
+that browser's `localStorage` and sent as `X-API-Key`; the progress stream is read with
+`fetch()` so it can carry the header too. Set `SERVE_UI=false` to run the API without the page,
+for example when your own website calls it from its backend.
+
+| File | Role |
+| --- | --- |
+| `index.html`, `app.css` | page skeleton and styles |
+| `js/app.js` | state, form, history, SSE event handling, rendering loop |
+| `js/api.js` | API calls and the fetch-based SSE reader |
+| `js/view.js` | analysis header, workers timeline, profile, section grid, event log |
+| `js/sections.js` | one renderer per section (add one here when a section is added to the API) |
+| `js/partial-json.js` | parses half-written JSON so cards render while the model is typing |
 
 ## Development
 
@@ -228,9 +237,10 @@ fake provider and an in-memory checkpointer.
 
 ```bash
 docker build -t cv-agent-api .
+docker compose up -d --wait db       # just Postgres (credentials from .env)
 docker compose up --build            # Postgres + API on :8000 (runs migrations first)
 docker compose --profile ollama up   # adds an Ollama server; pull a model once:
-docker compose exec ollama ollama pull llama3.1:8b
+docker compose exec ollama ollama pull qwen3.5:4b
 ```
 
 The image is a multi-stage build (uv builder, `python:3.13-slim` runtime, non-root user). Set
@@ -249,6 +259,7 @@ src/cv_agent/
   agent/      schemas.py state.py nodes.py graph.py runner.py checkpointer.py local.py
   db/         engine.py models.py repositories.py
   jobs/       manager.py maintenance.py
+  ui/         index.html app.css js/ (the web front end, served at /)
 migrations/   Alembic
 tests/        unit/ agent/ api/ integration/ live/ fixtures/
 ```

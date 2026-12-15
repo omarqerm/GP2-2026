@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:4200,http://localhost:3000,http://localhost:5173"
     host: str = "0.0.0.0"
     port: int = 8000
+    serve_ui: bool = True  # serve the web front end (src/cv_agent/ui) at "/"
 
     # database
     database_url: str
@@ -47,16 +48,20 @@ class Settings(BaseSettings):
     db_connect_timeout_s: int = 15
 
     # llm
-    llm_provider: Provider = Provider.anthropic
+    llm_provider: Provider = Provider.ollama
     anthropic_api_key: SecretStr | None = None
     anthropic_model: str = "claude-sonnet-5-5"
     ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "llama3.1:8b"
+    ollama_model: str = "qwen3.5:4b"
     ollama_num_ctx: int = 16384
+    # False sends think=false: thinking models (Qwen 3.x, DeepSeek R1) answer straight away instead
+    # of spending the output budget on <think> text. None leaves the model's own default.
+    ollama_reasoning: bool | None = False
+    ollama_keep_alive: str = "30m"  # keep the model loaded between analyses
     llm_temperature: float | None = None  # None = provider default (Claude 5 rejects overrides)
     anthropic_structured_method: str | None = "json_schema"
     fake_delay_s: float = 0.0
-    llm_timeout_s: int = 120
+    llm_timeout_s: int = 300  # per call; CPU-only Ollama needs the headroom
     llm_max_concurrency: int | None = None
     llm_max_tokens: int = 8192
     output_language: Literal["en", "ar", "auto"] = "en"

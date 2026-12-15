@@ -22,8 +22,7 @@ make test-unit                            # tests/unit + tests/agent, no network
 make test                                 # all; api+integration need TEST_DATABASE_URL
 uv run pytest tests/api/test_analyses.py::test_stream_emits_progress_then_terminal   # one test
 LIVE_PROVIDER=anthropic uv run pytest tests/live    # real provider smoke test
-make web-install && make web                        # Angular front end on :4200 (needs the API on :8000)
-cd web && npx ng build && npx ng test --watch=false  # front end build / unit test (vitest)
+# front end: open http://localhost:8000 once the API is running (src/cv_agent/ui, no build step)
 ```
 
 `.env` holds real secrets and is gitignored; `.env.example` documents every setting. Tests load
@@ -55,7 +54,9 @@ cd web && npx ng build && npx ng test --watch=false  # front end build / unit te
 - **Provider switch** (`llm/factory.py`): `build_chat_model` returns a `ModelSpec`;
   `bootstrap.py:GraphRegistry` caches a compiled graph per (provider, model) sharing one
   checkpointer, so a request may override the provider. Anthropic uses `method="json_schema"`
-  and no `temperature` (Claude 5 rejects it). All calls go through
+  and no `temperature` (Claude 5 rejects it). Ollama is the default (`qwen3.5:4b`): it sends
+  `think: false` and sets `ModelSpec.schema_in_prompt`, and `structured_call.salvage_json` recovers
+  JSON wrapped in `<think>` text or fences before the repair round. All calls go through
   `llm/structured_call.py:StructuredCaller` (schema validation, one repair round, semaphore,
   timeout, usage capture). The `fake` provider serves `llm/fake_fixtures/*.json`, regenerated
   from the schemas by `scripts/make_fake_fixtures.py`.
@@ -70,17 +71,18 @@ cd web && npx ng build && npx ng test --watch=false  # front end build / unit te
 - **Ingestion** (`ingestion/`): magic-byte sniffing, pdfplumber→pypdf, python-docx with tables,
   NFKC normalisation, Arabic/Latin script ratio, quality heuristic, SHA-256 dedupe.
 
-## Front end (`web/`)
+## Front end (`src/cv_agent/ui/`)
 
-Angular 22, standalone + signals + zoneless, plain CSS, no router. `web/proxy.conf.mjs` maps
-`/api/*` to the API and injects the API key read from `../.env`, so the browser never holds it.
-`api.service.ts` wraps the endpoints and the SSE stream (every event name must be listed in its
-`EVENT_TYPES`, or `EventSource` silently drops it); `app.ts` owns all state (form, history, the
-open analysis, live events, per-section `drafts` of streamed JSON); `partial-json.ts` parses a
-half-written document so cards render while the model is still typing; `analysis-view` renders progress, profile and the
-grid; `section-card` renders each of the eight payloads with `@switch` on the section name.
-Adding a section to the API means adding it to `models.ts:SECTIONS` and a `@case` in
-`section-card.html`. Arabic output flips the analysis view to `dir="rtl"`.
+Plain HTML/CSS/ES modules, no framework or build step, mounted by `main.py` with `StaticFiles` at
+`/` after the API routers (`SERVE_UI=false` disables it). The API key is typed into a dialog and
+kept in `localStorage`; `js/api.js` reads the SSE stream with `fetch()` (EventSource cannot send
+`X-API-Key`) and reconnects from `js/app.js` if it drops before a terminal event. `js/app.js` owns
+all state (form, history, the open analysis, live events, per-section `drafts` of streamed JSON,
+worker timings) and re-renders the content area at most once per animation frame, keeping
+`<details data-key>` open across renders. `js/view.js` renders progress, profile and the grid;
+`js/sections.js` renders each of the eight payloads. Adding a section to the API means adding it
+to `sections.js:SECTIONS` and `RENDERERS`. Arabic output flips the analysis view to `dir="rtl"`.
+Every value goes through `html.js:esc` before it reaches `innerHTML`.
 
 ## Conventions and gotchas
 
