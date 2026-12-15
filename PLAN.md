@@ -42,7 +42,7 @@ Out of scope (v1), listed so nobody assumes them:
 | Postgres connection string | `DATABASE_URL` | local docker compose Postgres |
 | Website origin(s), e.g. `https://app.example.com` | `CORS_ORIGINS` | `http://localhost:3000,http://localhost:5173` |
 | Anthropic model preference | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` (cost/latency balance); `claude-fable-5-1` for best quality |
-| Ollama host and model | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | `http://localhost:11434`, `llama3.1:8b` (any model that supports JSON-schema output; 8B+ recommended) |
+| Ollama host and model | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | `http://localhost:11434`, `qwen3.5:4b` (local default since 2026-12; `qwen3.5:9b` on bigger machines; thinking off) |
 | Output language policy | `OUTPUT_LANGUAGE` | `en`; `auto` mirrors the CV language (Arabic CVs produce Arabic output) |
 | Keep original uploaded files? | `STORE_ORIGINAL_FILES` | `true` (bytes in Postgres, deletable) |
 
@@ -277,14 +277,16 @@ arrive → final `GET` for the full object. The `sections` option lets the site 
 | `CORS_ORIGINS` | `http://localhost:3000,http://localhost:5173` | website origins |
 | `DATABASE_URL` | required | `postgresql+psycopg://user:pass@host:5432/db`; a plain `postgresql://` string is converted for the checkpointer |
 | `DB_POOL_MIN` / `DB_POOL_MAX` | 1 / 10 | shared pool sizing |
-| `LLM_PROVIDER` | `anthropic` | `anthropic` \| `ollama` \| `fake` |
+| `LLM_PROVIDER` | `ollama` | `anthropic` \| `ollama` \| `fake` |
 | `ANTHROPIC_API_KEY` | | required when provider is anthropic |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | |
-| `OLLAMA_MODEL` | `llama3.1:8b` | |
+| `OLLAMA_MODEL` | `qwen3.5:4b` |
+| `OLLAMA_REASONING` | `false` | sends `think: false`; `<think>` text would break JSON |
+| `OLLAMA_KEEP_ALIVE` | `30m` | | |
 | `OLLAMA_NUM_CTX` | 16384 | CVs plus profile need a large context |
 | `LLM_TEMPERATURE` | 0.2 | |
-| `LLM_TIMEOUT_S` | 120 | per node; raise for CPU-only Ollama |
+| `LLM_TIMEOUT_S` | 300 | per node; raise for CPU-only Ollama |
 | `LLM_MAX_CONCURRENCY` | 8 (anthropic) / 2 (ollama) | semaphore |
 | `LLM_MAX_TOKENS` | 4096 | per section |
 | `OUTPUT_LANGUAGE` | `en` | `en` \| `ar` \| `auto` |

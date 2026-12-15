@@ -57,7 +57,8 @@ client ──► POST /v1/analyses ──► 202 {analysis_id}
 ## Quick start
 
 Requirements: [uv](https://docs.astral.sh/uv/) 0.12+, PostgreSQL 15+ (a Neon or local database),
-and either an Anthropic API key or a running Ollama server.
+and a running Ollama server (default, see [docs/ollama-setup.md](docs/ollama-setup.md)) or an
+Anthropic API key.
 
 ```bash
 cp .env.example .env            # fill in API_KEYS, DATABASE_URL and a provider
@@ -81,7 +82,7 @@ uv run cv-agent analyze path/to/cv.txt --provider ollama
 | `LLM_PROVIDER` | Needs | Notes |
 |---|---|---|
 | `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`) | Structured output via Anthropic JSON schema. Leave `LLM_TEMPERATURE` unset: Claude 5 models reject overrides. |
-| `ollama` | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `llama3.1:8b`) | Any model that supports JSON-schema output; 8B+ recommended. `LLM_MAX_CONCURRENCY` defaults to 2. |
+| `ollama` (default) | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `qwen3.5:4b`) | Local, Arabic and English. Thinking is off (`OLLAMA_REASONING=false`) and the schema is shown in the prompt. `LLM_MAX_CONCURRENCY` defaults to 2. Setup: [docs/ollama-setup.md](docs/ollama-setup.md). |
 | `fake` | nothing | Returns packaged fixtures instantly. Used by the test suite and CI; `FAKE_DELAY_S` simulates latency. |
 
 A request can override the provider and model (`"provider": "ollama"`, `"model": "..."`), so a
@@ -230,7 +231,7 @@ fake provider and an in-memory checkpointer.
 docker build -t cv-agent-api .
 docker compose up --build            # Postgres + API on :8000 (runs migrations first)
 docker compose --profile ollama up   # adds an Ollama server; pull a model once:
-docker compose exec ollama ollama pull llama3.1:8b
+docker compose exec ollama ollama pull qwen3.5:4b
 ```
 
 The image is a multi-stage build (uv builder, `python:3.13-slim` runtime, non-root user). Set
