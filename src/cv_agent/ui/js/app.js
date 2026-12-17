@@ -1,7 +1,13 @@
 import { ApiError, TERMINAL, api, getKey, setKey } from './api.js';
-import { each, esc, fmtDate, fmtNumber } from './html.js';
+import { getRole } from './auth-service.js';
+
+// Recruiters can analyse several CVs in one go; job seekers one at a time.
+const RECRUITER = getRole() === 'recruiter';
+const MAX_FILES = RECRUITER ? 10 : 1;
+import { icon, renderLogo, setLoading, setupPasswordToggle, setupThemeToggle } from './components.js';
+import { each, esc, fmtDate } from './html.js';
 import { SECTIONS } from './sections.js';
-import { renderAnalysis } from './view.js';
+import { renderAnalysis, renderEmpty } from './view.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -14,9 +20,14 @@ const state = {
   drafts: {},
   timings: {},
   mode: 'file',
-  file: null,
+  /** Chosen CV files (only ever one for job seekers). */
+  files: [],
   selected: new Set(SECTIONS.map((s) => s.key)),
   confirmDelete: null,
+  /** Section cards the user collapsed. */
+  collapsed: new Set(),
+  /** true / false once /readyz and /v1/meta have answered. */
+  apiOk: null,
 };
 
 let closeStream = null;
@@ -30,24 +41,29 @@ function scheduleRender() {
 function renderContent() {
   const host = $('#content');
   const a = state.current;
+  updateStart();
   if (!a) {
-    host.innerHTML = `<div class="card empty">
-      <h2>Nothing open</h2>
-      <p>Start a new analysis on the left or pick a recent one. A full run takes about a minute;
-      eight workers write the eight sections at the same time, token by token.</p>
-    </div>`;
+    host.innerHTML = renderEmpty();
     return;
   }
+  // The page is redrawn on every streamed token. This keeps CSS animations (dots, cursor,
+  // shimmer) running smoothly instead of restarting on each redraw.
+  host.style.setProperty('--phase', `-${Date.now() % 2000}ms`);
   const open = new Set([...host.querySelectorAll('details[open][data-key]')].map((d) => d.dataset.key));
+  // Remember which button had keyboard focus so the redraw does not lose it.
+  const active = host.contains(document.activeElement) ? document.activeElement : null;
+  const focusAttr = active && [...active.attributes].find((at) => at.name.startsWith('data-'));
   host.innerHTML = renderAnalysis(a, {
     events: state.events,
     drafts: state.drafts,
     timings: state.timings,
     elapsedMs: elapsed(a),
+    collapsed: state.collapsed,
   });
   for (const d of host.querySelectorAll('details[data-key]')) {
     if (open.has(d.dataset.key)) d.open = true;
   }
+  if (focusAttr) host.querySelector(`[${focusAttr.name}="${CSS.escape(focusAttr.value)}"]`)?.focus();
 }
 
 function elapsed(a) {
@@ -56,68 +72,126 @@ function elapsed(a) {
   return Math.max(0, end - start);
 }
 
+const HISTORY_STATUS = {
+  completed: ['done', 'Done'],
+  partial: ['medium', 'Partial'],
+  failed: ['failed', 'Failed'],
+  running: ['writing', 'Running'],
+  pending: ['queued', 'Queued'],
+};
+
 function renderHistory() {
   const host = $('#history');
   $('#history-empty').hidden = state.history.length > 0;
-  host.innerHTML = each(
-    state.history,
-    (a) => `<li class="${a.id === state.current?.id ? 'active' : ''}">
-      <button type="button" class="row" data-open="${esc(a.id)}">
-        <span class="status" data-status="${esc(a.status)}">${esc(a.status)}</span>
-        <span class="title">${esc(a.profile?.headline || `Analysis ${a.id.slice(0, 8)}`)}</span>
-        <span class="when">${esc(fmtDate(a.created_at))} · ${a.progress.completed}/${a.progress.total} sections</span>
+  host.innerHTML = each(state.history, (a) => {
+    const [tone, label] = HISTORY_STATUS[a.status] ?? ['queued', a.status];
+    return `<li class="history__item ${a.id === state.current?.id ? 'is-active' : ''}">
+      <button type="button" class="history__open" data-open="${esc(a.id)}"
+        ${a.id === state.current?.id ? 'aria-current="true"' : ''}>
+        <span class="history__name">${esc(a.profile?.headline || 'CV analysis')}</span>
+        <span class="history__meta">${esc(fmtDate(a.created_at))} · ${a.progress.total} sections</span>
+        <span class="badge badge--${tone}">${esc(label)}</span>
       </button>
       ${
         state.confirmDelete === a.id
-          ? `<button type="button" class="danger" data-delete="${esc(a.id)}">Confirm delete</button>`
-          : `<button type="button" class="link" data-ask-delete="${esc(a.id)}">delete</button>`
+          ? `<button type="button" class="btn btn--danger btn--sm" data-delete="${esc(a.id)}">Delete</button>`
+          : `<button type="button" class="icon-btn" data-ask-delete="${esc(a.id)}" aria-label="Delete this analysis">${icon('trash')}</button>`
       }
-    </li>`,
-  );
+    </li>`;
+  });
 }
 
+// API key pill in the header: green "Connected" or red "No key" / "Offline".
 function renderHeader(ok) {
-  const dot = $('#api-dot');
-  dot.className = `dot ${ok === true ? 'ok' : ok === false ? 'bad' : ''}`;
-  dot.title = ok === true ? 'API ready' : ok === false ? 'API unreachable' : 'Checking API…';
-  const pill = $('#model-pill');
-  pill.hidden = !state.meta;
-  if (state.meta) pill.textContent = `${state.meta.provider} · ${state.meta.model}`;
+  if (ok !== undefined) state.apiOk = ok;
+  const pill = $('#key-button');
+  let tone = 'neutral';
+  let text = 'Checking…';
+  if (!getKey()) [tone, text] = ['bad', 'No key'];
+  else if (state.apiOk === false) [tone, text] = ['bad', 'Not connected'];
+  else if (state.meta) [tone, text] = ['good', 'Connected'];
+  pill.className = `key-pill key-pill--${tone}`;
+  pill.innerHTML = `<span class="key-pill__dot"></span>${text}`;
+  pill.title = state.meta ? `${state.meta.provider} · ${state.meta.model}. Click to change the API key.` : 'Set the API key';
+}
+
+function fileSize(bytes) {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function renderDrop() {
-  const f = state.file;
-  $('#drop-title').textContent = f ? f.name : 'Drop a CV here or click to choose';
-  $('#drop-sub').textContent = f
-    ? `${fmtNumber(f.size)} bytes · click to change`
+  const files = state.files;
+  const isFile = state.mode === 'file';
+  const limit = `${state.meta?.max_upload_mb ?? 10} MB each`;
+  $('#drop-title').textContent = RECRUITER ? 'Drop CVs here or click to browse' : 'Drop your CV here or click to browse';
+  $('#drop-sub').textContent = RECRUITER
+    ? `Up to ${MAX_FILES} CVs · PDF, DOCX, TXT or Markdown · ${limit}`
     : `PDF, DOCX, TXT or Markdown · up to ${state.meta?.max_upload_mb ?? 10} MB`;
-  $('#drop').classList.toggle('has', !!f);
+  $('#drop').hidden = !isFile || files.length >= MAX_FILES;
+  const list = $('#file-chip');
+  list.hidden = !isFile || files.length === 0;
+  list.innerHTML = each(
+    files,
+    (f, i) => `<li class="file">
+      <span class="file__icon">${icon('file')}<span>${esc((f.name.split('.').pop() || 'file').slice(0, 4))}</span></span>
+      <span class="file__info"><strong>${esc(f.name)}</strong><span class="muted small">${fileSize(f.size)}</span></span>
+      <button type="button" class="icon-btn" data-remove="${i}" aria-label="Remove ${esc(f.name)}">${icon('x')}</button>
+    </li>`,
+  );
+  updateStart();
 }
 
 function renderMode() {
   for (const tab of document.querySelectorAll('[data-mode]')) {
-    const on = tab.dataset.mode === state.mode;
-    tab.classList.toggle('active', on);
-    tab.setAttribute('aria-selected', String(on));
+    tab.setAttribute('aria-selected', String(tab.dataset.mode === state.mode));
   }
-  $('#drop').hidden = state.mode !== 'file';
   $('#cv-text').hidden = state.mode !== 'text';
+  renderDrop();
 }
 
 function renderSectionChecks() {
   $('#section-checks').innerHTML = each(
     SECTIONS,
-    (s) => `<label class="check">
+    (s) => `<label class="pick">
       <input type="checkbox" data-section="${s.key}" ${state.selected.has(s.key) ? 'checked' : ''} />
-      ${esc(s.label)}
+      <span class="pick__icon">${icon(s.icon)}</span>
+      <span class="pick__text"><strong>${esc(s.label)}</strong><span>${esc(s.desc)}</span></span>
     </label>`,
   );
+  renderSectionCount();
+}
+
+function renderSectionCount() {
+  $('#section-count').textContent = `· ${state.selected.size} of ${SECTIONS.length} selected`;
+  updateStart();
+}
+
+// The start button is only enabled when there is a CV and at least one section,
+// and shows a spinner while an analysis is running.
+let starting = ''; // button text while analyses are being started, '' when idle
+function updateStart() {
+  const button = $('#start');
+  const running = !!state.current && !TERMINAL.has(state.current.status);
+  const n = state.files.length;
+  const hasCv = state.mode === 'file' ? n > 0 : !!$('#cv-text').value.trim();
+  const label = state.mode === 'file' && n > 1 ? `Analyse ${n} CVs` : 'Analyse my CV';
+  setLoading(button, !!starting || running, starting || (running ? 'Analysing…' : label));
+  button.disabled = !!starting || running || !hasCv || state.selected.size === 0;
 }
 
 function setFormError(message) {
   const el = $('#form-error');
   el.hidden = !message;
   el.textContent = message ?? '';
+}
+
+let toastTimer = null;
+function toast(message) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.hidden = true), 3500);
 }
 
 function describe(err) {
@@ -130,13 +204,18 @@ function describe(err) {
 function showKeyDialog() {
   const dialog = $('#key-dialog');
   $('#key-input').value = getKey();
+  $('#key-input-error').textContent = '';
   if (!dialog.open) dialog.showModal();
 }
 
 async function boot() {
+  document.querySelectorAll('[data-logo]').forEach(renderLogo);
+  // Recruiters use the same dashboard for now; the tag shows who is signed in.
+  $('#role-tag').hidden = getRole() !== 'recruiter';
+  setupThemeToggle($('#theme-toggle'));
+  setupPasswordToggle(document.querySelector('#key-dialog .password__toggle'));
   renderSectionChecks();
   renderMode();
-  renderDrop();
   renderContent();
   renderHeader(null);
   const ok = await api.ready();
@@ -155,6 +234,8 @@ async function loadMeta() {
     renderHeader(true);
     renderDrop();
   } catch (err) {
+    state.meta = null;
+    renderHeader(false);
     describe(err);
   }
 }
@@ -172,27 +253,77 @@ async function start() {
   const sections = SECTIONS.map((s) => s.key).filter((k) => state.selected.has(k));
   const text = $('#cv-text').value.trim();
   if (sections.length === 0) return setFormError('Pick at least one section.');
-  if (state.mode === 'file' && !state.file) return setFormError('Choose a CV file first.');
+  if (state.mode === 'file' && !state.files.length) return setFormError('Choose a CV file first.');
   if (state.mode === 'text' && !text) return setFormError('Paste the CV text first.');
 
+  const options = { sections, output_language: $('#language').value };
+  if (state.mode === 'file' && state.files.length > 1) return startBatch(options);
+  await launch(() =>
+    state.mode === 'file' ? api.analyzeFile(state.files[0], options) : api.analyzeText(text, options),
+  );
+}
+
+// Recruiters: one analysis per CV, started one after another. The first one opens live;
+// the others appear in "Recent analyses", where each candidate can be opened.
+async function startBatch(options) {
   setFormError(null);
-  const button = $('#start');
-  button.disabled = true;
-  button.textContent = 'Starting…';
+  const ids = [];
+  const problems = [];
+  for (const [i, file] of state.files.entries()) {
+    starting = `Starting ${i + 1} of ${state.files.length}…`;
+    updateStart();
+    try {
+      ids.push((await api.analyzeFile(file, options)).analysis_id);
+    } catch (err) {
+      problems.push(`${file.name}: ${describe(err)}`);
+    }
+  }
+  starting = '';
+  if (problems.length) setFormError(`Some CVs could not be started. ${problems.join(' ')}`);
+  if (ids.length) {
+    toast(`${ids.length} analyses started. Open each candidate from Recent analyses.`);
+    state.collapsed.clear();
+    await open(ids[0]);
+    await loadHistory();
+  }
+  updateStart();
+}
+
+// Starts an analysis and opens it live. Used by "Analyse my CV" and by "Retry".
+async function launch(request) {
+  setFormError(null);
+  starting = 'Starting…';
+  updateStart();
   try {
-    const options = { sections, output_language: $('#language').value };
-    const accepted =
-      state.mode === 'file'
-        ? await api.analyzeFile(state.file, options)
-        : await api.analyzeText(text, options);
+    const accepted = await request();
+    state.collapsed.clear();
     state.current = await api.get(accepted.analysis_id);
     watch(accepted.analysis_id);
     await loadHistory();
   } catch (err) {
     setFormError(describe(err));
   } finally {
-    button.disabled = false;
-    button.textContent = 'Analyze CV';
+    starting = '';
+    updateStart();
+  }
+}
+
+// "Retry" on a failed section: re-run only that section on the CV the server already has.
+function retry(key) {
+  const a = state.current;
+  void launch(() => api.reanalyze(a.cv_id, { sections: [key], output_language: a.output_language }));
+}
+
+// "Copy" on a card, or "Copy all": copies the readable text of the cards.
+async function copyCards(cards) {
+  const text = cards
+    .map((c) => `${c.querySelector('.card__title').textContent}\n\n${c.querySelector('.card__body').innerText.trim()}`)
+    .join('\n\n\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(cards.length > 1 ? 'Report copied to the clipboard' : 'Section copied to the clipboard');
+  } catch {
+    toast('Copy failed. Your browser blocked clipboard access.');
   }
 }
 
@@ -396,28 +527,52 @@ function wire() {
     });
   }
 
+  // File picking: click, or drag and drop with a highlighted drop zone.
   const drop = $('#drop');
-  $('#file-input').addEventListener('change', (e) => {
-    state.file = e.target.files?.[0] ?? null;
+  // Job seekers: a new file replaces the old one. Recruiters: files are added (no duplicates, max 10).
+  const pickFiles = (list) => {
+    const picked = [...list];
+    if (!picked.length) return;
+    if (!RECRUITER) state.files = picked.slice(0, 1);
+    else {
+      const known = new Set(state.files.map((f) => f.name + f.size));
+      const added = picked.filter((f) => !known.has(f.name + f.size));
+      const all = [...state.files, ...added];
+      if (all.length > MAX_FILES) toast(`You can analyse up to ${MAX_FILES} CVs at a time.`);
+      state.files = all.slice(0, MAX_FILES);
+    }
     setFormError(null);
     renderDrop();
+  };
+  $('#file-input').multiple = RECRUITER;
+  $('#file-input').addEventListener('change', (e) => {
+    pickFiles(e.target.files ?? []);
+    e.target.value = ''; // so the same file can be chosen again after removing it
   });
-  drop.addEventListener('dragover', (e) => e.preventDefault());
+  drop.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    drop.classList.add('is-over');
+  });
+  drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
   drop.addEventListener('drop', (e) => {
     e.preventDefault();
-    const dropped = e.dataTransfer?.files?.[0];
-    if (dropped) {
-      state.file = dropped;
-      setFormError(null);
-      renderDrop();
-    }
+    drop.classList.remove('is-over');
+    pickFiles(e.dataTransfer?.files ?? []);
   });
+  $('#file-chip').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove]');
+    if (!btn) return;
+    state.files.splice(Number(btn.dataset.remove), 1);
+    renderDrop();
+  });
+  $('#cv-text').addEventListener('input', updateStart);
 
   $('#section-checks').addEventListener('change', (e) => {
     const key = e.target.dataset.section;
     if (!key) return;
     if (e.target.checked) state.selected.add(key);
     else state.selected.delete(key);
+    renderSectionCount();
   });
   $('#select-all').addEventListener('click', () => {
     state.selected = new Set(SECTIONS.map((s) => s.key));
@@ -442,15 +597,40 @@ function wire() {
     }
   });
 
+  // Buttons inside the results: stop, retry, copy, collapse, copy all, PDF.
   $('#content').addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-cancel]');
-    if (btn) void cancel(btn.dataset.cancel);
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const d = btn.dataset;
+    if (d.cancel) void cancel(d.cancel);
+    else if (d.retry) retry(d.retry);
+    else if (d.copy) void copyCards([btn.closest('.card')]);
+    else if (d.copyAll !== undefined) void copyCards([...document.querySelectorAll('#content .card--done')]);
+    else if (d.print !== undefined) window.print();
+    else if (d.collapse) {
+      if (state.collapsed.has(d.collapse)) state.collapsed.delete(d.collapse);
+      else state.collapsed.add(d.collapse);
+      renderContent();
+    }
   });
 
+  // API key modal: validate, save, confirm with a toast.
   $('#key-button').addEventListener('click', showKeyDialog);
-  $('#key-form').addEventListener('submit', () => {
-    setKey($('#key-input').value);
+  $('#key-cancel').addEventListener('click', () => $('#key-dialog').close());
+  $('#key-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const value = $('#key-input').value.trim();
+    if (!value) {
+      $('#key-input-error').textContent = 'Please paste an API key.';
+      $('#key-input').setAttribute('aria-invalid', 'true');
+      return $('#key-input').focus();
+    }
+    $('#key-input').setAttribute('aria-invalid', 'false');
+    setKey(value);
+    $('#key-dialog').close();
     setFormError(null);
+    toast('API key saved');
+    renderHeader();
     void loadMeta().then(loadHistory);
   });
 }

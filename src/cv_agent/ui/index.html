@@ -1,92 +1,191 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="utf-8" />
-    <title>CV Intelligence</title>
-    <meta name="color-scheme" content="light dark" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
-    <link rel="stylesheet" href="app.css" />
-    <script type="module" src="js/app.js"></script>
+    <title>CV Insight · AI CV analysis and ATS score</title>
+    <meta name="description" content="Upload your CV and get an ATS score, skill gaps and career advice from private, local AI." />
+    <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300..700&display=swap" />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/home.css" />
+    <script src="js/theme.js"></script>
+    <script type="module" src="js/home.js"></script>
   </head>
   <body>
-    <div class="shell">
-      <header class="topbar">
-        <div class="brand">
-          <span class="logo">CV</span>
-          <div>
-            <h1>CV Intelligence</h1>
-            <p class="sub">Upload a CV and watch the agent write eight analyses in real time</p>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <!-- Navigation -->
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="/" data-logo data-size="36"></a>
+        <nav class="nav__links" aria-label="Main">
+          <a href="#features">Features</a>
+          <a href="#how">How it works</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="nav__actions">
+          <button type="button" class="icon-btn theme-toggle" id="theme-toggle">
+            <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z" /></svg>
+          </button>
+          <a class="btn btn--secondary" href="login.html">Sign in</a>
+          <a class="btn btn--primary nav__signup" href="signup.html">Create account</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="container hero__inner">
+          <div class="hero__text">
+            <p class="pill">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" /></svg>
+              AI CV analysis for the Jordanian job market
+            </p>
+            <h1>Know your ATS score before a recruiter reads your CV</h1>
+            <p class="hero__lead">
+              Upload your CV and CV Insight reads it like an applicant tracking system: it scores it,
+              finds the skills you're missing, and tells you exactly what to fix.
+            </p>
+            <div class="hero__actions">
+              <a class="btn btn--primary btn--lg" href="signup.html">Analyze my CV</a>
+              <a class="btn btn--secondary btn--lg" href="#how">See how it works</a>
+            </div>
+            <ul class="facts">
+              <li><strong>8</strong> analyses per CV</li>
+              <li><strong>PDF &amp; Word</strong> supported</li>
+              <li><strong>100%</strong> local AI</li>
+            </ul>
+          </div>
+          <div class="hero__visual">
+            <div data-scan-demo></div>
           </div>
         </div>
-        <div class="apistate">
-          <span class="pill" id="model-pill" title="Active provider and model" hidden></span>
-          <button type="button" class="link" id="key-button" title="Set the API key">API key</button>
-          <span class="dot" id="api-dot" title="Checking API…"></span>
+      </section>
+
+      <!-- Features -->
+      <section class="section" id="features">
+        <div class="container">
+          <h2 class="section__title">Everything your CV needs, in one report</h2>
+          <div class="features">
+            <article class="feature">
+              <span class="feature__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4" /></svg></span>
+              <h3>Smart CV parsing</h3>
+              <p>The AI reads your PDF or Word file and pulls out your experience, education and skills, even from complex layouts.</p>
+            </article>
+            <article class="feature">
+              <span class="feature__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 1 9-9M12 7v5l3 2M16 19l2 2 4-4" /></svg></span>
+              <h3>ATS compatibility score</h3>
+              <p>See how well your CV passes automated screening, with the exact formatting and keyword issues holding it back.</p>
+            </article>
+            <article class="feature">
+              <span class="feature__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-6M22 20H2" /></svg></span>
+              <h3>Skill gap detection</h3>
+              <p>Compare your skills with what employers in Jordan and the region ask for, and see which ones to learn next.</p>
+            </article>
+            <article class="feature">
+              <span class="feature__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></svg></span>
+              <h3>Career recommendations</h3>
+              <p>Get suggested career paths, interview questions and concrete next steps based on your own background.</p>
+            </article>
+          </div>
         </div>
-      </header>
+      </section>
 
-      <main class="layout">
-        <aside class="side">
-          <section class="card">
-            <h2>New analysis</h2>
-            <div class="tabs" role="tablist">
-              <button type="button" role="tab" data-mode="file">Upload file</button>
-              <button type="button" role="tab" data-mode="text">Paste text</button>
-            </div>
-
-            <label class="drop" id="drop">
-              <input type="file" id="file-input" accept=".pdf,.docx,.txt,.md,application/pdf" hidden />
-              <strong id="drop-title"></strong>
-              <span id="drop-sub"></span>
-            </label>
-            <textarea id="cv-text" rows="10" placeholder="Paste the CV text…" hidden></textarea>
-
-            <fieldset class="sections">
-              <legend>
-                Sections
-                <button type="button" class="link" id="select-all">all</button> ·
-                <button type="button" class="link" id="select-none">none</button>
-              </legend>
-              <div id="section-checks"></div>
-            </fieldset>
-
-            <label class="field">
-              Output language
-              <select id="language">
-                <option value="auto">Auto (match the CV)</option>
-                <option value="en">English</option>
-                <option value="ar">Arabic</option>
-              </select>
-            </label>
-
-            <p class="error" id="form-error" role="alert" hidden></p>
-            <button class="primary" type="button" id="start">Analyze CV</button>
-          </section>
-
-          <section class="card">
-            <h2>Recent <button type="button" class="link" id="refresh">refresh</button></h2>
-            <p class="muted" id="history-empty">No analyses yet.</p>
-            <ul class="history" id="history"></ul>
-          </section>
-        </aside>
-
-        <section class="content" id="content"></section>
-      </main>
-    </div>
-
-    <dialog id="key-dialog" class="card">
-      <form method="dialog" id="key-form">
-        <h2>API key</h2>
-        <p class="muted small">
-          Paste one of the keys from <code>API_KEYS</code> in the server's <code>.env</code>. It is
-          kept in this browser only.
-        </p>
-        <input id="key-input" type="password" autocomplete="off" placeholder="API key" required />
-        <div class="line">
-          <button class="primary" type="submit">Save</button>
+      <!-- Teal band -->
+      <section class="band">
+        <div class="container band__inner">
+          <div>
+            <h2 class="section__title">More than a number</h2>
+            <p class="band__lead">A score tells you where you stand. CV Insight also tells you how to move up.</p>
+            <ul class="checklist">
+              <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></svg>Clear improvement tips for every section of your CV</li>
+              <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></svg>Your likely career trajectory and the skills that age fastest</li>
+              <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></svg>Interview questions tailored to your experience</li>
+              <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></svg>How exposed your role is to AI automation</li>
+            </ul>
+          </div>
+          <div class="privacy">
+            <span class="privacy__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" /></svg></span>
+            <h3>Private by design</h3>
+            <p>Your CV is analyzed by a local AI model running on our own server. It is never sent to outside AI services, and you can delete an analysis at any time.</p>
+          </div>
         </div>
-      </form>
-    </dialog>
+      </section>
+
+      <!-- How it works -->
+      <section class="section" id="how">
+        <div class="container">
+          <div class="section__head">
+            <h2 class="section__title">How it works</h2>
+            <p>Four steps, a few minutes, and you know exactly what to change.</p>
+          </div>
+          <ol class="steps">
+            <li class="step"><span class="step__num">01</span><h3>Create an account</h3><p>Sign up for free with your email.</p></li>
+            <li class="step"><span class="step__num">02</span><h3>Upload your CV</h3><p>Drop in a PDF or Word file.</p></li>
+            <li class="step"><span class="step__num">03</span><h3>Get your ATS score</h3><p>Watch the AI write your report live.</p></li>
+            <li class="step"><span class="step__num">04</span><h3>Improve and re-check</h3><p>Apply the tips and upload again to see your new score.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Call to action -->
+      <section class="container">
+        <div class="cta">
+          <div>
+            <h2 class="section__title">Ready to see your score?</h2>
+            <p>Create a free account and get your first CV report in minutes.</p>
+          </div>
+          <a class="btn btn--light btn--lg" href="signup.html">Create free account</a>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="section" id="faq">
+        <div class="container faq">
+          <div>
+            <h2 class="section__title">Questions, answered</h2>
+            <p class="faq__lead">Can't find what you need? Sign in and try it with your own CV.</p>
+          </div>
+          <div class="faq__list">
+            <details open>
+              <summary>What is an ATS score?</summary>
+              <p>Most companies use applicant tracking systems (ATS) to filter CVs before a person reads them. Your score shows how easily these systems can read your CV and match it to a job.</p>
+            </details>
+            <details>
+              <summary>Is my CV kept private?</summary>
+              <p>Yes. The analysis runs on a local AI model on our own server, so your CV is never sent to an outside AI company. You can delete any analysis whenever you like.</p>
+            </details>
+            <details>
+              <summary>Which file types can I upload?</summary>
+              <p>PDF and Word (.docx) files. You can also paste the text of your CV directly.</p>
+            </details>
+            <details>
+              <summary>How long does an analysis take?</summary>
+              <p>Usually a few minutes. You can watch each part of the report being written in real time.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <a href="/" data-logo data-size="32"></a>
+        <nav class="footer__links" aria-label="Footer">
+          <a href="#features">Features</a>
+          <a href="#how">How it works</a>
+          <a href="#faq">FAQ</a>
+          <a href="login.html">Sign in</a>
+          <a href="login.html?role=recruiter">For recruiters</a>
+        </nav>
+        <p class="footer__note">© 2026 CV Insight. A graduation project at Princess Sumaya University for Technology.</p>
+      </div>
+    </footer>
   </body>
 </html>
