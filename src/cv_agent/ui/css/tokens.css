@@ -1,0 +1,138 @@
+/* CV Insight design tokens. Every page uses these variables, never raw values. */
+
+:root {
+  /* Brand palette */
+  --ink-900: #0B3B34;    /* text + headings: darkest teal */
+  --teal-50: #EEF8F5;    /* mint background */
+  --teal-100: #D9F3EC;
+  --teal-200: #B5E6D8;
+  --teal-300: #5EEAC4;   /* logo scan line on teal */
+  --teal-400: #19D3A2;   /* logo accent: scan line, ring */
+  --teal-600: #0B7D69;   /* primary: buttons, links (white text 5:1) */
+  --teal-700: #0A6E5D;   /* hover + teal sections */
+  --teal-800: #075446;
+  --white: #FFFFFF;
+
+  /* Semantic colors (light) */
+  --color-bg: var(--white);
+  --color-bg-soft: var(--teal-50);
+  --color-surface: var(--white);
+  --color-text: var(--ink-900);
+  --color-text-muted: #4A6661;
+  --color-border: #7F9A98;        /* input borders, 3:1 */
+  --color-divider: #DCE8E5;
+  --color-primary: var(--teal-600);
+  --color-primary-hover: var(--teal-700);
+  --color-on-primary: var(--white);
+  --color-link: var(--teal-600);
+  --color-focus: var(--teal-600);
+  --color-focus-ring: rgb(25 211 162 / 0.35);
+  --color-error: #C2362F;
+  --color-error-bg: #FDECEA;
+  --color-info-bg: var(--teal-50);
+  --color-canvas: #F4F8F7;          /* off-white app background */
+  --color-primary-soft: #E3F5EF;    /* selected cards, soft badges */
+  --color-success: var(--teal-700);
+  --color-success-bg: var(--color-primary-soft);
+  --color-warning: #94580A;
+  --color-warning-bg: #FFF4E0;
+  --color-danger: var(--color-error);
+  --color-danger-bg: var(--color-error-bg);
+  --color-backdrop: rgb(11 59 52 / 0.45);
+  --color-section: var(--teal-700);  /* deep teal bands */
+  --color-section-end: var(--teal-800);
+  --color-on-section: var(--white);
+  --color-on-section-muted: var(--teal-100);
+  --color-glass: rgb(255 255 255 / 0.12);
+  --color-glass-border: rgb(255 255 255 / 0.25);
+  --color-scan-trail: rgb(25 211 162 / 0.2);
+
+  /* Typography */
+  --font-sans: "Readex Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-3xl: 2.75rem;
+  --weight-light: 300;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --leading-tight: 1.15;
+  --leading-normal: 1.6;
+
+  /* Spacing (4px grid) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+
+  /* Shape and depth */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 999px;
+  --border-width: 1px;
+  --focus-width: 2px;
+  --shadow-sm: 0 1px 3px rgb(11 59 52 / 0.08);
+  --shadow-md: 0 12px 32px rgb(10 110 93 / 0.12);
+  --shadow-lg: 0 24px 48px rgb(7 84 70 / 0.25);
+  --glow-teal: 0 0 14px 2px rgb(25 211 162 / 0.6);
+
+  /* Sizes */
+  --control-height: 2.875rem;
+  --icon-sm: 1rem;
+  --icon-md: 1.25rem;
+  --icon-lg: 1.5rem;
+  --form-width: 25rem;
+  --page-width: 72rem;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration: 200ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Dark theme: set by data-theme on <html> */
+[data-theme="dark"] {
+  --color-bg: #0C1A1F;
+  --color-bg-soft: #10221F;
+  --color-surface: #12262B;
+  --color-text: #E5F1EF;
+  --color-text-muted: #9DB3B8;
+  --color-border: #5E807C;
+  --color-divider: #1E3A3A;
+  --color-link: #34D3AE;
+  --color-focus: #34D3AE;
+  --color-error: #FF8A80;
+  --color-error-bg: #3A1820;
+  --color-info-bg: #0F2E2A;
+  --color-canvas: #0C1A1F;
+  --color-primary-soft: #0F2E2A;
+  --color-success: #34D3AE;
+  --color-warning: #F5B759;
+  --color-warning-bg: #2E2614;
+  --color-backdrop: rgb(0 0 0 / 0.6);
+  --color-section: #0B4F44;
+  --color-section-end: #08352F;
+  --shadow-md: 0 12px 32px rgb(0 0 0 / 0.35);
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration: 0ms;
+  }
+}
