@@ -1,15 +1,60 @@
-import { bar, each, esc, fmtNumber, fmtPercent, pct, titleCase, when } from './html.js';
+import { bar, each, esc, fmtPercent, pct, titleCase, when } from './html.js';
+import { icon } from './components.js';
 
 export const SECTIONS = [
-  { key: 'professional_summary', label: 'Professional summary' },
-  { key: 'career_fields', label: 'Career field suggestions' },
-  { key: 'improvement_tips', label: 'Improvement tips' },
-  { key: 'career_trajectory', label: 'Career trajectory' },
-  { key: 'skill_half_life', label: 'Skill half-life' },
-  { key: 'interview_questions', label: 'Interview questions' },
-  { key: 'automation_risk', label: 'AI automation risk' },
-  { key: 'cognitive_style', label: 'Cognitive style' },
+  { key: 'professional_summary', label: 'Professional summary', icon: 'user', desc: 'A recruiter-ready summary and elevator pitch.' },
+  { key: 'career_fields', label: 'Career field suggestions', icon: 'compass', desc: 'Fields that fit you, with a fit score for each.' },
+  { key: 'improvement_tips', label: 'Improvement tips', icon: 'bulb', desc: 'Concrete fixes and an overall CV score.' },
+  { key: 'career_trajectory', label: 'Career trajectory', icon: 'trend', desc: 'Your likely next roles and five-year paths.' },
+  { key: 'skill_half_life', label: 'Skill half-life', icon: 'hourglass', desc: 'Which of your skills stay valuable longest.' },
+  { key: 'interview_questions', label: 'Interview questions', icon: 'chat', desc: 'Questions to practise, with strong answers.' },
+  { key: 'automation_risk', label: 'AI automation risk', icon: 'bot', desc: 'How exposed your role is to AI, and what to do.' },
+  { key: 'cognitive_style', label: 'Cognitive style', icon: 'brain', desc: 'How you think and the work setting that suits you.' },
 ];
+
+// Score ring, same look as the home page's "87 ATS score" ring.
+// higherIsBetter=false for risk scores: then a high value is shown in red.
+export function ring(value, label, higherIsBetter = true) {
+  const v = pct(value);
+  const good = higherIsBetter ? v : 100 - v;
+  const tone = good >= 70 ? 'good' : good >= 40 ? 'medium' : 'bad';
+  return `<div class="ring ring--${tone}">
+    <svg viewBox="0 0 80 80" aria-hidden="true">
+      <circle cx="40" cy="40" r="34" class="ring__track" />
+      <circle cx="40" cy="40" r="34" class="ring__fill" pathLength="100" style="stroke-dashoffset:${100 - v}" />
+    </svg>
+    <span class="ring__value">${esc(value ?? '–')}</span>
+    <span class="ring__label">${esc(label)}</span>
+  </div>`;
+}
+
+const BADGES = {
+  queued: 'Queued',
+  writing: 'Writing<span class="dots"></span>',
+  done: `${icon('check')} Done`,
+  failed: `${icon('alert')} Failed`,
+  skipped: 'Not produced',
+};
+
+// The frame every section card shares: icon, title, status badge, copy + collapse buttons.
+export function shell(section, status, body, { collapsed = false, actions = '' } = {}) {
+  const canCopy = status === 'done';
+  return `
+  <section class="card card--${status} ${collapsed ? 'is-collapsed' : ''}" data-section="${esc(section.key)}">
+    <header class="card__head">
+      <span class="card__icon">${icon(section.icon)}</span>
+      <h3 class="card__title">${esc(section.label)}</h3>
+      <span class="badge badge--${status}">${BADGES[status]}</span>
+      <span class="card__tools">
+        ${actions}
+        ${when(canCopy, () => `<button type="button" class="icon-btn" data-copy="${esc(section.key)}" aria-label="Copy ${esc(section.label)}">${icon('copy')}</button>`)}
+        <button type="button" class="icon-btn card__toggle" data-collapse="${esc(section.key)}"
+          aria-expanded="${!collapsed}" aria-label="${collapsed ? 'Expand' : 'Collapse'} ${esc(section.label)}">${icon('chevron')}</button>
+      </span>
+    </header>
+    <div class="card__body">${body}</div>
+  </section>`;
+}
 
 const DIMENSIONS = [
   ['analytical_vs_intuitive', 'Analytical', 'Intuitive'],
@@ -64,10 +109,10 @@ const RENDERERS = {
     <p class="muted small">${esc(p.method_note)}</p>`,
 
   improvement_tips: (p) => `
-    <div class="score">
-      <span class="big">${esc(p.overall_cv_score)}</span><span class="muted">/ 100 overall CV score</span>
+    <div class="score-row">
+      ${ring(p.overall_cv_score, 'CV score')}
+      <p class="muted">Your overall CV score out of 100. The tips below are sorted by priority.</p>
     </div>
-    ${bar(p.overall_cv_score)}
     ${each(
       p.tips,
       (t) => `
@@ -128,6 +173,11 @@ const RENDERERS = {
   skill_half_life: (p) => {
     const ps = p.portfolio_summary ?? {};
     return `
+    <div class="score-row">
+      ${ring(ps.durable_pct, 'durable')}
+      <p class="muted">Share of your skills that stay valuable for years. Median half-life:
+        <strong>${esc(ps.median_half_life_years)} years</strong>.</p>
+    </div>
     <div class="stack">
       <div class="seg durable" style="width:${pct(ps.durable_pct)}%" title="durable"></div>
       <div class="seg evolving" style="width:${pct(ps.evolving_pct)}%" title="evolving"></div>
@@ -186,12 +236,11 @@ const RENDERERS = {
     </ol>`,
 
   automation_risk: (p) => `
-    <div class="score">
-      <span class="big">${esc(p.overall_risk_score)}</span>
-      ${chip(p.risk_level, level(p.risk_level))}
-      <span class="muted">over ${esc(p.horizon_years)} years</span>
+    <div class="score-row">
+      ${ring(p.overall_risk_score, 'risk', false)}
+      <p class="muted">${chip(p.risk_level, level(p.risk_level))} risk that AI automates parts of your role
+        over the next ${esc(p.horizon_years)} years.</p>
     </div>
-    ${bar(p.overall_risk_score, 'risk')}
     <h4>Task exposure</h4>
     ${each(
       p.task_exposure,
@@ -225,36 +274,31 @@ const RENDERERS = {
     ${twoLists('Ideal environment', p.ideal_environment, 'Potential blind spots', p.potential_blind_spots)}`,
 };
 
-export function sectionCard(name, label, p, { streaming = false, worker = null, chars = 0 } = {}) {
-  const render = RENDERERS[name];
-  const body = render ? render(p, name) : `<pre>${esc(JSON.stringify(p, null, 2))}</pre>`;
-  return `
-  <section class="card section ${streaming ? 'streaming' : ''}" data-section="${esc(name)}">
-    <div class="line">
-      <h3>${esc(label)}</h3>
-      ${when(
-        streaming,
-        () => `<span class="writing"><span class="pulse"></span>
-          ${worker ? `worker ${worker} · ` : ''}writing · ${fmtNumber(chars)} chars</span>`,
-      )}
-    </div>
-    ${body}
-    <footer>
+// One finished (or still streaming) section: its formatted content plus confidence and evidence.
+export function sectionCard(section, p, { status = 'done', collapsed = false } = {}) {
+  const render = RENDERERS[section.key];
+  const body = render ? render(p, section.key) : `<pre>${esc(JSON.stringify(p, null, 2))}</pre>`;
+  return shell(
+    section,
+    status,
+    `${body}
+    <footer class="card__foot">
       ${when(
         p.confidence != null,
         () => `<div class="line small">
-          <span class="muted">confidence ${fmtPercent(p.confidence)}</span>
+          <span class="muted">Confidence ${fmtPercent(p.confidence)}</span>
           ${bar(p.confidence * 100, 'inline')}
         </div>`,
       )}
       ${when(
         p.evidence?.length,
-        () => `<details data-key="${name}:evidence">
-          <summary>Evidence from the CV (${p.evidence.length})</summary>
+        () => `<details data-key="${section.key}:evidence">
+          <summary>Evidence from your CV (${p.evidence.length})</summary>
           <ul class="evidence">${each(p.evidence, (e) => `<li>“${esc(e)}”</li>`)}</ul>
         </details>`,
       )}
       ${when(p.disclaimer, () => `<p class="disclaimer">${esc(p.disclaimer)}</p>`)}
-    </footer>
-  </section>`;
+    </footer>`,
+    { collapsed },
+  );
 }

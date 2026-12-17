@@ -22,11 +22,16 @@ def _settings(**overrides: object) -> Settings:
 
 def test_ui_served_at_root_and_api_still_routed() -> None:
     client = TestClient(create_app(_settings()))  # no context manager: lifespan (DB) not run
-    page = client.get("/")
-    assert page.status_code == 200
-    assert "text/html" in page.headers["content-type"]
-    assert 'src="js/app.js"' in page.text
-    for asset in ("/app.css", "/js/app.js", "/js/api.js", "/js/partial-json.js"):
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "text/html" in home.headers["content-type"]
+    assert 'src="js/home.js"' in home.text
+    for page in ("/login.html", "/signup.html"):
+        assert client.get(page).status_code == 200, page
+    dashboard = client.get("/dashboard.html")
+    assert dashboard.status_code == 200
+    assert 'src="js/app.js"' in dashboard.text
+    for asset in ("/css/dashboard.css", "/js/app.js", "/js/api.js", "/js/partial-json.js"):
         assert client.get(asset).status_code == 200, asset
     assert client.get("/healthz").json() == {"status": "ok"}
     assert client.get("/v1/meta").status_code == 401
