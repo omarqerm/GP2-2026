@@ -70,6 +70,9 @@ export const api = {
     return request(`${BASE}/analyses`, { method: 'POST', body: form });
   },
 
+  /** Re-run some sections on a CV the server already stored (used by "Retry"). */
+  reanalyze: (cvId, options) => request(`${BASE}/cvs/${cvId}/analyses`, { method: 'POST', json: options }),
+
   analyzeText(text, options) {
     return request(`${BASE}/analyses/text`, { method: 'POST', json: { text, ...options } });
   },
