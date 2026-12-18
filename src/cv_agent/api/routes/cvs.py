@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Query, Request, UploadFile, status
 from fastapi.responses import Response
 
-from cv_agent.api.deps import SessionDep, SettingsDep
+from cv_agent.api.deps import PrincipalDep, SessionDep, SettingsDep
 from cv_agent.api.schemas.common import ERROR_RESPONSES
 from cv_agent.api.schemas.cvs import CvCreated, CvOut, CvTextIn
 from cv_agent.db.models import Cv
@@ -47,11 +47,17 @@ def cv_to_out(cv: Cv, *, include_text: bool = False) -> CvOut:
 async def upload_cv(
     session: SessionDep,
     settings: SettingsDep,
+    principal: PrincipalDep,
     file: Annotated[UploadFile, File(description="The CV file")],
 ) -> CvCreated:
     data = await read_upload_limited(file, settings.max_upload_bytes)
     result = await ingest_bytes(
-        session, settings, data=data, filename=file.filename, declared_type=file.content_type
+        session,
+        settings,
+        data=data,
+        filename=file.filename,
+        declared_type=file.content_type,
+        user_id=principal.user_id,
     )
     return CvCreated(**cv_to_out(result.cv).model_dump(), deduplicated=result.deduplicated)
 
@@ -62,18 +68,23 @@ async def upload_cv(
     response_model=CvCreated,
     summary="Submit CV text as JSON",
 )
-async def submit_cv_text(session: SessionDep, settings: SettingsDep, body: CvTextIn) -> CvCreated:
-    result = await ingest_text(session, settings, text=body.text, filename=body.filename)
+async def submit_cv_text(
+    session: SessionDep, settings: SettingsDep, principal: PrincipalDep, body: CvTextIn
+) -> CvCreated:
+    result = await ingest_text(
+        session, settings, text=body.text, filename=body.filename, user_id=principal.user_id
+    )
     return CvCreated(**cv_to_out(result.cv).model_dump(), deduplicated=result.deduplicated)
 
 
 @router.get("/{cv_id}", response_model=CvOut, summary="Get CV metadata (optionally with text)")
 async def get_cv(
     session: SessionDep,
+    principal: PrincipalDep,
     cv_id: uuid.UUID,
     include_text: Annotated[bool, Query()] = False,
 ) -> CvOut:
-    cv = await CvRepository(session).get(cv_id)
+    cv = await CvRepository(session).get(cv_id, owner=principal.owner_filter)
     if cv is None:
         raise NotFoundError("CV not found")
     return cv_to_out(cv, include_text=include_text)
@@ -84,9 +95,11 @@ async def get_cv(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete a CV, its analyses and their checkpoints",
 )
-async def delete_cv(request: Request, session: SessionDep, cv_id: uuid.UUID) -> Response:
+async def delete_cv(
+    request: Request, session: SessionDep, principal: PrincipalDep, cv_id: uuid.UUID
+) -> Response:
     repo = CvRepository(session)
-    cv = await repo.get(cv_id, include_deleted=True)
+    cv = await repo.get(cv_id, include_deleted=True, owner=principal.owner_filter)
     if cv is None:
         raise NotFoundError("CV not found")
     analysis_ids = [a.id for a in cv.analyses] if cv.analyses else []

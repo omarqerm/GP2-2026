@@ -12,12 +12,14 @@ commands work as written, and `make db-up`, `make db-setup`, `make db-reset` are
 
 | Database | Used by | Contents |
 | --- | --- | --- |
-| `cv_agent` | the API (`DATABASE_URL`) | `cvs`, `analyses`, `alembic_version`, `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` |
+| `cv_agent` | the API (`DATABASE_URL`) | `users`, `user_sessions`, `api_keys`, `cvs`, `analyses`, `alembic_version`, `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` |
 | `cv_agent_test` | the test suite (`TEST_DATABASE_URL`) | recreated from scratch on every test run, never put real data here |
 
-`cvs` holds one row per unique CV text (deduplicated by SHA-256) with the extracted text. The
-uploaded file itself is never stored: it is written to a private temporary folder while the text
-is read, then deleted straight away (see "Uploaded files" in the README). `analyses` holds one row per analysis
+`users`, `user_sessions` and `api_keys` hold accounts, signed-in sessions and integrators' keys
+(sessions and keys are stored only as SHA-256 hashes). `cvs` holds one row per unique CV text per
+user (deduplicated by SHA-256) with the extracted text. The uploaded file itself is never stored:
+it is written to a private temporary folder while the text is read, then deleted straight away
+(see "How it works" in the README). `analyses` holds one row per analysis
 request: status (`queued`, `running`, `completed`, `partial`, `failed`), the requested and finished
 sections, the extracted profile and the section results as JSONB, the optional job description used for the ATS score, token usage and timings.
 Deleting a CV deletes its analyses (`ON DELETE CASCADE`). The schema is defined in
@@ -46,7 +48,7 @@ Copy-Item .env.example .env
 
 Open `.env` and paste the generated value in **four** places: `POSTGRES_PASSWORD`, and the
 password part of `DATABASE_URL` and `TEST_DATABASE_URL` (the text between `cv_agent:` and `@`).
-Also set `API_KEYS` to any long random string (the front end and API clients send it), and
+Also set `API_KEYS` to any long random string (a server-wide key for scripts and tests), and
 `LLM_PROVIDER=fake` until the Ollama model is set up.
 
 ```dotenv

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import uuid
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +34,7 @@ async def ingest_bytes(
     data: bytes,
     filename: str | None,
     declared_type: str | None,
+    user_id: uuid.UUID | None = None,
 ) -> IngestResult:
     if len(data) > settings.max_upload_bytes:
         raise PayloadTooLargeError(
@@ -69,6 +71,7 @@ async def ingest_bytes(
         filename=filename,
         content_type=doc.content_type,
         size_bytes=len(data),
+        user_id=user_id,
     )
 
 
@@ -80,7 +83,12 @@ def extract_from_temp_file(
 
 
 async def ingest_text(
-    session: AsyncSession, settings: Settings, *, text: str, filename: str | None = None
+    session: AsyncSession,
+    settings: Settings,
+    *,
+    text: str,
+    filename: str | None = None,
+    user_id: uuid.UUID | None = None,
 ) -> IngestResult:
     raw = text.encode("utf-8")
     if len(raw) > settings.max_upload_bytes:
@@ -94,6 +102,7 @@ async def ingest_text(
         filename=filename,
         content_type="text/plain",
         size_bytes=len(raw),
+        user_id=user_id,
     )
 
 
@@ -107,6 +116,7 @@ async def _store(
     filename: str | None,
     content_type: str,
     size_bytes: int,
+    user_id: uuid.UUID | None,
 ) -> IngestResult:
     clean = normalize.normalize_text(text)
     clean, truncated = normalize.truncate(clean, settings.max_cv_chars)
@@ -124,11 +134,12 @@ async def _store(
 
     repo = CvRepository(session)
     sha = normalize.sha256_text(clean)
-    existing = await repo.get_by_hash(sha)
+    existing = await repo.get_by_hash(sha, user_id)
     if existing is not None:
         return IngestResult(cv=existing, deduplicated=True)
 
     cv = await repo.create(
+        user_id=user_id,
         text_sha256=sha,
         original_filename=(filename or None) and filename[:255],
         content_type=content_type,

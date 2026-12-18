@@ -69,6 +69,8 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
           running
             ? `<button type="button" class="btn btn--secondary btn--sm" data-cancel="${esc(a.id)}">Stop</button>`
             : `<button type="button" class="btn btn--secondary btn--sm" data-copy-all>${icon('copy')} Copy all</button>
+               <button type="button" class="btn btn--secondary btn--sm" data-export="${esc(a.id)}" data-format="json">${icon('download')} JSON</button>
+               <button type="button" class="btn btn--secondary btn--sm" data-export="${esc(a.id)}" data-format="csv">${icon('download')} CSV</button>
                <button type="button" class="btn btn--primary btn--sm" data-print>${icon('download')} Download PDF report</button>`
         }
       </div>

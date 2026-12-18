@@ -83,6 +83,7 @@ def settings(tmp_path: Path) -> Settings:
         database_url=TEST_DB_URL or "postgresql://unused:unused@localhost:5432/unused",
         llm_provider="fake",
         rate_limit_analyses="",
+        rate_limit_login="",
         checkpointer="memory",
         job_shutdown_grace_s=5,
         max_upload_mb=1,
@@ -97,7 +98,7 @@ async def db(settings: Settings, _schema: None) -> AsyncIterator[Database]:
         yield database
     finally:
         async with database.engine.begin() as conn:
-            await conn.execute(text("TRUNCATE TABLE analyses, cvs CASCADE"))
+            await conn.execute(text("TRUNCATE TABLE analyses, cvs, users CASCADE"))
         await database.dispose()
 
 

@@ -1,7 +1,7 @@
-// The stream is read with fetch() because EventSource cannot send the X-API-Key header.
+// The stream is read with fetch() because EventSource cannot send the Authorization header.
+import { clearSession, getToken } from './auth-service.js';
 
 const BASE = '/v1';
-const KEY_STORAGE = 'cv_agent_api_key';
 
 export const TERMINAL = new Set(['completed', 'partial', 'failed']);
 
@@ -13,17 +13,18 @@ export class ApiError extends Error {
   }
 }
 
-export function getKey() {
-  return localStorage.getItem(KEY_STORAGE) || '';
+function authHeaders() {
+  return { Authorization: `Bearer ${getToken()}` };
 }
 
-export function setKey(key) {
-  if (key) localStorage.setItem(KEY_STORAGE, key.trim());
-  else localStorage.removeItem(KEY_STORAGE);
+// The session ended (inactivity, sign-out elsewhere, or a disabled account): back to sign in.
+function sessionEnded() {
+  clearSession();
+  location.replace('login.html?expired=1');
 }
 
-async function request(path, { method = 'GET', body, json } = {}) {
-  const headers = { 'X-API-Key': getKey() };
+async function send(path, { method = 'GET', body, json } = {}) {
+  const headers = authHeaders();
   if (json !== undefined) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(json);
@@ -34,6 +35,15 @@ async function request(path, { method = 'GET', body, json } = {}) {
   } catch {
     throw new ApiError('API unreachable. Is the server running?', 0, 'network');
   }
+  if (res.status === 401) {
+    sessionEnded();
+    throw new ApiError('Your session has ended. Please sign in again.', 401, 'session_expired');
+  }
+  return res;
+}
+
+async function request(path, options) {
+  const res = await send(path, options);
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
@@ -56,7 +66,29 @@ export const api = {
       return false;
     }
   },
+  me: () => request('/auth/me'),
   meta: () => request(`${BASE}/meta`),
+  listAll: (limit = 100) => request(`${BASE}/analyses?limit=${limit}`),
+  apiKeys: () => request(`${BASE}/me/api-keys`),
+  createApiKey: (name) => request(`${BASE}/me/api-keys`, { method: 'POST', json: { name } }),
+  revokeApiKey: (id) => request(`${BASE}/me/api-keys/${id}`, { method: 'DELETE' }),
+  system: () => request(`${BASE}/admin/system`),
+  metrics: (days = 7) => request(`${BASE}/admin/metrics?days=${days}`),
+  users: () => request(`${BASE}/admin/users`),
+  updateUser: (id, changes) => request(`${BASE}/admin/users/${id}`, { method: 'PATCH', json: changes }),
+
+  /** Downloads a file from the API (the browser cannot add the Authorization header to a link). */
+  async download(path) {
+    const res = await send(`${BASE}${path}`);
+    if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
+    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] || 'export';
+    const url = URL.createObjectURL(await res.blob());
+    const link = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
   list: (limit = 15) => request(`${BASE}/analyses?limit=${limit}`),
   get: (id) => request(`${BASE}/analyses/${id}`),
   delete: (id) => request(`${BASE}/analyses/${id}`, { method: 'DELETE' }),
@@ -84,9 +116,10 @@ export const api = {
     (async () => {
       try {
         const res = await fetch(`${BASE}/analyses/${id}/stream`, {
-          headers: { 'X-API-Key': getKey(), Accept: 'text/event-stream' },
+          headers: { ...authHeaders(), Accept: 'text/event-stream' },
           signal: controller.signal,
         });
+        if (res.status === 401) return sessionEnded();
         if (!res.ok || !res.body) throw new ApiError(`stream failed (${res.status})`, res.status);
         const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
         let buffer = '';

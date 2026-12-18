@@ -34,3 +34,15 @@ async def test_rate_limit_applies_per_key(
         )
         assert other.status_code == 202
         assert (await client.get("/v1/meta", headers=hdr)).status_code == 200
+
+
+async def test_login_is_rate_limited(settings: Settings, db: Database) -> None:
+    limited = settings.model_copy(update={"rate_limit_login": "3/minute"})
+    app = create_app(limited)
+    async with (
+        LifespanManager(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c,
+    ):
+        body = {"email": "nobody@example.com", "password": "whatever1"}
+        codes = [(await c.post("/auth/login", json=body)).status_code for _ in range(4)]
+    assert codes == [401, 401, 401, 429]

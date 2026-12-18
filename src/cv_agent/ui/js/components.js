@@ -121,7 +121,9 @@ export function renderAuthBrand(el) {
 // Calls onChange(role) now and whenever the user switches. Returns a getter.
 export function setupRoleSwitch(fieldset, onChange) {
   const fromUrl = new URLSearchParams(location.search).get("role");
-  if (fromUrl === "recruiter") fieldset.querySelector('input[value="recruiter"]').checked = true;
+  const wanted = { recruiter: "hr_manager", developer: "integrator" }[fromUrl] || fromUrl;
+  const match = wanted && fieldset.querySelector(`input[value="${CSS.escape(wanted)}"]`);
+  if (match) match.checked = true;
   const current = () => fieldset.querySelector("input:checked").value;
   fieldset.addEventListener("change", () => onChange(current()));
   onChange(current());
