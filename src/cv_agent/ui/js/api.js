@@ -62,11 +62,12 @@ export const api = {
   delete: (id) => request(`${BASE}/analyses/${id}`, { method: 'DELETE' }),
   cancel: (id) => request(`${BASE}/analyses/${id}/cancel`, { method: 'POST' }),
 
-  analyzeFile(file, { sections, output_language }) {
+  analyzeFile(file, { sections, output_language, job_description }) {
     const form = new FormData();
     form.append('file', file, file.name);
     form.append('sections', sections.join(','));
     form.append('output_language', output_language);
+    if (job_description) form.append('job_description', job_description);
     return request(`${BASE}/analyses`, { method: 'POST', body: form });
   },
 

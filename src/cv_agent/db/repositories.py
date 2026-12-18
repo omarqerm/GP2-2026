@@ -68,8 +68,10 @@ class AnalysisRepository:
         output_language: str,
         pipeline_version: str,
         prompt_version: str,
+        job_description: str | None = None,
     ) -> Analysis:
         a = Analysis(
+            job_description=job_description,
             cv_id=cv_id,
             requested_sections=list(requested_sections),
             provider=provider,

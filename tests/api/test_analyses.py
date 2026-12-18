@@ -38,8 +38,9 @@ async def test_one_shot_upload_runs_to_completion(client: AsyncClient, fixture_p
     assert sorted(body["sections_completed"]) == sorted(SECTIONS)
     assert set(body["result"]) == set(SECTIONS) and body["sections_failed"] == {}
     assert body["profile"]["headline"]
-    assert body["token_usage"]["totals"]["total_tokens"] == 200 * 9
-    assert body["progress"] == {"completed": 8, "failed": 0, "total": 8}
+    assert body["token_usage"]["totals"]["total_tokens"] == 200 * (len(SECTIONS) + 1)
+    n = len(SECTIONS)
+    assert body["progress"] == {"completed": n, "failed": 0, "total": n}
     assert body["duration_ms"] is not None and body["finished_at"]
     assert body["result"]["cognitive_style"]["disclaimer"]
 
@@ -220,3 +221,20 @@ async def test_running_analysis_can_be_stopped_or_deleted(
 
         missing = await client.post("/v1/analyses/00000000-0000-0000-0000-000000000000/cancel")
         assert missing.status_code == 404
+
+
+async def test_job_description_is_stored_with_the_analysis(
+    client: AsyncClient, fixture_path: Path
+) -> None:
+    text = (fixture_path / "cv_en.txt").read_text(encoding="utf-8")
+    r = await client.post(
+        "/v1/analyses/text",
+        json={"text": text, "sections": ["ats_score"], "job_description": "Senior Python dev"},
+    )
+    assert r.status_code == 202, r.text
+    body = await _wait_terminal(client, r.json()["analysis_id"])
+    assert body["status"] == "completed" and body["job_description"] == "Senior Python dev"
+    assert body["result"]["ats_score"]["overall_score"] >= 0
+
+    r = await client.post("/v1/analyses/text", json={"text": text, "job_description": "x" * 8001})
+    assert r.status_code == 422

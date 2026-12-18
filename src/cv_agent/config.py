@@ -16,6 +16,8 @@ SECTIONS: tuple[str, ...] = (
     "interview_questions",
     "automation_risk",
     "cognitive_style",
+    "ats_score",
+    "salary_estimate",
 )
 
 
