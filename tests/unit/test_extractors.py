@@ -21,7 +21,7 @@ from cv_agent.ingestion import extractors, normalize
 def test_sniff_and_extract(fixture_path: Path, name: str, kind: str, script: str) -> None:
     data = (fixture_path / name).read_bytes()
     assert extractors.sniff_kind(data, name, None) == kind
-    doc = extractors.extract(data, kind)  # type: ignore[arg-type]
+    doc = extractors.extract(fixture_path / name, kind)  # type: ignore[arg-type]
     text = normalize.normalize_text(doc.text)
     assert len(text) > 500
     assert normalize.detect_script(text) == script
@@ -29,25 +29,27 @@ def test_sniff_and_extract(fixture_path: Path, name: str, kind: str, script: str
 
 
 def test_docx_tables_are_included(fixture_path: Path) -> None:
-    doc = extractors.extract((fixture_path / "cv_en.docx").read_bytes(), "docx")
+    doc = extractors.extract(fixture_path / "cv_en.docx", "docx")
     assert "Python | 7" in doc.text
 
 
 def test_pdf_page_count_and_extractor(fixture_path: Path) -> None:
-    doc = extractors.extract((fixture_path / "cv_en.pdf").read_bytes(), "pdf")
+    doc = extractors.extract(fixture_path / "cv_en.pdf", "pdf")
     assert doc.page_count == 1 and doc.extractor in {"pdfplumber", "pypdf"}
     assert "Nimbus HR Systems" in doc.text
 
 
 def test_blank_pdf_is_empty(fixture_path: Path) -> None:
-    doc = extractors.extract((fixture_path / "blank.pdf").read_bytes(), "pdf")
+    doc = extractors.extract(fixture_path / "blank.pdf", "pdf")
     assert normalize.assess_quality(normalize.normalize_text(doc.text))[0] == "empty"
 
 
-def test_rejects_legacy_doc_and_binary(fixture_path: Path) -> None:
-    with pytest.raises(UnsupportedMediaTypeError) as exc:
-        extractors.sniff_kind((fixture_path / "legacy.doc").read_bytes(), "legacy.doc", None)
-    assert exc.value.code == "legacy_doc_unsupported"
+def test_doc_is_recognised_and_other_ole_files_rejected(fixture_path: Path) -> None:
+    data = (fixture_path / "legacy.doc").read_bytes()
+    assert extractors.sniff_kind(data, "legacy.doc", None) == "doc"
+    assert extractors.sniff_kind(data, None, "application/msword") == "doc"
+    with pytest.raises(UnsupportedMediaTypeError):
+        extractors.sniff_kind(data, "sheet.xls", None)
     with pytest.raises(UnsupportedMediaTypeError):
         extractors.sniff_kind((fixture_path / "binary.bin").read_bytes(), "weird.bin", None)
 
@@ -63,7 +65,23 @@ def test_markdown_by_extension_or_type() -> None:
     assert extractors.sniff_kind(b"plain", None, "text/plain; charset=utf-8") == "txt"
 
 
-def test_cp1256_text_is_decoded() -> None:
-    data = "مهندس برمجيات".encode("cp1256")
-    doc = extractors.extract(data, "txt")
+def test_cp1256_text_is_decoded(tmp_path: Path) -> None:
+    path = tmp_path / "cv.txt"
+    path.write_bytes("مهندس برمجيات".encode("cp1256"))
+    doc = extractors.extract(path, "txt")
     assert "مهندس" in doc.text and any("cp1256" in n for n in doc.notes)
+
+
+def test_doc_without_libreoffice_is_rejected(fixture_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(extractors, "find_soffice", lambda configured=None: None)
+    with pytest.raises(UnsupportedMediaTypeError) as exc:
+        extractors.extract(fixture_path / "cv_en.doc", "doc")
+    assert exc.value.code == "legacy_doc_unsupported"
+
+
+@pytest.mark.skipif(extractors.find_soffice() is None, reason="LibreOffice not installed")
+def test_doc_is_converted_with_libreoffice(fixture_path: Path, tmp_path: Path) -> None:
+    path = tmp_path / "cv.doc"
+    path.write_bytes((fixture_path / "cv_en.doc").read_bytes())
+    doc = extractors.extract(path, "doc")
+    assert doc.kind == "doc" and "Nimbus HR Systems" in doc.text

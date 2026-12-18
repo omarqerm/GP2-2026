@@ -74,7 +74,7 @@ def _schema() -> Iterator[None]:
 
 
 @pytest.fixture
-def settings() -> Settings:
+def settings(tmp_path: Path) -> Settings:
     return Settings(  # type: ignore[call-arg]
         _env_file=None,
         app_env="test",
@@ -84,9 +84,9 @@ def settings() -> Settings:
         llm_provider="fake",
         rate_limit_analyses="",
         checkpointer="memory",
-        store_original_files=True,
         job_shutdown_grace_s=5,
         max_upload_mb=1,
+        upload_tmp_dir=str(tmp_path / "uploads"),
     )
 
 

@@ -59,7 +59,8 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 10
     max_cv_chars: int = 60_000
-    store_original_files: bool = True
+    upload_tmp_dir: str | None = None
+    libreoffice_path: str | None = None
 
     checkpointer: Literal["postgres", "memory"] = "postgres"
     checkpoint_retention: Literal["on_completion", "keep"] = "on_completion"

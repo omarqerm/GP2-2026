@@ -125,8 +125,8 @@ function renderDrop() {
   const limit = `${state.meta?.max_upload_mb ?? 10} MB each`;
   $('#drop-title').textContent = RECRUITER ? 'Drop CVs here or click to browse' : 'Drop your CV here or click to browse';
   $('#drop-sub').textContent = RECRUITER
-    ? `Up to ${MAX_FILES} CVs · PDF, DOCX, TXT or Markdown · ${limit}`
-    : `PDF, DOCX, TXT or Markdown · up to ${state.meta?.max_upload_mb ?? 10} MB`;
+    ? `Up to ${MAX_FILES} CVs · PDF, DOC, DOCX or TXT · ${limit}`
+    : `PDF, DOC, DOCX or TXT · up to ${state.meta?.max_upload_mb ?? 10} MB`;
   $('#drop').hidden = !isFile || files.length >= MAX_FILES;
   const list = $('#file-chip');
   list.hidden = !isFile || files.length === 0;
