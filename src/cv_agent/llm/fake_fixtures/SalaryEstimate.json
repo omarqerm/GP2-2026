@@ -1,0 +1,42 @@
+{
+  "confidence": 0.6,
+  "evidence": [
+    "7.5 years of backend experience",
+    "Senior Software Engineer at Nimbus HR Systems"
+  ],
+  "currency": "JOD",
+  "role_basis": "Senior Backend Engineer (Python)",
+  "seniority_level": "senior",
+  "monthly_gross_min": 1400,
+  "monthly_gross_typical": 1900,
+  "monthly_gross_max": 2600,
+  "by_sector": [
+    {
+      "sector": "Local private company",
+      "monthly_min": 1200,
+      "monthly_max": 2000
+    },
+    {
+      "sector": "Regional or multinational company",
+      "monthly_min": 1800,
+      "monthly_max": 2800
+    },
+    {
+      "sector": "Remote work for a foreign company",
+      "monthly_min": 2200,
+      "monthly_max": 3500
+    }
+  ],
+  "factors_raising": [
+    "Cloud and Kubernetes experience",
+    "Fintech and HR tech domain knowledge"
+  ],
+  "factors_lowering": [
+    "No formal cloud certification listed"
+  ],
+  "negotiation_tips": [
+    "Lead with the 45% latency improvement and the payroll API you designed",
+    "Ask about health insurance and annual bonus, which vary a lot between employers"
+  ],
+  "market_note": "Senior Python backend engineers are in steady demand in Amman, especially in fintech and companies hiring for regional teams."
+}

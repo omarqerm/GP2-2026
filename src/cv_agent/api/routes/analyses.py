@@ -69,6 +69,7 @@ async def _create_and_start(
         output_language=options.output_language or settings.output_language,
         pipeline_version=PIPELINE_VERSION,
         prompt_version=PROMPT_VERSION,
+        job_description=(options.job_description or "").strip() or None,
     )
     await session.commit()  # the background task reads through its own connection
     request.app.state.jobs.start(analysis.id)
@@ -132,6 +133,9 @@ async def upload_and_analyze(
     output_language: Annotated[str | None, Form()] = None,
     provider: Annotated[str | None, Form()] = None,
     model: Annotated[str | None, Form()] = None,
+    job_description: Annotated[
+        str | None, Form(description="Optional job posting for the ATS match score")
+    ] = None,
 ) -> AnalysisAccepted:
     options = AnalysisOptions.model_validate(
         {
@@ -139,6 +143,7 @@ async def upload_and_analyze(
             "output_language": output_language or None,
             "provider": provider or None,
             "model": model or None,
+            "job_description": job_description or None,
         }
     )
     data = await read_upload_limited(file, settings.max_upload_bytes)

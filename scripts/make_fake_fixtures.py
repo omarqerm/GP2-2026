@@ -522,6 +522,53 @@ style = S.CognitiveStyle(
     ],
 )
 
+ats = S.AtsScore(
+    confidence=0.75,
+    evidence=["Python, FastAPI, PostgreSQL across 7 years", "Cut API latency by 45%"],
+    mode="general",
+    target_role="Senior Backend Engineer",
+    overall_score=81,
+    verdict="good_match",
+    breakdown=S.AtsScoreBreakdown(
+        keywords=78, skills=88, experience=90, education=80, formatting=70
+    ),
+    matched_keywords=["Python", "FastAPI", "PostgreSQL", "Docker", "Kubernetes", "AWS", "REST API"],
+    missing_keywords=["CI/CD", "Microservices", "Observability", "gRPC"],
+    knockout_issues=[],
+    quick_fixes=[
+        "Add a skills section that lists CI/CD and observability tools you used",
+        "Use the exact job title 'Senior Backend Engineer' in the headline",
+        "Replace the two-column table with plain text so parsers keep the order",
+    ],
+)
+
+salary = S.SalaryEstimate(
+    confidence=0.6,
+    evidence=["7.5 years of backend experience", "Senior Software Engineer at Nimbus HR Systems"],
+    role_basis="Senior Backend Engineer (Python)",
+    seniority_level="senior",
+    monthly_gross_min=1400,
+    monthly_gross_typical=1900,
+    monthly_gross_max=2600,
+    by_sector=[
+        S.SalaryBySector(sector="Local private company", monthly_min=1200, monthly_max=2000),
+        S.SalaryBySector(
+            sector="Regional or multinational company", monthly_min=1800, monthly_max=2800
+        ),
+        S.SalaryBySector(
+            sector="Remote work for a foreign company", monthly_min=2200, monthly_max=3500
+        ),
+    ],
+    factors_raising=["Cloud and Kubernetes experience", "Fintech and HR tech domain knowledge"],
+    factors_lowering=["No formal cloud certification listed"],
+    negotiation_tips=[
+        "Lead with the 45% latency improvement and the payroll API you designed",
+        "Ask about health insurance and annual bonus, which vary a lot between employers",
+    ],
+    market_note="Senior Python backend engineers are in steady demand in Amman, "
+    "especially in fintech and companies hiring for regional teams.",
+)
+
 fixtures = {
     "CandidateProfile": profile,
     "ProfessionalSummary": summary,
@@ -532,6 +579,8 @@ fixtures = {
     "InterviewQuestions": questions,
     "AIAutomationRisk": risk,
     "CognitiveStyle": style,
+    "AtsScore": ats,
+    "SalaryEstimate": salary,
 }
 
 if __name__ == "__main__":

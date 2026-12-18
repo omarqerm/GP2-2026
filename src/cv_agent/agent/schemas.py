@@ -241,6 +241,51 @@ class CognitiveStyle(SectionBase):
     potential_blind_spots: list[str]
 
 
+class AtsScoreBreakdown(BaseModel):
+    keywords: int = Field(ge=0, le=100, description="Coverage of the important keywords")
+    skills: int = Field(ge=0, le=100, description="Required skills shown in the CV")
+    experience: int = Field(ge=0, le=100, description="Relevance and length of experience")
+    education: int = Field(ge=0, le=100, description="Degrees and certifications asked for")
+    formatting: int = Field(ge=0, le=100, description="How easily a tracking system can parse it")
+
+
+class AtsScore(SectionBase):
+    mode: Literal["job_match", "general"] = Field(
+        description="job_match when a job description was given, otherwise general"
+    )
+    target_role: str = Field(description="The job title the CV was scored against")
+    overall_score: int = Field(ge=0, le=100)
+    verdict: Literal["strong_match", "good_match", "partial_match", "weak_match"]
+    breakdown: AtsScoreBreakdown
+    matched_keywords: list[str] = Field(default_factory=list, description="Up to 10")
+    missing_keywords: list[str] = Field(default_factory=list, description="Up to 10")
+    knockout_issues: list[str] = Field(
+        default_factory=list,
+        description="Up to 4 hard requirements the CV does not show, e.g. a required licence",
+    )
+    quick_fixes: list[str] = Field(description="2 to 4 changes that would raise the score most")
+
+
+class SalaryBySector(BaseModel):
+    sector: str = Field(description="e.g. local private company, multinational, public sector")
+    monthly_min: int = Field(ge=0)
+    monthly_max: int = Field(ge=0)
+
+
+class SalaryEstimate(SectionBase):
+    currency: Literal["JOD"] = "JOD"
+    role_basis: str = Field(description="The job title and level the estimate is for")
+    seniority_level: Seniority
+    monthly_gross_min: int = Field(ge=0, description="Gross monthly salary in JOD, low end")
+    monthly_gross_typical: int = Field(ge=0, description="Most likely gross monthly salary in JOD")
+    monthly_gross_max: int = Field(ge=0, description="Gross monthly salary in JOD, high end")
+    by_sector: list[SalaryBySector] = Field(description="2 to 4 sectors in Jordan")
+    factors_raising: list[str] = Field(default_factory=list, description="Up to 4")
+    factors_lowering: list[str] = Field(default_factory=list, description="Up to 4")
+    negotiation_tips: list[str] = Field(default_factory=list, description="Up to 3")
+    market_note: str = Field(description="One or two sentences on demand for this role in Jordan")
+
+
 SECTION_SCHEMAS: dict[str, type[SectionBase]] = {
     "professional_summary": ProfessionalSummary,
     "career_fields": CareerFieldSuggestions,
@@ -250,6 +295,8 @@ SECTION_SCHEMAS: dict[str, type[SectionBase]] = {
     "interview_questions": InterviewQuestions,
     "automation_risk": AIAutomationRisk,
     "cognitive_style": CognitiveStyle,
+    "ats_score": AtsScore,
+    "salary_estimate": SalaryEstimate,
 }
 
 AUTOMATION_RISK_DISCLAIMER = (
@@ -262,7 +309,13 @@ COGNITIVE_STYLE_DISCLAIMER = (
     "psychometric assessment, has not been validated against the person, and must not be used on "
     "its own to make hiring or promotion decisions."
 )
+SALARY_DISCLAIMER = (
+    "Salary figures are estimates for the Jordanian market based on the experience shown in this "
+    "CV and general market knowledge, not on live salary data. Check them against current job "
+    "postings and salary surveys before relying on them."
+)
 SECTION_DISCLAIMERS: dict[str, str] = {
+    "salary_estimate": SALARY_DISCLAIMER,
     "automation_risk": AUTOMATION_RISK_DISCLAIMER,
     "cognitive_style": COGNITIVE_STYLE_DISCLAIMER,
 }

@@ -52,7 +52,7 @@ with JSON straight away.
 
 ## Speed
 
-A full analysis is nine model calls: the profile, then eight sections. How long it takes depends
+A full analysis is eleven model calls: the profile, then ten sections. How long it takes depends
 mostly on whether Ollama runs on a graphics card. While an analysis runs, open a terminal and type:
 
 ```bash

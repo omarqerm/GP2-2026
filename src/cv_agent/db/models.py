@@ -80,6 +80,7 @@ class Analysis(Base):
     provider: Mapped[str] = mapped_column(String(16), nullable=False)
     model: Mapped[str] = mapped_column(String(100), nullable=False)
     output_language: Mapped[str] = mapped_column(String(8), nullable=False)
+    job_description: Mapped[str | None] = mapped_column(Text)
     pipeline_version: Mapped[str] = mapped_column(String(16), nullable=False)
     prompt_version: Mapped[str] = mapped_column(String(16), nullable=False)
     profile: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

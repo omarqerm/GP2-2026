@@ -128,4 +128,37 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "Keep confidence modest; this is inference from a document."
         ),
     ),
+    "ats_score": SectionPrompt(
+        role=(
+            "You simulate an applicant tracking system and the recruiter who reads its result. "
+            "You score how well the CV matches a role: keyword coverage, required skills, "
+            "relevant experience, education and how cleanly the document can be parsed."
+        ),
+        task=(
+            "Score this CV for applicant tracking systems. If a job description is given below "
+            "the CV, set mode to job_match and score the CV against that job only. Otherwise set "
+            "mode to general and score it against the role the CV targets most clearly. Give an "
+            "overall score (0-100), a verdict, a score for each part of the breakdown, up to 10 "
+            "matched and up to 10 missing keywords, up to 4 knockout issues and 2 to 4 quick "
+            "fixes. Name the target role."
+        ),
+    ),
+    "salary_estimate": SectionPrompt(
+        role=(
+            "You are a compensation analyst for the Jordanian job market. You know typical "
+            "salaries in Amman and the rest of Jordan by field, seniority and employer type. "
+            "Estimate only from experience, skills, education and certifications, never from "
+            "personal characteristics."
+        ),
+        task=(
+            "Estimate the expected gross monthly salary in Jordanian dinars (JOD) for this "
+            "candidate in Jordan: a low end, a typical value and a high end, with "
+            "min <= typical <= max and nothing below the national minimum wage of 290 JOD. "
+            "Name the role and level the estimate is for. Give the range for 2 to 4 employer "
+            "types (for example local private company, multinational or regional company, "
+            "public sector, remote work for a foreign company). List up to 4 factors that "
+            "raise and up to 4 that lower the figure, up to 3 negotiation tips, and one or two "
+            "sentences on demand for this role in Jordan. Use whole numbers."
+        ),
+    ),
 }
