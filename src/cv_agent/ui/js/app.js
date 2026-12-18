@@ -1,10 +1,13 @@
-import { ApiError, TERMINAL, api, getKey, setKey } from './api.js';
-import { getRole } from './auth-service.js';
+import { TERMINAL, api } from './api.js';
+import { getRole, getUser, logout, updateUser } from './auth-service.js';
+import { icon, renderLogo, setLoading, setupThemeToggle } from './components.js';
+import { setupPanels } from './panels.js';
 
-// Recruiters can analyse several CVs in one go; job seekers one at a time.
-const RECRUITER = getRole() === 'recruiter';
+const ROLE = getRole();
+// HR managers (and admins) can analyse several CVs in one go; everyone else one at a time.
+const RECRUITER = ROLE === 'hr_manager' || ROLE === 'admin';
 const MAX_FILES = RECRUITER ? 10 : 1;
-import { icon, renderLogo, setLoading, setupPasswordToggle, setupThemeToggle } from './components.js';
+const ROLE_LABELS = { job_seeker: 'Job seeker', hr_manager: 'HR manager', integrator: 'Developer', admin: 'Admin' };
 import { each, esc, fmtDate } from './html.js';
 import { SECTIONS } from './sections.js';
 import { renderAnalysis, renderEmpty } from './view.js';
@@ -101,18 +104,21 @@ function renderHistory() {
   });
 }
 
-// API key pill in the header: green "Connected" or red "No key" / "Offline".
+// Header: who is signed in, and a green "Connected" or red "Offline" pill.
 function renderHeader(ok) {
   if (ok !== undefined) state.apiOk = ok;
-  const pill = $('#key-button');
+  const user = getUser();
+  $('#user-name').textContent = user ? `${user.first_name} ${user.last_name}` : '';
+  $('#role-tag').textContent = ROLE_LABELS[ROLE] ?? ROLE;
+  $('#role-tag').hidden = false;
+  const pill = $('#status-pill');
   let tone = 'neutral';
   let text = 'Checking…';
-  if (!getKey()) [tone, text] = ['bad', 'No key'];
-  else if (state.apiOk === false) [tone, text] = ['bad', 'Not connected'];
+  if (state.apiOk === false) [tone, text] = ['bad', 'Offline'];
   else if (state.meta) [tone, text] = ['good', 'Connected'];
   pill.className = `key-pill key-pill--${tone}`;
   pill.innerHTML = `<span class="key-pill__dot"></span>${text}`;
-  pill.title = state.meta ? `${state.meta.provider} · ${state.meta.model}. Click to change the API key.` : 'Set the API key';
+  pill.title = state.meta ? `${state.meta.provider} · ${state.meta.model}` : '';
 }
 
 function fileSize(bytes) {
@@ -196,34 +202,26 @@ function toast(message) {
 }
 
 function describe(err) {
-  if (err instanceof ApiError && (err.status === 401 || err.code === 'auth_not_configured')) {
-    showKeyDialog();
-  }
   return err instanceof Error ? err.message : String(err);
-}
-
-function showKeyDialog() {
-  const dialog = $('#key-dialog');
-  $('#key-input').value = getKey();
-  $('#key-input-error').textContent = '';
-  if (!dialog.open) dialog.showModal();
 }
 
 async function boot() {
   document.querySelectorAll('[data-logo]').forEach(renderLogo);
-  // Recruiters use the same dashboard for now; the tag shows who is signed in.
-  $('#role-tag').hidden = getRole() !== 'recruiter';
   setupThemeToggle($('#theme-toggle'));
-  setupPasswordToggle(document.querySelector('#key-dialog .password__toggle'));
+  setupPanels({ role: ROLE, toast, onShowAnalyses: () => void loadHistory() });
   renderSectionChecks();
   renderMode();
   renderContent();
   renderHeader(null);
   const ok = await api.ready();
   renderHeader(ok);
-  if (!getKey()) {
-    showKeyDialog();
-    return;
+  try {
+    const me = await api.me();
+    if (me.user) updateUser(me.user);
+    if (me.role !== ROLE) return location.reload();
+    renderHeader();
+  } catch (err) {
+    describe(err);
   }
   await loadMeta();
   await loadHistory();
@@ -610,6 +608,7 @@ function wire() {
     else if (d.copy) void copyCards([btn.closest('.card')]);
     else if (d.copyAll !== undefined) void copyCards([...document.querySelectorAll('#content .card--done')]);
     else if (d.print !== undefined) window.print();
+    else if (d.export) void api.download(`/analyses/${d.export}/export?format=${d.format}`).catch((err) => toast(describe(err)));
     else if (d.collapse) {
       if (state.collapsed.has(d.collapse)) state.collapsed.delete(d.collapse);
       else state.collapsed.add(d.collapse);
@@ -617,24 +616,10 @@ function wire() {
     }
   });
 
-  // API key modal: validate, save, confirm with a toast.
-  $('#key-button').addEventListener('click', showKeyDialog);
-  $('#key-cancel').addEventListener('click', () => $('#key-dialog').close());
-  $('#key-form').addEventListener('submit', (e) => {
+  $('#sign-out').addEventListener('click', async (e) => {
     e.preventDefault();
-    const value = $('#key-input').value.trim();
-    if (!value) {
-      $('#key-input-error').textContent = 'Please paste an API key.';
-      $('#key-input').setAttribute('aria-invalid', 'true');
-      return $('#key-input').focus();
-    }
-    $('#key-input').setAttribute('aria-invalid', 'false');
-    setKey(value);
-    $('#key-dialog').close();
-    setFormError(null);
-    toast('API key saved');
-    renderHeader();
-    void loadMeta().then(loadHistory);
+    await logout();
+    location.replace('login.html');
   });
 }
 

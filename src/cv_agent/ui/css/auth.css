@@ -110,6 +110,9 @@
   cursor: pointer;
   transition: background-color var(--duration), color var(--duration);
 }
+.role-switch--three { grid-template-columns: repeat(3, 1fr); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+@media (max-width: 420px) { .field-row { grid-template-columns: 1fr; } }
 .role-switch input { position: absolute; opacity: 0; pointer-events: none; }
 .role-switch label:has(input:checked) { background: var(--color-primary); color: var(--color-on-primary); box-shadow: var(--shadow-sm); }
 .role-switch label:has(input:focus-visible) { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-width); }

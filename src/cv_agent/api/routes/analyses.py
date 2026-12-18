@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
 from cv_agent import PIPELINE_VERSION
-from cv_agent.api.deps import SessionDep, SettingsDep
+from cv_agent.accounts import Principal
+from cv_agent.api.deps import PrincipalDep, SessionDep, SettingsDep
 from cv_agent.api.ratelimit import analyses_limit, limiter
 from cv_agent.api.routes.cvs import read_upload_limited
 from cv_agent.api.schemas.analyses import (
@@ -54,6 +55,7 @@ async def _create_and_start(
     *,
     cv_id: uuid.UUID,
     options: AnalysisOptions,
+    principal: Principal,
 ) -> Analysis:
     provider = options.provider or settings.llm_provider.value
     # resolve the model name through the registry so misconfiguration fails here, not in the job
@@ -70,10 +72,20 @@ async def _create_and_start(
         pipeline_version=PIPELINE_VERSION,
         prompt_version=PROMPT_VERSION,
         job_description=(options.job_description or "").strip() or None,
+        user_id=principal.user_id,
     )
     await session.commit()  # the background task reads through its own connection
     request.app.state.jobs.start(analysis.id)
     return analysis
+
+
+async def _require_owned(
+    session: AsyncSession, principal: Principal, analysis_id: uuid.UUID
+) -> Analysis:
+    row = await AnalysisRepository(session).get(analysis_id, owner=principal.owner_filter)
+    if row is None:
+        raise NotFoundError("Analysis not found")
+    return row
 
 
 def _accepted(analysis: Analysis, *, deduplicated: bool | None = None) -> AnalysisAccepted:
@@ -103,14 +115,20 @@ async def start_analysis(
     response: Response,
     session: SessionDep,
     settings: SettingsDep,
+    principal: PrincipalDep,
     cv_id: uuid.UUID,
     options: AnalysisOptions | None = None,
 ) -> AnalysisAccepted:
-    cv = await CvRepository(session).get(cv_id)
+    cv = await CvRepository(session).get(cv_id, owner=principal.owner_filter)
     if cv is None:
         raise NotFoundError("CV not found")
     analysis = await _create_and_start(
-        request, session, settings, cv_id=cv_id, options=options or AnalysisOptions()
+        request,
+        session,
+        settings,
+        cv_id=cv_id,
+        options=options or AnalysisOptions(),
+        principal=principal,
     )
     _accepted_response(response, analysis)
     return _accepted(analysis)
@@ -128,6 +146,7 @@ async def upload_and_analyze(
     response: Response,
     session: SessionDep,
     settings: SettingsDep,
+    principal: PrincipalDep,
     file: Annotated[UploadFile, File()],
     sections: Annotated[str | None, Form(description="Comma-separated subset of sections")] = None,
     output_language: Annotated[str | None, Form()] = None,
@@ -148,10 +167,15 @@ async def upload_and_analyze(
     )
     data = await read_upload_limited(file, settings.max_upload_bytes)
     ingested = await ingest_bytes(
-        session, settings, data=data, filename=file.filename, declared_type=file.content_type
+        session,
+        settings,
+        data=data,
+        filename=file.filename,
+        declared_type=file.content_type,
+        user_id=principal.user_id,
     )
     analysis = await _create_and_start(
-        request, session, settings, cv_id=ingested.cv.id, options=options
+        request, session, settings, cv_id=ingested.cv.id, options=options, principal=principal
     )
     _accepted_response(response, analysis)
     return _accepted(analysis, deduplicated=ingested.deduplicated)
@@ -169,11 +193,14 @@ async def text_and_analyze(
     response: Response,
     session: SessionDep,
     settings: SettingsDep,
+    principal: PrincipalDep,
     body: AnalysisTextIn,
 ) -> AnalysisAccepted:
-    ingested = await ingest_text(session, settings, text=body.text, filename=body.filename)
+    ingested = await ingest_text(
+        session, settings, text=body.text, filename=body.filename, user_id=principal.user_id
+    )
     analysis = await _create_and_start(
-        request, session, settings, cv_id=ingested.cv.id, options=body
+        request, session, settings, cv_id=ingested.cv.id, options=body, principal=principal
     )
     _accepted_response(response, analysis)
     return _accepted(analysis, deduplicated=ingested.deduplicated)
@@ -182,6 +209,7 @@ async def text_and_analyze(
 @router.get("/analyses", response_model=AnalysisList, summary="List analyses, newest first")
 async def list_analyses(
     session: SessionDep,
+    principal: PrincipalDep,
     cv_id: Annotated[uuid.UUID | None, Query()] = None,
     status_filter: Annotated[str | None, Query(alias="status")] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -194,7 +222,11 @@ async def list_analyses(
         except ValueError as exc:
             raise ValidationFailedError("cursor must be an ISO-8601 timestamp") from exc
     rows = await AnalysisRepository(session).list_page(
-        cv_id=cv_id, status=status_filter, limit=limit + 1, before=before
+        cv_id=cv_id,
+        status=status_filter,
+        limit=limit + 1,
+        before=before,
+        owner=principal.owner_filter,
     )
     has_more = len(rows) > limit
     rows = rows[:limit]
@@ -207,8 +239,10 @@ async def list_analyses(
 @router.get(
     "/analyses/{analysis_id}", response_model=AnalysisOut, summary="Get analysis status and results"
 )
-async def get_analysis(session: SessionDep, analysis_id: uuid.UUID) -> AnalysisOut:
-    row = await AnalysisRepository(session).get(analysis_id)
+async def get_analysis(
+    session: SessionDep, principal: PrincipalDep, analysis_id: uuid.UUID
+) -> AnalysisOut:
+    row = await AnalysisRepository(session).get(analysis_id, owner=principal.owner_filter)
     if row is None:
         raise NotFoundError("Analysis not found")
     return AnalysisOut.model_validate(row)
@@ -220,8 +254,9 @@ async def get_analysis(session: SessionDep, analysis_id: uuid.UUID) -> AnalysisO
     summary="Delete an analysis and its checkpoints",
 )
 async def delete_analysis(
-    request: Request, session: SessionDep, analysis_id: uuid.UUID
+    request: Request, session: SessionDep, principal: PrincipalDep, analysis_id: uuid.UUID
 ) -> Response:
+    await _require_owned(session, principal, analysis_id)
     await request.app.state.jobs.cancel(analysis_id)
     deleted = await AnalysisRepository(session).delete(analysis_id)
     if not deleted:
@@ -236,8 +271,9 @@ async def delete_analysis(
     summary="Stop a running analysis; sections already written are kept",
 )
 async def cancel_analysis(
-    request: Request, session: SessionDep, analysis_id: uuid.UUID
+    request: Request, session: SessionDep, principal: PrincipalDep, analysis_id: uuid.UUID
 ) -> AnalysisOut:
+    await _require_owned(session, principal, analysis_id)
     if not await request.app.state.jobs.stop(request.app.state.db, analysis_id, STOPPED):
         raise NotFoundError("Analysis not found")
     session.expire_all()
@@ -254,10 +290,10 @@ async def cancel_analysis(
     responses={200: {"content": {"text/event-stream": {}}, "description": "SSE stream"}},
 )
 async def stream_analysis(
-    request: Request, session: SessionDep, analysis_id: uuid.UUID
+    request: Request, session: SessionDep, principal: PrincipalDep, analysis_id: uuid.UUID
 ) -> EventSourceResponse:
     repo = AnalysisRepository(session)
-    row = await repo.get(analysis_id)
+    row = await repo.get(analysis_id, owner=principal.owner_filter)
     if row is None:
         raise NotFoundError("Analysis not found")
     jobs = request.app.state.jobs

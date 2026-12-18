@@ -25,11 +25,6 @@
         </button>
 
         <div class="auth__card">
-          <fieldset class="role-switch">
-            <legend class="visually-hidden" data-text="roleLabel"></legend>
-            <label><input type="radio" name="role" value="seeker" checked /><span data-text="roleSeeker"></span></label>
-            <label><input type="radio" name="role" value="recruiter" /><span data-text="roleRecruiter"></span></label>
-          </fieldset>
 
           <h1 class="auth__title" data-text="loginTitle"></h1>
           <p class="auth__subtitle" id="subtitle" data-text="loginSubtitle"></p>
@@ -62,7 +57,7 @@
                 <input type="checkbox" id="remember" />
                 <span data-text="remember"></span>
               </label>
-              <a class="link" href="#" data-text="forgot"></a>
+              <a class="link" href="#" id="forgot" data-text="forgot"></a>
             </div>
 
             <button type="submit" class="btn btn--primary btn--block" id="submit">
@@ -87,8 +82,6 @@
             <span data-text="noAccount"></span>
             <a class="link" href="signup.html" data-text="signUp"></a>
           </p>
-
-          <p class="demo-hint" id="demo-hint" hidden></p>
         </div>
       </main>
     </div>
