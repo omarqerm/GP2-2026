@@ -151,6 +151,9 @@ More detail for developers is in [docs/architecture.md](docs/architecture.md).
 
 ## Development
 
+Testing tools (Swagger UI, Pytest, Postman) are described step by step in
+[docs/testing.md](docs/testing.md).
+
 ```bash
 make lint          # ruff
 make typecheck     # mypy
