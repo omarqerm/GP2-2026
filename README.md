@@ -61,11 +61,29 @@ uv run alembic upgrade head
 uv run cv-agent setup-checkpointer
 ollama pull qwen3.5:4b
 uv run cv-agent doctor               # checks the database and the model
+uv run cv-agent create-user --email you@example.com --first-name Omar --last-name Q --role admin
 uv run cv-agent serve --reload
 ```
 
-Then open http://localhost:8000. The page asks for an API key the first time: use one of the
-values from `API_KEYS` in `.env`.
+Then open http://localhost:8000 and sign in with the admin account, or create a new account on
+the sign-up page.
+
+## Accounts and roles
+
+People sign up with first name, last name, email and password. Passwords are stored as scrypt
+hashes. A session ends after 30 minutes without activity (`SESSION_IDLE_MINUTES`) or 12 hours in
+total (`SESSION_MAX_HOURS`); "Remember me" keeps it for 14 days (`SESSION_REMEMBER_DAYS`). Sign-in
+attempts are limited to 10 a minute per address (`RATE_LIMIT_LOGIN`).
+
+| Role | Signs up as | What they see |
+|---|---|---|
+| Job seeker | "Job seeker" | their own CV analyses |
+| HR manager | "HR manager" | their candidates, up to 10 CVs at once, job-description matching, a **Candidates** table with CSV / JSON export |
+| Technical integrator | "Developer" | **API access**: create and revoke personal API keys, examples, link to `/docs` |
+| System admin | created with `cv-agent create-user --role admin` | everything, plus **Admin**: database and Ollama health, model pulled / loaded, request latency (average, median, 95th percentile) and time per analysis step, and user management (disable, enable, change role, reset password) |
+
+Each user only sees their own CVs and analyses; admins see all of them. Every analysis can be
+downloaded as JSON or CSV, or printed as a PDF report.
 
 To try a CV from the command line without the website:
 
@@ -78,12 +96,17 @@ Set `LLM_PROVIDER=fake` to get canned answers instantly while the model is not s
 
 ## API
 
-Every `/v1` route needs the header `X-API-Key: <key>`. Interactive docs are at
-http://localhost:8000/docs and [docs/api.http](docs/api.http) has example requests.
+Every `/v1` route needs either a signed-in session (`Authorization: Bearer <token>` from
+`/auth/login`) or an API key in `X-API-Key`. Integrators create their own keys on the API access
+page; the keys in `API_KEYS` in `.env` are server-wide keys with admin rights, meant for scripts
+and tests. Interactive docs are at http://localhost:8000/docs, [docs/api.http](docs/api.http) has
+example requests, and [docs/postman](docs/postman) has a Postman collection.
 
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/healthz`, `/readyz` | is the server up / is the database reachable |
+| POST | `/auth/register`, `/auth/login` | create an account / sign in, returns a session token |
+| POST / GET | `/auth/logout`, `/auth/me` | end the session / who is signed in |
 | GET | `/v1/meta` | model, versions and section names |
 | POST | `/v1/analyses` | upload a CV and start an analysis (multipart form) |
 | POST | `/v1/analyses/text` | same, with the CV as text (JSON) |
@@ -94,6 +117,13 @@ http://localhost:8000/docs and [docs/api.http](docs/api.http) has example reques
 | POST | `/v1/cvs`, `/v1/cvs/text` | store a CV without analysing it |
 | GET / DELETE | `/v1/cvs/{id}` | read or delete a stored CV (and its analyses) |
 | POST | `/v1/cvs/{id}/analyses` | analyse a stored CV |
+| GET | `/v1/analyses/{id}/export?format=json\|csv` | download one analysis |
+| GET | `/v1/analyses/export?format=csv\|json` | candidates table (HR managers, admins) |
+| GET / POST / DELETE | `/v1/me/api-keys` | personal API keys (integrators, admins) |
+| GET | `/v1/admin/system`, `/v1/admin/metrics` | health and latency (admins) |
+| GET / PATCH | `/v1/admin/users` | list users, disable, change role, reset password (admins) |
+
+Every response carries a `Server-Timing: app;dur=<ms>` header with the time the server took.
 
 Starting an analysis returns `202` with an `analysis_id` right away. The work happens in the
 background; follow it on the stream or poll the analysis until its status is `completed`,
@@ -161,6 +191,9 @@ src/cv_agent/
   llm/         model setup, prompts, schema checking, the fake model for tests
   ingestion/   reading PDF, Word and text files
   db/          tables and queries
+  accounts.py  passwords, sessions, API keys and roles
+  monitoring.py  request latency and Ollama health for the admin page
+  exporting.py   CSV and JSON exports
   jobs/        background job runner
   ui/          the website (HTML, CSS, JS)
 migrations/    database migrations (Alembic)

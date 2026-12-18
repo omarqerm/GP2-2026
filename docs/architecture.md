@@ -29,7 +29,7 @@ a schema repair. Steps also send `profile_started` and `section_started` markers
 `get_stream_writer()`.
 
 The website reads the stream with `fetch()` (in `ui/js/api.js`) because `EventSource` cannot
-send the API key header. `ui/js/partial-json.js` parses half-written JSON so the cards fill in
+send the `Authorization` header. `ui/js/partial-json.js` parses half-written JSON so the cards fill in
 while the model is still writing.
 
 ## Model

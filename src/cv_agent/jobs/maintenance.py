@@ -71,3 +71,35 @@ async def purge_cvs(settings: Settings, *, older_than_days: int | None = None) -
             return await CvRepository(s).purge(older_than_days=days)
     finally:
         await db.dispose()
+
+
+async def create_user(
+    settings: Settings,
+    *,
+    email: str,
+    password: str,
+    first_name: str,
+    last_name: str,
+    role: str,
+) -> str:
+    from cv_agent.accounts import Accounts
+    from cv_agent.db.models import Role
+
+    db = Database(create_engine(settings))
+    try:
+        async with db.session() as session:
+            accounts = Accounts(session)
+            existing = await accounts.by_email(email)
+            if existing is not None:
+                return f"{existing.email} already exists (role {existing.role})"
+            user = await accounts.create_user(
+                email=email,
+                password=password,
+                first_name=first_name,
+                last_name=last_name,
+                role=Role(role),
+            )
+            await session.commit()
+            return f"created {user.email} with role {user.role}"
+    finally:
+        await db.dispose()

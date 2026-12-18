@@ -7,13 +7,17 @@ import uuid
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from cv_agent.logging import request_id_var
+from cv_agent.monitoring import LatencyRecorder
 
 log = logging.getLogger("cv_agent.access")
 
+_TRACKED_PREFIXES = ("/v1/", "/auth/")
+
 
 class RequestContextMiddleware:
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, recorder: LatencyRecorder | None = None) -> None:
         self.app = app
+        self.recorder = recorder
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -29,8 +33,10 @@ class RequestContextMiddleware:
         async def send_wrapper(message: Message) -> None:
             if message["type"] == "http.response.start":
                 status_holder["status"] = message["status"]
+                ms = (time.perf_counter() - started) * 1000
                 raw = list(message.get("headers", []))
                 raw.append((b"x-request-id", request_id.encode()))
+                raw.append((b"server-timing", f"app;dur={ms:.1f}".encode()))
                 message["headers"] = raw
             await send(message)
 
@@ -49,4 +55,15 @@ class RequestContextMiddleware:
                         "ms": elapsed_ms,
                     },
                 )
+            if self.recorder is not None and path.startswith(_TRACKED_PREFIXES):
+                route = _template(path, scope.get("path_params") or {})
+                self.recorder.record(
+                    str(scope.get("method")), route, status_holder["status"], elapsed_ms
+                )
             request_id_var.reset(token)
+
+
+def _template(path: str, params: dict[str, object]) -> str:
+    parts = path.split("/")
+    by_value = {str(v): k for k, v in params.items()}
+    return "/".join(f"{{{by_value[p]}}}" if p in by_value else p for p in parts)
