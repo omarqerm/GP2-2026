@@ -68,6 +68,29 @@ def _cmd_purge_cvs(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_create_user(args: argparse.Namespace) -> int:
+    import getpass
+
+    from cv_agent.jobs.maintenance import create_user
+
+    password = args.password or getpass.getpass("Password (at least 8 characters): ")
+    if len(password) < 8:
+        print("password must be at least 8 characters", file=sys.stderr)
+        return 2
+    message = eventloop.run(
+        create_user(
+            get_settings(),
+            email=args.email,
+            password=password,
+            first_name=args.first_name,
+            last_name=args.last_name,
+            role=args.role,
+        )
+    )
+    print(message)
+    return 0
+
+
 def _cmd_doctor(_: argparse.Namespace) -> int:
     from cv_agent.jobs.maintenance import doctor
 
@@ -102,6 +125,16 @@ def build_parser() -> argparse.ArgumentParser:
     cp = sub.add_parser("purge-cvs", help="hard-delete CVs older than the retention window")
     cp.add_argument("--days", type=int, default=None)
     cp.set_defaults(func=_cmd_purge_cvs)
+
+    up = sub.add_parser("create-user", help="create an account, e.g. the first admin")
+    up.add_argument("--email", required=True)
+    up.add_argument("--first-name", required=True)
+    up.add_argument("--last-name", required=True)
+    up.add_argument(
+        "--role", default="admin", choices=["admin", "hr_manager", "job_seeker", "integrator"]
+    )
+    up.add_argument("--password", help="leave out to be asked for it")
+    up.set_defaults(func=_cmd_create_user)
 
     sub.add_parser("doctor", help="check database and provider connectivity").set_defaults(
         func=_cmd_doctor

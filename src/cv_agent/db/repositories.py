@@ -17,14 +17,26 @@ class CvRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.s = session
 
-    async def get(self, cv_id: uuid.UUID, *, include_deleted: bool = False) -> Cv | None:
+    async def get(
+        self,
+        cv_id: uuid.UUID,
+        *,
+        include_deleted: bool = False,
+        owner: uuid.UUID | None = None,
+    ) -> Cv | None:
         stmt = select(Cv).where(Cv.id == cv_id)
+        if owner is not None:
+            stmt = stmt.where(Cv.user_id == owner)
         if not include_deleted:
             stmt = stmt.where(Cv.deleted_at.is_(None))
         return (await self.s.execute(stmt)).scalar_one_or_none()
 
-    async def get_by_hash(self, text_sha256: str) -> Cv | None:
-        stmt = select(Cv).where(Cv.text_sha256 == text_sha256, Cv.deleted_at.is_(None))
+    async def get_by_hash(self, text_sha256: str, user_id: uuid.UUID | None = None) -> Cv | None:
+        stmt = select(Cv).where(
+            Cv.text_sha256 == text_sha256,
+            Cv.user_id.is_(None) if user_id is None else Cv.user_id == user_id,
+            Cv.deleted_at.is_(None),
+        )
         return (await self.s.execute(stmt)).scalar_one_or_none()
 
     async def create(self, **fields: Any) -> Cv:
@@ -69,8 +81,10 @@ class AnalysisRepository:
         pipeline_version: str,
         prompt_version: str,
         job_description: str | None = None,
+        user_id: uuid.UUID | None = None,
     ) -> Analysis:
         a = Analysis(
+            user_id=user_id,
             job_description=job_description,
             cv_id=cv_id,
             requested_sections=list(requested_sections),
@@ -84,10 +98,13 @@ class AnalysisRepository:
         await self.s.flush()
         return a
 
-    async def get(self, analysis_id: uuid.UUID) -> Analysis | None:
-        return (
-            await self.s.execute(select(Analysis).where(Analysis.id == analysis_id))
-        ).scalar_one_or_none()
+    async def get(
+        self, analysis_id: uuid.UUID, *, owner: uuid.UUID | None = None
+    ) -> Analysis | None:
+        stmt = select(Analysis).where(Analysis.id == analysis_id)
+        if owner is not None:
+            stmt = stmt.where(Analysis.user_id == owner)
+        return (await self.s.execute(stmt)).scalar_one_or_none()
 
     async def list_page(
         self,
@@ -96,8 +113,14 @@ class AnalysisRepository:
         status: str | None = None,
         limit: int = 20,
         before: datetime | None = None,
+        owner: uuid.UUID | None = None,
+        since: datetime | None = None,
     ) -> list[Analysis]:
         stmt = select(Analysis).order_by(Analysis.created_at.desc(), Analysis.id.desc())
+        if owner is not None:
+            stmt = stmt.where(Analysis.user_id == owner)
+        if since is not None:
+            stmt = stmt.where(Analysis.created_at >= since)
         if cv_id is not None:
             stmt = stmt.where(Analysis.cv_id == cv_id)
         if status is not None:

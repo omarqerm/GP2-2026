@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     resume_unfinished: bool = False
     ready_check_provider: bool = False
     rate_limit_analyses: str = "30/minute"  # empty string disables
+    rate_limit_login: str = "10/minute"
+    session_idle_minutes: int = 30
+    session_max_hours: int = 12
+    session_remember_days: int = 14
 
     @field_validator("database_url", "database_url_direct")
     @classmethod

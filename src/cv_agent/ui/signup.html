@@ -25,10 +25,11 @@
         </button>
 
         <div class="auth__card">
-          <fieldset class="role-switch">
+          <fieldset class="role-switch role-switch--three">
             <legend class="visually-hidden" data-text="roleLabel"></legend>
-            <label><input type="radio" name="role" value="seeker" checked /><span data-text="roleSeeker"></span></label>
-            <label><input type="radio" name="role" value="recruiter" /><span data-text="roleRecruiter"></span></label>
+            <label><input type="radio" name="role" value="job_seeker" checked /><span data-text="roleSeeker"></span></label>
+            <label><input type="radio" name="role" value="hr_manager" /><span data-text="roleRecruiter"></span></label>
+            <label><input type="radio" name="role" value="integrator" /><span data-text="roleIntegrator"></span></label>
           </fieldset>
 
           <h1 class="auth__title" data-text="signupTitle"></h1>
@@ -37,11 +38,19 @@
           <div id="banner" role="alert" hidden></div>
 
           <form id="signup-form" novalidate>
-            <div class="field">
-              <label class="field__label" for="name" data-text="nameLabel"></label>
-              <input class="input" id="name" type="text" autocomplete="name"
-                     data-placeholder="namePlaceholder" aria-describedby="name-error" required />
-              <p class="field__error" id="name-error"></p>
+            <div class="field-row">
+              <div class="field">
+                <label class="field__label" for="first-name" data-text="firstNameLabel"></label>
+                <input class="input" id="first-name" type="text" autocomplete="given-name" maxlength="80"
+                       data-placeholder="firstNamePlaceholder" aria-describedby="first-name-error" required />
+                <p class="field__error" id="first-name-error"></p>
+              </div>
+              <div class="field">
+                <label class="field__label" for="last-name" data-text="lastNameLabel"></label>
+                <input class="input" id="last-name" type="text" autocomplete="family-name" maxlength="80"
+                       data-placeholder="lastNamePlaceholder" aria-describedby="last-name-error" required />
+                <p class="field__error" id="last-name-error"></p>
+              </div>
             </div>
 
             <div class="field" id="company-field" hidden>

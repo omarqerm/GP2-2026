@@ -4,7 +4,8 @@ import { register, saveSession } from "./auth-service.js";
 import * as ui from "./components.js";
 import { DASHBOARD_URL } from "./config.js";
 
-const name = document.getElementById("name");
+const firstName = document.getElementById("first-name");
+const lastName = document.getElementById("last-name");
 const company = document.getElementById("company");
 const email = document.getElementById("email");
 const password = document.getElementById("password");
@@ -15,21 +16,27 @@ ui.renderAuthBrand(document.querySelector("[data-auth-brand]"));
 ui.setupPasswordToggle(document.querySelector(".password__toggle"));
 ui.setupThemeToggle(document.getElementById("theme-toggle"));
 
-// Job seeker / Recruiter switch: recruiters also give their company name.
+const SUBTITLES = {
+  job_seeker: strings.signupSubtitle,
+  hr_manager: strings.recruiterSignupSubtitle,
+  integrator: strings.integratorSignupSubtitle,
+};
+
+// HR managers must give their company; developers may.
 const getRole = ui.setupRoleSwitch(document.querySelector(".role-switch"), (role) => {
-  const recruiter = role === "recruiter";
-  document.getElementById("company-field").hidden = !recruiter;
-  document.getElementById("subtitle").textContent =
-    recruiter ? strings.recruiterSignupSubtitle : strings.signupSubtitle;
-  if (!recruiter) ui.setFieldError(company, "");
+  document.getElementById("company-field").hidden = role === "job_seeker";
+  document.querySelector('label[for="company"]').textContent =
+    role === "hr_manager" ? strings.companyLabel : strings.companyOptionalLabel;
+  document.getElementById("subtitle").textContent = SUBTITLES[role];
+  ui.setFieldError(company, "");
 });
 
-function validateName() {
-  return ui.setFieldError(name, name.value.trim() ? "" : strings.errors.nameRequired);
-}
+const required = (input, message) => () => ui.setFieldError(input, input.value.trim() ? "" : message);
+const validateFirst = required(firstName, strings.errors.firstNameRequired);
+const validateLast = required(lastName, strings.errors.lastNameRequired);
 
 function validateCompany() {
-  if (getRole() !== "recruiter") return true;
+  if (getRole() !== "hr_manager") return true;
   return ui.setFieldError(company, company.value.trim() ? "" : strings.errors.companyRequired);
 }
 
@@ -46,25 +53,32 @@ function validatePassword() {
   return ui.setFieldError(password, "");
 }
 
-const fields = [[name, validateName], [company, validateCompany], [email, validateEmail], [password, validatePassword]];
+const fields = [
+  [firstName, validateFirst],
+  [lastName, validateLast],
+  [company, validateCompany],
+  [email, validateEmail],
+  [password, validatePassword],
+];
 fields.forEach(([input, validate]) => ui.watchField(input, validate));
 
 document.getElementById("signup-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   document.getElementById("banner").hidden = true;
 
-  // Check every field, then focus the first one with a problem.
   const firstInvalid = fields.map(([input, validate]) => (validate() ? null : input)).find(Boolean);
   if (firstInvalid) return firstInvalid.focus();
 
   ui.setLoading(submit, true, strings.creatingAccount);
   try {
+    const role = getRole();
     const session = await register({
-      fullName: name.value.trim(),
+      firstName: firstName.value.trim(),
+      lastName: lastName.value.trim(),
       email: email.value.trim(),
       password: password.value,
-      role: getRole(),
-      company: company.value.trim(),
+      role,
+      company: role === "job_seeker" ? "" : company.value.trim(),
     });
     saveSession(session, false);
     window.location.href = DASHBOARD_URL;
