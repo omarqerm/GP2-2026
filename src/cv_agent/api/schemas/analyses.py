@@ -16,7 +16,12 @@ OutputLanguage = Literal["en", "ar", "auto"]
 
 class AnalysisOptions(BaseModel):
     sections: list[SectionName] | None = Field(
-        default=None, description="Subset of sections to produce; default is all eight"
+        default=None, description="Subset of sections to produce; default is all of them"
+    )
+    job_description: str | None = Field(
+        default=None,
+        max_length=8000,
+        description="Optional job posting; the ATS score then measures the CV against it",
     )
     output_language: OutputLanguage | None = Field(default=None, description="Default from server")
     provider: ProviderName | None = Field(default=None, description="Override the server default")
@@ -47,6 +52,7 @@ class AnalysisOut(ORMModel):
     provider: str
     model: str
     output_language: str
+    job_description: str | None = None
     pipeline_version: str
     prompt_version: str
     profile: dict[str, Any] | None

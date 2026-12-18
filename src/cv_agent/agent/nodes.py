@@ -16,12 +16,12 @@ from cv_agent.config import SECTIONS
 from cv_agent.errors import LLMCallError
 from cv_agent.llm.prompts.base import system_prompt, user_prompt
 from cv_agent.llm.prompts.sections import PROFILE_PROMPT, SECTION_PROMPTS
-from cv_agent.llm.structured_call import CallResult, StructuredCaller, wrap_cv
+from cv_agent.llm.structured_call import CallResult, StructuredCaller, wrap_cv, wrap_job
 
 log = logging.getLogger(__name__)
 
-# Fixed worker identity per section: worker 1 always writes the professional summary, worker 8
-# the cognitive style. The eight run as concurrent tasks in one LangGraph superstep.
+# Fixed worker identity per section, in SECTIONS order. All section workers run as concurrent
+# tasks in one LangGraph superstep.
 WORKER_OF: dict[str, int] = {name: i + 1 for i, name in enumerate(SECTIONS)}
 SECTION_WORKERS = len(SECTIONS)
 
@@ -54,6 +54,16 @@ def profile_facts(profile: dict[str, Any] | None) -> str:
     if skills:
         facts["skills"] = skills
     return json.dumps(facts, ensure_ascii=False, separators=(",", ":"))
+
+
+JOB_DESCRIPTION_CHARS = 8_000
+
+
+def job_block(section: str, state: AgentState) -> str | None:
+    text = (state.get("job_description") or "").strip()
+    if section != "ats_score" or not text:
+        return None
+    return wrap_job(text[:JOB_DESCRIPTION_CHARS])
 
 
 def _usage(node: str, res: CallResult[Any]) -> NodeUsage:
@@ -135,6 +145,7 @@ class Nodes:
                         task=prompt.task,
                         profile_json=profile_facts(state.get("profile")),
                         cv_block=state["cv_block"],
+                        job_block=job_block(name, state),
                     ),
                     node=name,
                     on_start=_started,

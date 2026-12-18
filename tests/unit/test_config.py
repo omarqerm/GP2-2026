@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from cv_agent.config import Settings
+from cv_agent.config import SECTIONS, Settings
 
 
 def _settings(**kw: object) -> Settings:
@@ -30,7 +30,7 @@ def test_lists_and_defaults() -> None:
 
 
 def test_concurrency_defaults_follow_provider() -> None:
-    assert _settings(llm_provider="fake").effective_llm_concurrency == 16
+    assert _settings(llm_provider="fake").effective_llm_concurrency == 2 * len(SECTIONS)
     assert _settings(llm_provider="ollama").effective_llm_concurrency == 1
     assert _settings(llm_provider="ollama", llm_max_concurrency=5).effective_llm_concurrency == 5
 

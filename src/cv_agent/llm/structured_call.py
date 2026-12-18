@@ -272,6 +272,11 @@ def salvage_json(text: str) -> dict[str, Any] | None:
     return obj if isinstance(obj, dict) else None
 
 
+def wrap_job(text: str) -> str:
+    cleaned = text.replace("<job>", "").replace("</job>", "")
+    return f"<job>\n{cleaned}\n</job>"
+
+
 def wrap_cv(text: str) -> str:
     """Frame untrusted CV text so prompts can refer to it as data."""
     return f"{CV_OPEN}\n{text}\n{CV_CLOSE}"

@@ -114,6 +114,7 @@ class AnalysisRunner:
                 cv_script=cv.detected_script,
                 output_language=analysis.output_language,
                 requested_sections=requested,
+                job_description=analysis.job_description,
             )
 
         config: dict[str, Any] = {

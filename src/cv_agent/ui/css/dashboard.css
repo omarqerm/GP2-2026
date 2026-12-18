@@ -433,6 +433,13 @@ body { background: var(--color-canvas); }
 /* ---------- Score rings (like the home page "87 ATS score") ---------- */
 .score-row { display: flex; align-items: center; gap: var(--space-5); }
 .score-row p { flex: 1; }
+.salary { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); margin: var(--space-3) 0; }
+.salary div { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3); border: 1px solid var(--color-divider); border-radius: var(--radius-md); text-align: center; }
+.salary strong { font-size: var(--text-lg); }
+.salary .salary__main { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.salary__main strong { color: var(--color-primary); }
+.ats-part { display: grid; grid-template-columns: 7rem 1fr 2.5rem; align-items: center; gap: var(--space-3); margin: var(--space-2) 0; }
+.ats-part .num { text-align: end; }
 .ring {
   position: relative;
   flex: none;

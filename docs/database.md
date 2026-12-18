@@ -19,7 +19,7 @@ commands work as written, and `make db-up`, `make db-setup`, `make db-reset` are
 uploaded file itself is never stored: it is written to a private temporary folder while the text
 is read, then deleted straight away (see "Uploaded files" in the README). `analyses` holds one row per analysis
 request: status (`queued`, `running`, `completed`, `partial`, `failed`), the requested and finished
-sections, the extracted profile and the eight section results as JSONB, token usage and timings.
+sections, the extracted profile and the section results as JSONB, the optional job description used for the ATS score, token usage and timings.
 Deleting a CV deletes its analyses (`ON DELETE CASCADE`). The schema is defined in
 `src/cv_agent/db/models.py` and versioned by Alembic in `migrations/versions/`.
 

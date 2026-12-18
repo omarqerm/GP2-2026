@@ -64,7 +64,7 @@ resumes them from their checkpoint instead (the checkpoint thread id is the anal
 
 ## Adding a report or a new step
 
-A new section (for example the planned Jordanian salary expectation) touches:
+A new section touches (the ATS score and the Jordan salary estimate were added this way):
 
 - `agent/schemas.py`: the output schema, added to `SECTION_SCHEMAS`
 - `llm/prompts/sections.py`: the prompt (bump `PROMPT_VERSION` in `prompts/base.py`)
@@ -72,9 +72,12 @@ A new section (for example the planned Jordanian salary expectation) touches:
 - a fake answer via `scripts/make_fake_fixtures.py`
 - `ui/js/sections.js`: add it to `SECTIONS` and `RENDERERS`
 
-If it should run after the other reports instead of alongside them (salary needs the profile and
-maybe the career fields), add it as its own node between the sections and `aggregate` in
-`agent/graph.py` rather than as a ninth parallel section.
+The salary estimate runs alongside the other sections because the extracted profile already
+holds what it needs. A step that must read other sections' results should instead be its own node
+between the sections and `aggregate` in `agent/graph.py`.
+
+The ATS score is the only section that reads the optional `job_description` of an analysis; it
+is passed to the model between `<job>` tags and treated as untrusted text, like the CV.
 
 ## Rules worth keeping
 

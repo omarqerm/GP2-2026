@@ -1,7 +1,7 @@
 # CV Intelligence (GP2)
 
 An AI CV analyzer that works in English and Arabic. You upload a CV (PDF, Word .doc/.docx, or text) and it
-writes eight short reports about it. Everything runs on your own machine: the model is Qwen 3.5
+writes ten short reports about it. Everything runs on your own machine: the model is Qwen 3.5
 served by [Ollama](https://ollama.com), the data lives in PostgreSQL, and the website is plain
 HTML, CSS and JavaScript. No paid services or API keys from outside companies are needed.
 
@@ -20,12 +20,12 @@ It is meant for two kinds of users:
 6. Interview questions
 7. Automation risk
 8. Cognitive style
+9. ATS match score (against a job description you paste, or a general score)
+10. Jordan salary estimate (monthly, in JOD, by employer type)
 
 Each report includes a confidence score and short quotes from the CV as evidence. The prompts
 tell the model not to use age, gender, ethnicity, religion, nationality, marital status,
 disability or appearance.
-
-Planned next: a Jordanian salary expectation that runs after every analysis.
 
 ## Built with
 
@@ -111,7 +111,7 @@ key stays private.
    when the server starts. The same CV uploaded twice is stored once.
 2. **Extract a profile.** One model call turns the CV into a structured profile (roles, skills,
    education and so on).
-3. **Write the reports.** The eight reports are written in parallel from the profile and the CV.
+3. **Write the reports.** The ten reports are written in parallel from the profile and the CV.
    Each answer is checked against a schema; if it does not fit, the model gets one chance to fix it.
 4. **Save as it goes.** Each finished report is saved to the database and pushed to the website,
    which shows the text while it is being written. If the server restarts mid-way, the analysis
