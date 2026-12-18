@@ -10,6 +10,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from cv_agent.agent.graph import build_graph, initial_state
 from cv_agent.config import SECTIONS, get_settings
 from cv_agent.ingestion import extractors, normalize
+from cv_agent.ingestion.service import extract_from_temp_file
 from cv_agent.llm.factory import build_chat_model
 from cv_agent.llm.structured_call import StructuredCaller
 
@@ -24,7 +25,7 @@ async def analyze_file(
     settings = get_settings()
     data = await asyncio.to_thread(path.read_bytes)
     kind = extractors.sniff_kind(data, path.name, None)
-    doc = await asyncio.to_thread(extractors.extract, data, kind)
+    doc = await asyncio.to_thread(extract_from_temp_file, data, kind, settings)
     text, _ = normalize.truncate(normalize.normalize_text(doc.text), settings.max_cv_chars)
 
     spec = build_chat_model(settings, provider=provider)

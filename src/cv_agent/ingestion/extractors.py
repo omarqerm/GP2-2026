@@ -1,26 +1,32 @@
-"""File type sniffing and text extraction for PDF, DOCX and plain text. Synchronous by design;
-callers run it in a worker thread."""
+"""File type sniffing and text extraction for PDF, DOC, DOCX and plain text. Synchronous by
+design; callers run it in a worker thread on a file in the temporary upload folder."""
 
 from __future__ import annotations
 
-import io
 import logging
+import os
+import shutil
+import subprocess
+import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
 
 from cv_agent.errors import UnsupportedMediaTypeError
 
 log = logging.getLogger(__name__)
 
-Kind = Literal["pdf", "docx", "txt"]
+Kind = Literal["pdf", "doc", "docx", "txt"]
 
 CANONICAL_TYPES: dict[Kind, str] = {
     "pdf": "application/pdf",
+    "doc": "application/msword",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "txt": "text/plain",
 }
 _EXT_TO_KIND: dict[str, Kind] = {
     ".pdf": "pdf",
+    ".doc": "doc",
     ".docx": "docx",
     ".txt": "txt",
     ".md": "txt",
@@ -28,6 +34,11 @@ _EXT_TO_KIND: dict[str, Kind] = {
     ".text": "txt",
 }
 MAX_PDF_PAGES = 30
+CONVERT_TIMEOUT_S = 40
+_WINDOWS_SOFFICE = (
+    r"C:\Program Files\LibreOffice\program\soffice.exe",
+    r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+)
 _TEXT_ENCODINGS = ("utf-8-sig", "utf-8", "cp1256", "latin-1")
 
 
@@ -47,12 +58,16 @@ class ExtractedDocument:
 def sniff_kind(data: bytes, filename: str | None = None, declared_type: str | None = None) -> Kind:
     """Decide the file kind from magic bytes first, then extension, then declared type."""
     head = data[:8]
+    ext = ("." + filename.rsplit(".", 1)[-1].lower()) if filename and "." in filename else ""
     if head.startswith(b"%PDF-"):
         return "pdf"
     if head.startswith(b"\xd0\xcf\x11\xe0"):
+        declared = (declared_type or "").split(";")[0].strip()
+        if ext == ".doc" or declared == "application/msword":
+            return "doc"
         raise UnsupportedMediaTypeError(
-            "Legacy .doc files are not supported; save the CV as .docx or PDF",
-            code="legacy_doc_unsupported",
+            "Unsupported file type; upload a PDF, DOC or DOCX file",
+            code="unsupported_media_type",
         )
     if head.startswith(b"PK\x03\x04"):
         if b"word/document.xml" in data:
@@ -61,8 +76,7 @@ def sniff_kind(data: bytes, filename: str | None = None, declared_type: str | No
             "ZIP container is not a Word document", code="unsupported_media_type"
         )
 
-    ext = ("." + filename.rsplit(".", 1)[-1].lower()) if filename and "." in filename else ""
-    if ext in (".pdf", ".docx"):
+    if ext in (".pdf", ".doc", ".docx"):
         raise UnsupportedMediaTypeError(
             f"File does not look like a valid {ext[1:].upper()} document", code="corrupt_file"
         )
@@ -73,7 +87,7 @@ def sniff_kind(data: bytes, filename: str | None = None, declared_type: str | No
     if declared_type and declared_type.split(";")[0].strip() in ("text/plain", "text/markdown"):
         return "txt"
     raise UnsupportedMediaTypeError(
-        "Unsupported file type; upload a PDF, DOCX, TXT or Markdown file",
+        "Unsupported file type; upload a PDF, DOC or DOCX file",
         code="unsupported_media_type",
         details={"declared_type": declared_type, "filename": filename},
     )
@@ -94,22 +108,73 @@ def _looks_like_text(data: bytes) -> bool:
     return True
 
 
-def extract(data: bytes, kind: Kind) -> ExtractedDocument:
+def find_soffice(configured: str | None = None) -> str | None:
+    if configured:
+        return configured if Path(configured).is_file() else shutil.which(configured)
+    for name in ("soffice", "libreoffice"):
+        found = shutil.which(name)
+        if found:
+            return found
+    if os.name == "nt":
+        for candidate in _WINDOWS_SOFFICE:
+            if Path(candidate).is_file():
+                return candidate
+    return None
+
+
+def extract(path: Path, kind: Kind, *, soffice: str | None = None) -> ExtractedDocument:
     if kind == "pdf":
-        return _extract_pdf(data)
+        return _extract_pdf(path)
+    if kind == "doc":
+        return _extract_doc(path, soffice)
     if kind == "docx":
-        return _extract_docx(data)
-    return _extract_txt(data)
+        return _extract_docx(path)
+    return _extract_txt(path.read_bytes())
 
 
-def _extract_pdf(data: bytes) -> ExtractedDocument:
+def _extract_doc(path: Path, soffice: str | None) -> ExtractedDocument:
+    binary = find_soffice(soffice)
+    if binary is None:
+        raise UnsupportedMediaTypeError(
+            "Reading .doc files needs LibreOffice on the server; "
+            "install it or upload a .docx or PDF",
+            code="legacy_doc_unsupported",
+        )
+    out_dir = path.parent
+    with tempfile.TemporaryDirectory(prefix="lo-profile-", dir=out_dir) as profile:
+        subprocess.run(
+            [
+                binary,
+                f"-env:UserInstallation={Path(profile).as_uri()}",
+                "--headless",
+                "--norestore",
+                "--convert-to",
+                "docx",
+                "--outdir",
+                str(out_dir),
+                str(path),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=CONVERT_TIMEOUT_S,
+        )
+    converted = out_dir / f"{path.stem}.docx"
+    if not converted.is_file():
+        raise ValueError("LibreOffice did not produce a .docx file")
+    doc = _extract_docx(converted)
+    return ExtractedDocument(
+        text=doc.text, kind="doc", extractor="libreoffice+python-docx", notes=doc.notes
+    )
+
+
+def _extract_pdf(path: Path) -> ExtractedDocument:
     import pdfplumber
 
     notes: list[str] = []
     pages_text: list[str] = []
     page_count: int | None = None
     try:
-        with pdfplumber.open(io.BytesIO(data)) as pdf:
+        with pdfplumber.open(path) as pdf:
             page_count = len(pdf.pages)
             if page_count > MAX_PDF_PAGES:
                 notes.append(f"only the first {MAX_PDF_PAGES} of {page_count} pages were read")
@@ -125,7 +190,7 @@ def _extract_pdf(data: bytes) -> ExtractedDocument:
         try:
             from pypdf import PdfReader
 
-            reader = PdfReader(io.BytesIO(data))
+            reader = PdfReader(path)
             page_count = page_count or len(reader.pages)
             alt = "\n\n".join((p.extract_text() or "") for p in reader.pages[:MAX_PDF_PAGES])
             if len(alt.strip()) > len(text.strip()):
@@ -137,13 +202,13 @@ def _extract_pdf(data: bytes) -> ExtractedDocument:
     )
 
 
-def _extract_docx(data: bytes) -> ExtractedDocument:
+def _extract_docx(path: Path) -> ExtractedDocument:
     from docx import Document
     from docx.oxml.ns import qn
     from docx.table import Table
     from docx.text.paragraph import Paragraph
 
-    doc = Document(io.BytesIO(data))
+    doc = Document(str(path))
     parts: list[str] = []
     for child in doc.element.body.iterchildren():
         if child.tag == qn("w:p"):

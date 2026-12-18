@@ -2,7 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from httpx import AsyncClient
+
+from cv_agent.config import Settings
+from cv_agent.ingestion.extractors import find_soffice
 
 
 def _upload(path: Path, content_type: str | None = None) -> dict:
@@ -47,7 +51,7 @@ async def test_arabic_docx_and_text(client: AsyncClient, fixture_path: Path) -> 
 
 async def test_rejections(client: AsyncClient, fixture_path: Path) -> None:
     r = await client.post("/v1/cvs", files=_upload(fixture_path / "legacy.doc"))
-    assert r.status_code == 415 and r.json()["error"]["code"] == "legacy_doc_unsupported"
+    assert r.status_code in (415, 422)
 
     r = await client.post("/v1/cvs", files=_upload(fixture_path / "binary.bin"))
     assert r.status_code == 415
@@ -68,3 +72,27 @@ async def test_short_text_is_flagged_low_quality(client: AsyncClient) -> None:
     assert r.status_code == 201
     assert r.json()["extraction_quality"] == "low"
     assert "short" in (r.json()["extraction_notes"] or "")
+
+
+def _leftovers(folder: Path) -> list[Path] | None:
+    return list(folder.iterdir()) if folder.is_dir() else None
+
+
+async def test_uploaded_file_is_deleted_after_reading(
+    client: AsyncClient, fixture_path: Path, settings: Settings
+) -> None:
+    r = await client.post("/v1/cvs", files=_upload(fixture_path / "cv_en.pdf", "application/pdf"))
+    assert r.status_code == 201
+    upload_dir = Path(settings.upload_tmp_dir or "")
+    assert _leftovers(upload_dir) == []
+
+    r = await client.post("/v1/cvs", files=_upload(fixture_path / "blank.pdf", "application/pdf"))
+    assert r.status_code == 422
+    assert _leftovers(upload_dir) == []
+
+
+@pytest.mark.skipif(find_soffice() is None, reason="LibreOffice not installed")
+async def test_doc_upload_is_converted(client: AsyncClient, fixture_path: Path) -> None:
+    r = await client.post("/v1/cvs", files=_upload(fixture_path / "cv_en.doc"))
+    assert r.status_code == 201, r.text
+    assert r.json()["content_type"] == "application/msword"
