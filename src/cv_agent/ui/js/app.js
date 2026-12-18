@@ -163,6 +163,7 @@ function renderSectionChecks() {
 
 function renderSectionCount() {
   $('#section-count').textContent = `· ${state.selected.size} of ${SECTIONS.length} selected`;
+  $('#job-field').hidden = !state.selected.has('ats_score');
   updateStart();
 }
 
@@ -257,6 +258,8 @@ async function start() {
   if (state.mode === 'text' && !text) return setFormError('Paste the CV text first.');
 
   const options = { sections, output_language: $('#language').value };
+  const job = $('#job-description').value.trim();
+  if (job && sections.includes('ats_score')) options.job_description = job;
   if (state.mode === 'file' && state.files.length > 1) return startBatch(options);
   await launch(() =>
     state.mode === 'file' ? api.analyzeFile(state.files[0], options) : api.analyzeText(text, options),

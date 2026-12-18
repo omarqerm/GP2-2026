@@ -10,7 +10,24 @@ export const SECTIONS = [
   { key: 'interview_questions', label: 'Interview questions', icon: 'chat', desc: 'Questions to practise, with strong answers.' },
   { key: 'automation_risk', label: 'AI automation risk', icon: 'bot', desc: 'How exposed your role is to AI, and what to do.' },
   { key: 'cognitive_style', label: 'Cognitive style', icon: 'brain', desc: 'How you think and the work setting that suits you.' },
+  { key: 'ats_score', label: 'ATS match score', icon: 'target', desc: 'How well your CV passes applicant tracking systems.' },
+  { key: 'salary_estimate', label: 'Jordan salary estimate', icon: 'coins', desc: 'Expected monthly salary in Jordan, in JOD.' },
 ];
+
+const VERDICTS = {
+  strong_match: 'Strong match',
+  good_match: 'Good match',
+  partial_match: 'Partial match',
+  weak_match: 'Weak match',
+};
+const ATS_PARTS = [
+  ['keywords', 'Keywords'],
+  ['skills', 'Skills'],
+  ['experience', 'Experience'],
+  ['education', 'Education'],
+  ['formatting', 'Formatting'],
+];
+const jod = (n) => (n == null ? '–' : `${Number(n).toLocaleString('en-US')} JOD`);
 
 // Score ring, same look as the home page's "87 ATS score" ring.
 // higherIsBetter=false for risk scores: then a high value is shown in red.
@@ -258,6 +275,47 @@ const RENDERERS = {
     ${twoLists('Resilient strengths', p.resilient_strengths, 'Augmentation opportunities', p.augmentation_opportunities)}
     <h4>Mitigation plan</h4>
     <ul>${each(p.mitigation_plan, (m) => `<li>${esc(m.action)} <span class="muted small">(${esc(m.timeframe)})</span></li>`)}</ul>`,
+
+  ats_score: (p) => `
+    <div class="score-row">
+      ${ring(p.overall_score, 'ATS score')}
+      <p class="muted">${esc(VERDICTS[p.verdict] ?? p.verdict ?? '')} for <strong>${esc(p.target_role)}</strong>.
+        ${p.mode === 'job_match' ? 'Scored against the job description you gave.' : 'General score; add a job description to score against a specific job.'}</p>
+    </div>
+    ${ATS_PARTS.map(([key, label]) => {
+      const v = p.breakdown?.[key];
+      if (v == null) return '';
+      return `<div class="ats-part"><span>${label}</span>${bar(v, 'inline')}<span class="num">${esc(v)}</span></div>`;
+    }).join('')}
+    ${when(
+      p.matched_keywords?.length || p.missing_keywords?.length,
+      () => `<h4>Keywords</h4><div class="chips">
+        ${each(p.matched_keywords, (k) => chip(k, '', 'ok'))}
+        ${each(p.missing_keywords, (k) => chip(k, '', 'warn'))}
+      </div>`,
+    )}
+    ${when(p.knockout_issues?.length, () => `<h4>Could get the CV rejected</h4>${list(p.knockout_issues)}`)}
+    ${when(p.quick_fixes?.length, () => `<h4>Quick fixes</h4>${list(p.quick_fixes)}`)}`,
+
+  salary_estimate: (p) => `
+    <p class="callout">${esc(p.role_basis)} · ${chip(p.seniority_level)}</p>
+    <div class="salary">
+      <div><span class="muted small">Low</span><strong>${jod(p.monthly_gross_min)}</strong></div>
+      <div class="salary__main"><span class="muted small">Typical</span><strong>${jod(p.monthly_gross_typical)}</strong></div>
+      <div><span class="muted small">High</span><strong>${jod(p.monthly_gross_max)}</strong></div>
+    </div>
+    <p class="muted small">Gross per month, before tax and social security.</p>
+    ${when(
+      p.by_sector?.length,
+      () => `<h4>By employer type</h4>
+      <table>
+        <thead><tr><th>Employer</th><th>Monthly range</th></tr></thead>
+        <tbody>${each(p.by_sector, (s) => `<tr><td>${esc(s.sector)}</td><td>${jod(s.monthly_min)} – ${jod(s.monthly_max)}</td></tr>`)}</tbody>
+      </table>`,
+    )}
+    ${twoLists('Pushes it up', p.factors_raising, 'Holds it down', p.factors_lowering)}
+    ${when(p.negotiation_tips?.length, () => `<h4>Negotiation tips</h4>${list(p.negotiation_tips)}`)}
+    <p class="muted small">${esc(p.market_note)}</p>`,
 
   cognitive_style: (p) => `
     <p class="callout">${esc(titleCase(p.dominant_style))}</p>

@@ -36,6 +36,9 @@ class AgentState(TypedDict, total=False):
     interview_questions: dict[str, Any] | None
     automation_risk: dict[str, Any] | None
     cognitive_style: dict[str, Any] | None
+    ats_score: dict[str, Any] | None
+    salary_estimate: dict[str, Any] | None
+    job_description: str | None
     errors: Annotated[list[NodeError], operator.add]
     usage: Annotated[list[NodeUsage], operator.add]
     status: str

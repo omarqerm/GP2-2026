@@ -47,6 +47,7 @@ def initial_state(
     cv_script: str,
     output_language: str,
     requested_sections: list[str],
+    job_description: str | None = None,
 ) -> AgentState:
     return AgentState(
         analysis_id=analysis_id,
@@ -55,6 +56,7 @@ def initial_state(
         cv_script=cv_script,
         output_language=output_language,
         requested_sections=list(requested_sections),
+        job_description=job_description,
         errors=[],
         usage=[],
     )
