@@ -42,7 +42,7 @@ def cv_to_out(cv: Cv, *, include_text: bool = False) -> CvOut:
     "",
     status_code=status.HTTP_201_CREATED,
     response_model=CvCreated,
-    summary="Upload a CV file (PDF, DOCX, TXT, Markdown)",
+    summary="Upload a CV file (PDF, DOC, DOCX, TXT, Markdown)",
 )
 async def upload_cv(
     session: SessionDep,

@@ -9,8 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from cv_agent.config import Settings
 from cv_agent.db.models import Cv
 from cv_agent.db.repositories import CvRepository
-from cv_agent.errors import PayloadTooLargeError, ValidationFailedError
-from cv_agent.ingestion import extractors, normalize
+from cv_agent.errors import (
+    PayloadTooLargeError,
+    UnsupportedMediaTypeError,
+    ValidationFailedError,
+)
+from cv_agent.ingestion import extractors, normalize, tempstore
 
 log = logging.getLogger(__name__)
 EXTRACT_TIMEOUT_S = 45
@@ -41,8 +45,11 @@ async def ingest_bytes(
     kind = extractors.sniff_kind(data, filename, declared_type)
     try:
         doc = await asyncio.wait_for(
-            asyncio.to_thread(extractors.extract, data, kind), timeout=EXTRACT_TIMEOUT_S
+            asyncio.to_thread(extract_from_temp_file, data, kind, settings),
+            timeout=EXTRACT_TIMEOUT_S,
         )
+    except UnsupportedMediaTypeError:
+        raise
     except TimeoutError as exc:
         raise ValidationFailedError(
             "Text extraction timed out; the file may be malformed", code="extraction_timeout"
@@ -62,8 +69,14 @@ async def ingest_bytes(
         filename=filename,
         content_type=doc.content_type,
         size_bytes=len(data),
-        file_data=data if settings.store_original_files else None,
     )
+
+
+def extract_from_temp_file(
+    data: bytes, kind: extractors.Kind, settings: Settings
+) -> extractors.ExtractedDocument:
+    with tempstore.temporary_upload(data, f".{kind}", settings.upload_tmp_dir) as path:
+        return extractors.extract(path, kind, soffice=settings.libreoffice_path)
 
 
 async def ingest_text(
@@ -81,7 +94,6 @@ async def ingest_text(
         filename=filename,
         content_type="text/plain",
         size_bytes=len(raw),
-        file_data=None,
     )
 
 
@@ -95,7 +107,6 @@ async def _store(
     filename: str | None,
     content_type: str,
     size_bytes: int,
-    file_data: bytes | None,
 ) -> IngestResult:
     clean = normalize.normalize_text(text)
     clean, truncated = normalize.truncate(clean, settings.max_cv_chars)
@@ -122,7 +133,6 @@ async def _store(
         original_filename=(filename or None) and filename[:255],
         content_type=content_type,
         size_bytes=size_bytes,
-        file_data=file_data,
         raw_text=clean,
         char_count=len(clean),
         page_count=page_count,

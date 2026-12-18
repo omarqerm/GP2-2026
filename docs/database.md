@@ -15,8 +15,9 @@ commands work as written, and `make db-up`, `make db-setup`, `make db-reset` are
 | `cv_agent` | the API (`DATABASE_URL`) | `cvs`, `analyses`, `alembic_version`, `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` |
 | `cv_agent_test` | the test suite (`TEST_DATABASE_URL`) | recreated from scratch on every test run, never put real data here |
 
-`cvs` holds one row per unique CV text (deduplicated by SHA-256), with the extracted text and,
-when `STORE_ORIGINAL_FILES=true`, the original file. `analyses` holds one row per analysis
+`cvs` holds one row per unique CV text (deduplicated by SHA-256) with the extracted text. The
+uploaded file itself is never stored: it is written to a private temporary folder while the text
+is read, then deleted straight away (see "Uploaded files" in the README). `analyses` holds one row per analysis
 request: status (`queued`, `running`, `completed`, `partial`, `failed`), the requested and finished
 sections, the extracted profile and the eight section results as JSONB, token usage and timings.
 Deleting a CV deletes its analyses (`ON DELETE CASCADE`). The schema is defined in
