@@ -1,6 +1,6 @@
 # CV Intelligence (GP2)
 
-An AI CV analyzer that works in English and Arabic. You upload a CV (PDF, Word or text) and it
+An AI CV analyzer that works in English and Arabic. You upload a CV (PDF, Word .doc/.docx, or text) and it
 writes eight short reports about it. Everything runs on your own machine: the model is Qwen 3.5
 served by [Ollama](https://ollama.com), the data lives in PostgreSQL, and the website is plain
 HTML, CSS and JavaScript. No paid services or API keys from outside companies are needed.
@@ -36,7 +36,7 @@ All free and open source.
 | Model | Qwen 3.5 (4B by default) on Ollama |
 | Backend | Python 3.13, FastAPI, LangGraph, LangChain |
 | Database | PostgreSQL 17 (Docker or a normal install), SQLAlchemy, Alembic |
-| Reading CVs | pdfplumber, pypdf, python-docx |
+| Reading CVs | pdfplumber, pypdf, python-docx, LibreOffice (for old .doc files) |
 | Website | HTML, CSS, JavaScript, served by the backend |
 | Tooling | uv, ruff, mypy, pytest, Docker |
 
@@ -47,6 +47,9 @@ Ollama. Two guides walk through it step by step, Windows included:
 
 - [docs/database.md](docs/database.md): the local database
 - [docs/ollama-setup.md](docs/ollama-setup.md): the local model
+
+Optional: install [LibreOffice](https://www.libreoffice.org/download/) (free) if you want to
+accept old `.doc` files. It is found automatically; set `LIBREOFFICE_PATH` in `.env` if not.
 
 Short version:
 
@@ -101,8 +104,11 @@ key stays private.
 
 ## How it works
 
-1. **Read the CV.** The file type is detected, the text is extracted and cleaned, and the script
-   (Arabic or Latin) is detected. The same CV uploaded twice is stored once.
+1. **Read the CV.** The file type is detected and the upload is written to a private temporary
+   folder (readable only by the server's user). The text is extracted and cleaned there, then the
+   file is deleted at once, whether reading worked or not. Only the extracted text is kept. Old
+   `.doc` files are converted with LibreOffice first. Leftover folders from a crash are removed
+   when the server starts. The same CV uploaded twice is stored once.
 2. **Extract a profile.** One model call turns the CV into a structured profile (roles, skills,
    education and so on).
 3. **Write the reports.** The eight reports are written in parallel from the profile and the CV.

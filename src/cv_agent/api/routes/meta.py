@@ -36,5 +36,5 @@ async def meta(settings: SettingsDep) -> MetaOut:
         output_language=settings.output_language,
         sections=list(SECTIONS),
         max_upload_mb=settings.max_upload_mb,
-        accepted_types=["application/pdf", "docx", "text/plain", "text/markdown"],
+        accepted_types=[".pdf", ".doc", ".docx", ".txt", ".md"],
     )

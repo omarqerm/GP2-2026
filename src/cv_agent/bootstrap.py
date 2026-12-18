@@ -10,6 +10,7 @@ from cv_agent.agent.graph import build_graph
 from cv_agent.agent.runner import AnalysisRunner
 from cv_agent.config import Provider, Settings
 from cv_agent.db.engine import Database, create_engine
+from cv_agent.ingestion import tempstore
 from cv_agent.jobs.manager import JobManager
 from cv_agent.llm.factory import ModelSpec, build_chat_model, provider_ping
 from cv_agent.llm.structured_call import StructuredCaller
@@ -119,6 +120,9 @@ async def startup(app: FastAPI, settings: Settings) -> Resources:
     res.closers.append(jobs.shutdown)
 
     recovered = await jobs.recover(db, resume=settings.resume_unfinished)
+    swept = tempstore.sweep(settings.upload_tmp_dir)
+    if swept:
+        log.info("removed leftover upload folders", extra={"count": swept})
     log.info(
         "resources ready",
         extra={

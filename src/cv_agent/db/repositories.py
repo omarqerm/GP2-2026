@@ -9,7 +9,6 @@ from sqlalchemy import cast, delete, func, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import undefer
 
 from cv_agent.db.models import Analysis, AnalysisStatus, Cv
 
@@ -22,10 +21,6 @@ class CvRepository:
         stmt = select(Cv).where(Cv.id == cv_id)
         if not include_deleted:
             stmt = stmt.where(Cv.deleted_at.is_(None))
-        return (await self.s.execute(stmt)).scalar_one_or_none()
-
-    async def get_with_file(self, cv_id: uuid.UUID) -> Cv | None:
-        stmt = select(Cv).options(undefer(Cv.file_data)).where(Cv.id == cv_id)
         return (await self.s.execute(stmt)).scalar_one_or_none()
 
     async def get_by_hash(self, text_sha256: str) -> Cv | None:
@@ -42,7 +37,7 @@ class CvRepository:
         res = await self.s.execute(
             update(Cv)
             .where(Cv.id == cv_id, Cv.deleted_at.is_(None))
-            .values(deleted_at=func.now(), raw_text="", file_data=None)
+            .values(deleted_at=func.now(), raw_text="")
         )
         return bool(_rowcount(res))
 

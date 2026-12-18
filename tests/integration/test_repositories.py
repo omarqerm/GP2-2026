@@ -14,7 +14,6 @@ async def _make_cv(db: Database, sha: str = "a" * 64) -> uuid.UUID:
             original_filename="cv.pdf",
             content_type="application/pdf",
             size_bytes=1234,
-            file_data=b"%PDF-1.4 fake",
             raw_text="Jane Doe, software engineer",
             char_count=27,
             page_count=1,
@@ -30,8 +29,6 @@ async def test_cv_create_lookup_and_soft_delete(db: Database) -> None:
         repo = CvRepository(s)
         assert (await repo.get(cv_id)) is not None
         assert (await repo.get_by_hash("a" * 64)).id == cv_id
-        with_file = await repo.get_with_file(cv_id)
-        assert with_file is not None and with_file.file_data == b"%PDF-1.4 fake"
         assert await repo.soft_delete(cv_id) is True
     async with db.session() as s:
         repo = CvRepository(s)
