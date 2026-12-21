@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 Seniority = Literal[
     "intern", "junior", "mid", "senior", "lead", "manager", "director", "executive", "unknown"
@@ -68,20 +68,41 @@ class ProfessionalSummary(SectionBase):
     primary_domain: str
 
 
+def _first(items: Any, n: int) -> Any:
+    return items[:n] if isinstance(items, list) else items
+
+
 class CareerFieldSuggestion(BaseModel):
     field: str
     fit_score: int = Field(ge=0, le=100)
     rationale: str
-    matching_skills: list[str] = Field(default_factory=list)
-    missing_skills: list[str] = Field(default_factory=list)
-    example_job_titles: list[str] = Field(default_factory=list)
+    matching_skills: list[str] = Field(default_factory=list, max_length=4)
+    missing_skills: list[str] = Field(default_factory=list, max_length=4)
+    example_job_titles: list[str] = Field(default_factory=list, max_length=3)
     transition_difficulty: Literal["low", "medium", "high"]
+
+    @field_validator("matching_skills", "missing_skills", mode="before")
+    @classmethod
+    def _four(cls, v: Any) -> Any:
+        return _first(v, 4)
+
+    @field_validator("example_job_titles", mode="before")
+    @classmethod
+    def _three(cls, v: Any) -> Any:
+        return _first(v, 3)
 
 
 class CareerFieldSuggestions(SectionBase):
-    suggestions: list[CareerFieldSuggestion] = Field(description="3 or 4, best fit first")
+    suggestions: list[CareerFieldSuggestion] = Field(
+        description="3 or 4, best fit first", max_length=4
+    )
     best_fit: str = Field(description="Name of the single best-fitting field")
     method_note: str = Field(description="One or two sentences on how fit was judged")
+
+    @field_validator("suggestions", mode="before")
+    @classmethod
+    def _four(cls, v: Any) -> Any:
+        return _first(v, 4)
 
 
 class ImprovementTip(BaseModel):
