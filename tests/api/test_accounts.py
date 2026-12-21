@@ -137,6 +137,40 @@ async def test_role_checks(anon_client: AsyncClient) -> None:
     assert (await anon_client.get("/v1/admin/users", headers=_bearer(hr))).status_code == 403
 
 
+async def test_each_role_gets_its_own_sections(
+    anon_client: AsyncClient, client: AsyncClient, fixture_path: Path
+) -> None:
+    text_cv = (fixture_path / "cv_en.txt").read_text(encoding="utf-8")
+    seeker = (await _register(anon_client, "seeker@example.com"))["access_token"]
+    hr = (await _register(anon_client, "boss@example.com", "hr_manager", company_name="Acme"))[
+        "access_token"
+    ]
+
+    me = (await anon_client.get("/auth/me", headers=_bearer(seeker))).json()
+    assert "improvement_tips" in me["sections"] and "cognitive_style" not in me["sections"]
+    assert set(me["default_sections"]) <= set(me["sections"])
+    me = (await anon_client.get("/auth/me", headers=_bearer(hr))).json()
+    assert me["default_sections"][:2] == ["professional_summary", "ats_score"]
+    assert "improvement_tips" not in me["sections"] and "interview_questions" in me["sections"]
+
+    r = await anon_client.post(
+        "/v1/analyses/text",
+        json={"text": text_cv, "sections": ["improvement_tips"]},
+        headers=_bearer(hr),
+    )
+    assert r.status_code == 422 and r.json()["error"]["details"]["not_allowed"] == [
+        "improvement_tips"
+    ]
+
+    r = await anon_client.post("/v1/analyses/text", json={"text": text_cv}, headers=_bearer(hr))
+    assert r.status_code == 202, r.text
+    row = await anon_client.get(f"/v1/analyses/{r.json()['analysis_id']}", headers=_bearer(hr))
+    assert row.json()["requested_sections"] == list(me["default_sections"])
+
+    full = (await client.get("/auth/me")).json()
+    assert len(full["sections"]) == 10 == len(full["default_sections"])
+
+
 async def test_integrator_api_keys(anon_client: AsyncClient) -> None:
     token = (await _register(anon_client, "dev@example.com", "integrator"))["access_token"]
     r = await anon_client.post("/v1/me/api-keys", json={"name": "ATS sync"}, headers=_bearer(token))

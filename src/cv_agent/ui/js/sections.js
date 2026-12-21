@@ -14,6 +14,31 @@ export const SECTIONS = [
   { key: 'salary_estimate', label: 'Jordan salary estimate', icon: 'coins', desc: 'Expected monthly salary in Jordan, in JOD.' },
 ];
 
+// HR accounts read the same sections about someone else, so a few get their own names.
+const HR_TEXT = {
+  professional_summary: ['Candidate summary', 'Who this person is, in a few lines.'],
+  ats_score: ['Job match score', 'How well the CV fits the job you are hiring for.'],
+  interview_questions: ['Interview guide', 'What to ask, what good answers sound like, red flags.'],
+  salary_estimate: ['Salary benchmark', 'What this candidate would expect in Jordan, in JOD.'],
+  cognitive_style: ['Work style', 'How they likely work and the team that suits them.'],
+  career_trajectory: ['Career direction', 'Where this candidate is likely heading next.'],
+  skill_half_life: ['Skill shelf life', 'Which of their skills stay useful and which fade.'],
+};
+
+// The sections an account works with, in its own order and wording. Sections outside `keys`
+// (from older analyses) are kept at the end so old reports still render.
+export function sectionsFor(role, keys) {
+  const order = keys?.length ? keys : SECTIONS.map((s) => s.key);
+  const rest = SECTIONS.filter((s) => !order.includes(s.key)).map((s) => s.key);
+  return [...order, ...rest]
+    .map((key) => SECTIONS.find((s) => s.key === key))
+    .filter(Boolean)
+    .map((s) => {
+      const text = role === 'hr_manager' && HR_TEXT[s.key];
+      return text ? { ...s, label: text[0], desc: text[1] } : s;
+    });
+}
+
 const VERDICTS = {
   strong_match: 'Strong match',
   good_match: 'Good match',
@@ -192,7 +217,7 @@ const RENDERERS = {
     return `
     <div class="score-row">
       ${ring(ps.durable_pct, 'durable')}
-      <p class="muted">Share of your skills that stay valuable for years. Median half-life:
+      <p class="muted">Share of skills that stay valuable for years. Median half-life:
         <strong>${esc(ps.median_half_life_years)} years</strong>.</p>
     </div>
     <div class="stack">
@@ -278,7 +303,7 @@ const RENDERERS = {
 
   ats_score: (p) => `
     <div class="score-row">
-      ${ring(p.overall_score, 'ATS score')}
+      ${ring(p.overall_score, 'Match score')}
       <p class="muted">${esc(VERDICTS[p.verdict] ?? p.verdict ?? '')} for <strong>${esc(p.target_role)}</strong>.
         ${p.mode === 'job_match' ? 'Scored against the job description you gave.' : 'General score; add a job description to score against a specific job.'}</p>
     </div>
@@ -351,7 +376,7 @@ export function sectionCard(section, p, { status = 'done', collapsed = false } =
       ${when(
         p.evidence?.length,
         () => `<details data-key="${section.key}:evidence">
-          <summary>Evidence from your CV (${p.evidence.length})</summary>
+          <summary>Evidence from the CV (${p.evidence.length})</summary>
           <ul class="evidence">${each(p.evidence, (e) => `<li>“${esc(e)}”</li>`)}</ul>
         </details>`,
       )}

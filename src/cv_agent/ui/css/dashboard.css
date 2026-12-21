@@ -164,6 +164,7 @@ body { background: var(--color-canvas); }
   font-weight: var(--weight-medium);
 }
 .sections__head > span { white-space: nowrap; }
+.sections__note { margin-block-start: var(--space-2); }
 .sections__head > span:last-child { display: flex; gap: var(--space-3); }
 .link-btn {
   padding: 0;

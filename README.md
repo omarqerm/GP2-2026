@@ -85,6 +85,27 @@ attempts are limited to 10 a minute per address (`RATE_LIMIT_LOGIN`).
 | Technical integrator | "Developer" | **API access**: create and revoke personal API keys, examples, link to `/docs` |
 | System admin | created with `cv-agent create-user --role admin` | everything, plus **Admin**: database and Ollama health, model pulled / loaded, request latency (average, median, 95th percentile) and time per analysis step, and user management (disable, enable, change role, reset password) |
 
+Job seekers and HR managers each get their own set of sections, so each report only holds what
+that reader needs and finishes sooner. Ticked by default are the first ones listed; the rest can
+be added.
+
+| Section | Job seeker | HR manager |
+|---|---|---|
+| ATS score / job match | default | default |
+| Professional summary | default | default ("Candidate summary") |
+| Salary estimate (JOD) | default | default ("Salary benchmark") |
+| Improvement tips | default | – |
+| Career field suggestions | default | – |
+| Interview questions | optional (practice) | default ("Interview guide") |
+| Career trajectory | optional | optional |
+| Skill half-life | optional | optional |
+| AI automation risk | optional | – |
+| Cognitive style | – | optional ("Work style") |
+
+Developers and admins can run all ten. The lists live in `config.py` (`ROLE_SECTIONS`,
+`ROLE_DEFAULTS`); the API rejects a section that the account's role does not have, and runs the
+defaults when a request names none. `GET /auth/me` returns both lists.
+
 Each user only sees their own CVs and analyses; admins see all of them. Every analysis can be
 downloaded as JSON or CSV, or printed as a PDF report.
 
