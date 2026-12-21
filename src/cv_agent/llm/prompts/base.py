@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-PROMPT_VERSION = "4"
+PROMPT_VERSION = "5"
 
 LANGUAGE_NAMES = {"en": "English", "ar": "Modern Standard Arabic"}
 
