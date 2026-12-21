@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-PROMPT_VERSION = "3"
+PROMPT_VERSION = "4"
 
 LANGUAGE_NAMES = {"en": "English", "ar": "Modern Standard Arabic"}
 
@@ -37,6 +37,7 @@ def user_prompt(
     profile_json: str | None,
     cv_block: str,
     job_block: str | None = None,
+    reference_block: str | None = None,
 ) -> str:
     # shared text first, per-call instructions last, so Ollama can reuse its prompt cache
     parts = ["CV text:\n" + cv_block]
@@ -47,5 +48,7 @@ def user_prompt(
         )
     if job_block:
         parts.append("Job description to match against:\n" + job_block)
+    if reference_block:
+        parts.append("Salary reference data for Jordan:\n" + reference_block)
     parts.append(role.strip() + "\n\n" + task.strip())
     return "\n\n".join(parts)
