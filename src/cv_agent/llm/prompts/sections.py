@@ -158,7 +158,10 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "types (for example local private company, multinational or regional company, "
             "public sector, remote work for a foreign company). List up to 4 factors that "
             "raise and up to 4 that lower the figure, up to 3 negotiation tips, and one or two "
-            "sentences on demand for this role in Jordan. Use whole numbers."
+            "sentences on demand for this role in Jordan. Use whole numbers. Start from the "
+            "salary reference data given above: pick the closest job title, place the candidate "
+            "below its average if junior and above it if senior, and stay within the published "
+            "figures unless the CV gives a clear reason."
         ),
     ),
 }

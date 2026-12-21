@@ -310,9 +310,9 @@ COGNITIVE_STYLE_DISCLAIMER = (
     "its own to make hiring or promotion decisions."
 )
 SALARY_DISCLAIMER = (
-    "Salary figures are estimates for the Jordanian market based on the experience shown in this "
-    "CV and general market knowledge, not on live salary data. Check them against current job "
-    "postings and salary surveys before relying on them."
+    "Salary figures are estimates for the Jordanian market, based on published salary data "
+    "(sources listed above) and the experience shown in this CV. Real offers vary by employer, "
+    "so check them against current job postings before relying on them."
 )
 SECTION_DISCLAIMERS: dict[str, str] = {
     "salary_estimate": SALARY_DISCLAIMER,

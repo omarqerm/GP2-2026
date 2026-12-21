@@ -170,6 +170,7 @@ async def test_salary_and_ats_sections(cv_text: str) -> None:
     )
     salary = final["salary_estimate"]
     assert salary["currency"] == "JOD" and salary["disclaimer"]
+    assert salary["sources"] and all(src["url"] for src in salary["sources"])
     assert (
         salary["monthly_gross_min"]
         <= salary["monthly_gross_typical"]
