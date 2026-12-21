@@ -35,8 +35,30 @@ def test_docx_tables_are_included(fixture_path: Path) -> None:
 
 def test_pdf_page_count_and_extractor(fixture_path: Path) -> None:
     doc = extractors.extract(fixture_path / "cv_en.pdf", "pdf")
-    assert doc.page_count == 1 and doc.extractor in {"pdfplumber", "pypdf"}
+    assert doc.page_count == 1 and doc.extractor == "pdfplumber"
     assert "Nimbus HR Systems" in doc.text
+
+
+def test_damaged_pdf_is_still_read(fixture_path: Path, tmp_path: Path) -> None:
+    data = (fixture_path / "cv_en.pdf").read_bytes()
+    damaged = tmp_path / "damaged.pdf"
+    damaged.write_bytes(data[: data.rfind(b"xref")])
+    doc = extractors.extract(damaged, "pdf")
+    assert doc.extractor == "pdfium"
+    assert "Nimbus HR Systems" in doc.text
+
+
+def test_pdf_falls_back_when_text_is_unmapped_glyphs(
+    fixture_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(extractors, "_read_pdfplumber", lambda p: ("(cid:3)(cid:17)" * 400, 1))
+    monkeypatch.setattr(
+        extractors,
+        "_PDF_READERS",
+        (("pdfplumber", extractors._read_pdfplumber), *extractors._PDF_READERS[1:]),
+    )
+    doc = extractors.extract(fixture_path / "cv_en.pdf", "pdf")
+    assert doc.extractor == "pdfium" and "(cid:" not in doc.text
 
 
 def test_blank_pdf_is_empty(fixture_path: Path) -> None:
