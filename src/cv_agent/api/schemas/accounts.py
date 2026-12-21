@@ -73,6 +73,8 @@ class MeOut(BaseModel):
     user: UserOut | None
     role: str
     auth: str = Field(description="session, api_key or static_key")
+    sections: list[str] = Field(description="Sections this account can run, in display order")
+    default_sections: list[str] = Field(description="Sections ticked by default")
 
 
 class ApiKeyIn(BaseModel):
