@@ -6,10 +6,10 @@ from __future__ import annotations
 from typing import Any
 
 ATS_WEIGHTS = {
-    "keywords": 0.30,
+    "keywords": 0.25,
     "skills": 0.25,
     "experience": 0.25,
-    "education": 0.10,
+    "education": 0.15,
     "formatting": 0.10,
 }
 ATS_VERDICTS = ((80, "strong_match"), (65, "good_match"), (45, "partial_match"))
@@ -27,12 +27,14 @@ def _clamp(value: float) -> int:
 
 def anchor_ats(payload: dict[str, Any]) -> dict[str, Any]:
     breakdown = dict(payload.get("breakdown") or {})
+    job_match = payload.get("mode") == "job_match"
     matched = len(payload.get("matched_keywords") or [])
     missing = len(payload.get("missing_keywords") or [])
-    if matched + missing:
-        breakdown["keywords"] = _clamp(100 * matched / (matched + missing))
+    if job_match and matched + missing:
+        coverage = 100 * matched / (matched + missing)
+        breakdown["keywords"] = _clamp((coverage + int(breakdown.get("keywords") or 0)) / 2)
     overall = _clamp(sum(w * int(breakdown.get(k) or 0) for k, w in ATS_WEIGHTS.items()))
-    if payload.get("knockout_issues"):
+    if job_match and payload.get("knockout_issues"):
         overall = min(overall, 60)
     return {
         **payload,

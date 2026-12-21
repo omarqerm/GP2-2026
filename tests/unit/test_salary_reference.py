@@ -14,7 +14,7 @@ def test_data_file_is_consistent() -> None:
     assert data["national"]["minimum_wage"] == 290
     for role in data["roles"]:
         assert role["group"] in data["occupation_groups"]
-        assert "bayt" in role or "levels" in role
+        assert {"bayt", "levels", "glassdoor", "university_scale"} & set(role)
         assert role["keywords"]
 
 
@@ -38,3 +38,21 @@ def test_reference_block_and_sources() -> None:
     assert any("Bayt" in n for n in names) and any("Engineers" in n for n in names)
     assert "No close job title" in sr.reference_block(None)
     assert all(s["url"].startswith("https://") for s in sr.sources_for(None))
+
+
+def test_professors_get_university_pay() -> None:
+    p = {
+        "headline": "Full Professor of Software Engineering",
+        "experience": [
+            {"title": "Head of Software Engineering Department"},
+            {"title": "Full Professor"},
+            {"title": "Associate Professor"},
+            {"title": "Software Quality Assurance Consultant"},
+        ],
+        "skills": [{"name": "Selenium"}],
+    }
+    assert sr.match_roles(p)[0]["title"] == "Professor (university)"
+    block = sr.reference_block(p)
+    assert "Glassdoor average in Amman 3000" in block and "public university scale" in block
+    names = [s["name"] for s in sr.sources_for(p)]
+    assert any("Professor salaries" in n for n in names)
