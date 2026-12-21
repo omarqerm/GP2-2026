@@ -148,6 +148,24 @@ def write_pdf() -> None:
     c.save()
 
 
+def write_scan() -> None:
+    from PIL import Image, ImageDraw, ImageFont, features
+
+    font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    if not (features.check("raqm") and Path(font_path).exists()):
+        print("Pillow without raqm or no DejaVu font; skipping cv_ar_scan.pdf")
+        return
+    font = ImageFont.truetype(font_path, 34)
+    image = Image.new("L", (1654, 900), 255)
+    draw = ImageDraw.Draw(image)
+    y = 80
+    for line in AR.splitlines()[:12]:
+        if line.strip():
+            draw.text((1554, y), line, font=font, fill=0, anchor="ra", direction="rtl")
+        y += 56
+    image.save(OUT / "cv_ar_scan.pdf", "PDF", resolution=200)
+
+
 def write_misc() -> None:
     (OUT / "legacy.doc").write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 512)
     (OUT / "binary.bin").write_bytes(bytes(range(256)) * 8)
@@ -158,6 +176,7 @@ if __name__ == "__main__":
     write_txt()
     write_docx()
     write_pdf()
+    write_scan()
     write_misc()
     print("fixtures written to", OUT)
     for p in sorted(OUT.iterdir()):

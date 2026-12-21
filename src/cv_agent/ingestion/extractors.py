@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -39,6 +41,14 @@ _WINDOWS_SOFFICE = (
     r"C:\Program Files\LibreOffice\program\soffice.exe",
     r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
 )
+_WINDOWS_TESSERACT = (
+    r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+    r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+)
+OCR_LANGUAGES = ("eng", "ara")
+MAX_OCR_PAGES = 5
+OCR_PAGE_TIMEOUT_S = 30
+OCR_DPI = 300
 _TEXT_ENCODINGS = ("utf-8-sig", "utf-8", "cp1256", "latin-1")
 
 
@@ -122,9 +132,27 @@ def find_soffice(configured: str | None = None) -> str | None:
     return None
 
 
-def extract(path: Path, kind: Kind, *, soffice: str | None = None) -> ExtractedDocument:
+def find_tesseract(configured: str | None = None) -> str | None:
+    if configured:
+        return configured if Path(configured).is_file() else shutil.which(configured)
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    if os.name == "nt":
+        for candidate in _WINDOWS_TESSERACT:
+            if Path(candidate).is_file():
+                return candidate
+    return None
+
+
+def extract(
+    path: Path, kind: Kind, *, soffice: str | None = None, tesseract: str | None = None
+) -> ExtractedDocument:
     if kind == "pdf":
-        return _extract_pdf(path)
+        doc = _extract_pdf(path)
+        if _pdf_text_score(doc.text) < _MIN_TEXT_CHARS:
+            return _ocr_pdf(path, doc, tesseract)
+        return doc
     if kind == "doc":
         return _extract_doc(path, soffice)
     if kind == "docx":
@@ -168,38 +196,143 @@ def _extract_doc(path: Path, soffice: str | None) -> ExtractedDocument:
 
 
 def _extract_pdf(path: Path) -> ExtractedDocument:
+    notes: list[str] = []
+    page_count: int | None = None
+    best_text, best_score, extractor = "", 0, "none"
+    for name, reader in _PDF_READERS:
+        try:
+            text, pages = reader(path)
+        except Exception as exc:
+            log.info("pdf reader failed", extra={"reader": name, "error": str(exc)[:200]})
+            notes.append(f"{name} failed: {type(exc).__name__}")
+            continue
+        page_count = page_count or pages
+        score = _pdf_text_score(text)
+        if score > best_score:
+            best_text, best_score, extractor = text, score, name
+        if best_score >= _GOOD_CHARS_PER_PAGE * min(pages or 1, MAX_PDF_PAGES):
+            break
+    if page_count and page_count > MAX_PDF_PAGES:
+        notes.append(f"only the first {MAX_PDF_PAGES} of {page_count} pages were read")
+    return ExtractedDocument(
+        text=_CID.sub("", best_text),
+        kind="pdf",
+        page_count=page_count,
+        extractor=extractor,
+        notes=notes,
+    )
+
+
+_CID = re.compile(r"\(cid:\d+\)")
+_GOOD_CHARS_PER_PAGE = 200
+_MIN_TEXT_CHARS = 50
+
+
+def _pdf_text_score(text: str) -> int:
+    return sum(1 for ch in _CID.sub("", text) if ch.isalnum())
+
+
+def _read_pdfplumber(path: Path) -> tuple[str, int]:
     import pdfplumber
 
-    notes: list[str] = []
-    pages_text: list[str] = []
-    page_count: int | None = None
+    with pdfplumber.open(path) as pdf:
+        pages = [_page_text(p.extract_text) for p in pdf.pages[:MAX_PDF_PAGES]]
+        return "\n\n".join(pages), len(pdf.pages)
+
+
+def _read_pdfium(path: Path) -> tuple[str, int]:
+    import pypdfium2
+
+    pdf = pypdfium2.PdfDocument(path)
     try:
-        with pdfplumber.open(path) as pdf:
-            page_count = len(pdf.pages)
-            if page_count > MAX_PDF_PAGES:
-                notes.append(f"only the first {MAX_PDF_PAGES} of {page_count} pages were read")
-            for page in pdf.pages[:MAX_PDF_PAGES]:
-                pages_text.append(page.extract_text() or "")
-        text = "\n\n".join(pages_text)
-        extractor = "pdfplumber"
+        pages: list[str] = []
+        for i in range(min(len(pdf), MAX_PDF_PAGES)):
+            page = pdf[i]
+            textpage = page.get_textpage()
+            pages.append(_page_text(textpage.get_text_bounded))
+            textpage.close()
+            page.close()
+        return "\n\n".join(pages).replace("\r\n", "\n"), len(pdf)
+    finally:
+        pdf.close()
+
+
+def _read_pypdf(path: Path) -> tuple[str, int]:
+    from pypdf import PdfReader
+
+    reader = PdfReader(path)
+    if reader.is_encrypted:
+        reader.decrypt("")
+    pages = [_page_text(p.extract_text) for p in reader.pages[:MAX_PDF_PAGES]]
+    return "\n\n".join(pages), len(reader.pages)
+
+
+def _page_text(read: Callable[[], str | None]) -> str:
+    try:
+        return read() or ""
     except Exception as exc:
-        log.info("pdfplumber failed, falling back to pypdf", extra={"error": str(exc)[:200]})
-        text, extractor = "", "pdfplumber-failed"
+        log.info("pdf page skipped", extra={"error": str(exc)[:200]})
+        return ""
 
-    if len(text.strip()) < 50:
-        try:
-            from pypdf import PdfReader
 
-            reader = PdfReader(path)
-            page_count = page_count or len(reader.pages)
-            alt = "\n\n".join((p.extract_text() or "") for p in reader.pages[:MAX_PDF_PAGES])
-            if len(alt.strip()) > len(text.strip()):
-                text, extractor = alt, "pypdf"
-        except Exception as exc:
-            notes.append(f"pypdf fallback failed: {type(exc).__name__}")
+_PDF_READERS: tuple[tuple[str, Callable[[Path], tuple[str, int]]], ...] = (
+    ("pdfplumber", _read_pdfplumber),
+    ("pdfium", _read_pdfium),
+    ("pypdf", _read_pypdf),
+)
+
+
+def _ocr_pdf(path: Path, doc: ExtractedDocument, tesseract: str | None) -> ExtractedDocument:
+    binary = find_tesseract(tesseract)
+    if binary is None:
+        return doc
+    langs = _tesseract_languages(binary)
+    if not langs:
+        log.warning("tesseract has no English or Arabic language data")
+        return doc
+    import pypdfium2
+
+    pdf = pypdfium2.PdfDocument(path)
+    pages: list[str] = []
+    try:
+        for i in range(min(len(pdf), MAX_OCR_PAGES)):
+            page = pdf[i]
+            image = path.parent / f"ocr-{i}.png"
+            page.render(scale=OCR_DPI / 72, grayscale=True).to_pil().save(image)
+            page.close()
+            result = subprocess.run(
+                [binary, str(image), "stdout", "-l", "+".join(langs)],
+                capture_output=True,
+                timeout=OCR_PAGE_TIMEOUT_S,
+                check=True,
+            )
+            image.unlink(missing_ok=True)
+            pages.append(result.stdout.decode("utf-8", errors="replace"))
+        page_count = len(pdf)
+    finally:
+        pdf.close()
+    notes = [*doc.notes, "text was read with OCR from page images and may contain mistakes"]
+    if page_count > MAX_OCR_PAGES:
+        notes.append(f"OCR read only the first {MAX_OCR_PAGES} of {page_count} pages")
     return ExtractedDocument(
-        text=text, kind="pdf", page_count=page_count, extractor=extractor, notes=notes
+        text="\n\n".join(pages),
+        kind="pdf",
+        page_count=page_count,
+        extractor="tesseract",
+        notes=notes,
     )
+
+
+def _tesseract_languages(binary: str) -> list[str]:
+    try:
+        result = subprocess.run(
+            [binary, "--list-langs"], capture_output=True, timeout=10, check=True
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        log.warning("tesseract could not run", extra={"error": str(exc)[:200]})
+        return []
+    available = set(result.stdout.decode("utf-8", errors="replace").split())
+    return [lang for lang in OCR_LANGUAGES if lang in available]
 
 
 def _extract_docx(path: Path) -> ExtractedDocument:
