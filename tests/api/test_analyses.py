@@ -7,6 +7,7 @@ from pathlib import Path
 from asgi_lifespan import LifespanManager
 from httpx import ASGITransport, AsyncClient
 
+from cv_agent.agent.scoring import anchor
 from cv_agent.config import SECTIONS, Settings
 from cv_agent.db.engine import Database
 from cv_agent.main import create_app
@@ -74,6 +75,30 @@ async def test_subset_text_and_list(client: AsyncClient, fixture_path: Path) -> 
     assert ids == {acc["analysis_id"], second["id"]}
 
 
+async def test_same_cv_and_settings_reuse_the_stored_result(
+    client: AsyncClient, fixture_path: Path
+) -> None:
+    text = (fixture_path / "cv_ar.txt").read_text(encoding="utf-8")
+    job = "Backend developer: Python, SQL, Docker"
+    request = {"text": text, "sections": ["ats_score"], "job_description": job}
+    first = (await client.post("/v1/analyses/text", json=request)).json()
+    assert not first["reused"]
+    done = await _wait_terminal(client, first["analysis_id"])
+    assert done["status"] == "completed"
+
+    again = (await client.post("/v1/analyses/text", json=request)).json()
+    assert again["reused"] and again["analysis_id"] != first["analysis_id"]
+    copy = (await client.get(again["poll_url"])).json()
+    assert copy["status"] == "completed" and copy["result"] == done["result"]
+    assert copy["token_usage"]["reused_from"] == first["analysis_id"]
+
+    other_job = {**request, "job_description": job + ", Kubernetes"}
+    assert not (await client.post("/v1/analyses/text", json=other_job)).json()["reused"]
+    forced = (await client.post("/v1/analyses/text", json={**request, "fresh": True})).json()
+    assert not forced["reused"]
+    await _wait_terminal(client, forced["analysis_id"])
+
+
 async def test_stream_emits_progress_then_terminal(
     settings: Settings, db: Database, fixture_path: Path
 ) -> None:
@@ -125,7 +150,7 @@ async def _stream_scenario(client: AsyncClient, text: str) -> None:
     order = [e for e, _ in events]
     for d in completed:
         sec = d["section"]
-        document = json.loads(streamed[sec])
+        document = anchor(sec, json.loads(streamed[sec]))
         payload = d["data"]["payload"]
         assert set(document) <= set(payload)
         assert all(payload[k] == v for k, v in document.items())

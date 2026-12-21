@@ -72,17 +72,25 @@ async def _create_and_start(
             details={"not_allowed": blocked, "allowed": list(sections_for(role))},
         )
 
-    analysis = await AnalysisRepository(session).create(
-        cv_id=cv_id,
-        requested_sections=sections,
-        provider=provider,
-        model=model_name,
-        output_language=options.output_language or settings.output_language,
-        pipeline_version=PIPELINE_VERSION,
-        prompt_version=PROMPT_VERSION,
-        job_description=(options.job_description or "").strip() or None,
-        user_id=principal.user_id,
-    )
+    repo = AnalysisRepository(session)
+    key: dict[str, Any] = {
+        "cv_id": cv_id,
+        "requested_sections": sections,
+        "provider": provider,
+        "model": model_name,
+        "output_language": options.output_language or settings.output_language,
+        "pipeline_version": PIPELINE_VERSION,
+        "prompt_version": PROMPT_VERSION,
+        "job_description": (options.job_description or "").strip() or None,
+        "user_id": principal.user_id,
+    }
+    if settings.reuse_results and not options.fresh:
+        previous = await repo.find_reusable(**key)
+        if previous is not None:
+            copy = await repo.copy_finished(previous, requested_sections=sections)
+            await session.commit()
+            return copy
+    analysis = await repo.create(**key)
     await session.commit()  # the background task reads through its own connection
     request.app.state.jobs.start(analysis.id)
     return analysis
@@ -99,6 +107,7 @@ async def _require_owned(
 
 def _accepted(analysis: Analysis, *, deduplicated: bool | None = None) -> AnalysisAccepted:
     return AnalysisAccepted(
+        reused="reused_from" in (analysis.token_usage or {}),
         analysis_id=analysis.id,
         cv_id=analysis.cv_id,
         status=analysis.status,
@@ -164,6 +173,7 @@ async def upload_and_analyze(
     job_description: Annotated[
         str | None, Form(description="Optional job posting for the ATS match score")
     ] = None,
+    fresh: Annotated[bool, Form(description="Run again even if a stored result exists")] = False,
 ) -> AnalysisAccepted:
     options = AnalysisOptions.model_validate(
         {
@@ -172,6 +182,7 @@ async def upload_and_analyze(
             "provider": provider or None,
             "model": model or None,
             "job_description": job_description or None,
+            "fresh": fresh,
         }
     )
     data = await read_upload_limited(file, settings.max_upload_bytes)
