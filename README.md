@@ -51,6 +51,9 @@ Ollama. Two guides walk through it step by step, Windows included:
 Optional: install [LibreOffice](https://www.libreoffice.org/download/) (free) if you want to
 accept old `.doc` files. It is found automatically; set `LIBREOFFICE_PATH` in `.env` if not.
 
+Optional: install Tesseract (free) to read scanned, picture-only PDFs in English and Arabic.
+See [docs/ocr-setup.md](docs/ocr-setup.md).
+
 Short version:
 
 ```bash
