@@ -8,69 +8,23 @@
     {
       "title": "Senior Software Engineer",
       "company": "Nimbus HR Systems",
-      "industry": "HR technology",
       "start": "2021",
       "end": "present",
-      "is_current": true,
-      "duration_months": 58,
-      "responsibilities": [
-        "Designed a multi-tenant payroll API",
-        "Mentored four engineers"
-      ],
-      "achievements": [
-        "Cut API latency by 45%",
-        "Reduced monthly reporting from 6 hours to 20 minutes"
-      ],
-      "technologies": [
-        "Python",
-        "FastAPI",
-        "PostgreSQL",
-        "Redis",
-        "Docker",
-        "Kubernetes",
-        "AWS",
-        "Terraform"
-      ]
+      "is_current": true
     },
     {
       "title": "Software Engineer",
       "company": "Levant Payments",
-      "industry": "fintech",
       "start": "2018",
       "end": "2021",
-      "is_current": false,
-      "duration_months": 36,
-      "responsibilities": [
-        "Built reconciliation services processing 2 million records per day"
-      ],
-      "achievements": [
-        "Migrated a Django monolith to containerised services on AWS ECS"
-      ],
-      "technologies": [
-        "Python",
-        "Django",
-        "Celery",
-        "RabbitMQ",
-        "MySQL",
-        "AWS"
-      ]
+      "is_current": false
     },
     {
       "title": "Junior Developer",
       "company": "Petra Digital Agency",
-      "industry": "digital agency",
       "start": "2017",
       "end": "2018",
-      "is_current": false,
-      "duration_months": 12,
-      "responsibilities": [
-        "Developed client websites and internal tools"
-      ],
-      "achievements": [],
-      "technologies": [
-        "PHP",
-        "JavaScript"
-      ]
+      "is_current": false
     }
   ],
   "education": [
@@ -84,92 +38,43 @@
   "skills": [
     {
       "name": "Python",
-      "category": "technical",
-      "proficiency": "expert",
-      "years_used": 7.0,
-      "last_used_year": 2026,
-      "evidence": "all three roles"
+      "category": "technical"
     },
     {
       "name": "FastAPI",
-      "category": "tool",
-      "proficiency": "proficient",
-      "years_used": 4.0,
-      "last_used_year": 2026,
-      "evidence": null
+      "category": "tool"
     },
     {
       "name": "PostgreSQL",
-      "category": "tool",
-      "proficiency": "proficient",
-      "years_used": 5.0,
-      "last_used_year": 2026,
-      "evidence": null
+      "category": "tool"
     },
     {
       "name": "Kubernetes",
-      "category": "tool",
-      "proficiency": "working",
-      "years_used": 3.0,
-      "last_used_year": 2026,
-      "evidence": null
+      "category": "tool"
     },
     {
       "name": "System design",
-      "category": "technical",
-      "proficiency": "proficient",
-      "years_used": 5.0,
-      "last_used_year": null,
-      "evidence": null
+      "category": "technical"
     },
     {
       "name": "Mentoring",
-      "category": "soft",
-      "proficiency": "proficient",
-      "years_used": 4.0,
-      "last_used_year": null,
-      "evidence": null
+      "category": "soft"
     },
     {
       "name": "Payroll and HR domain",
-      "category": "domain",
-      "proficiency": "working",
-      "years_used": 4.0,
-      "last_used_year": null,
-      "evidence": null
+      "category": "domain"
     },
     {
       "name": "Arabic",
-      "category": "language",
-      "proficiency": "expert",
-      "years_used": null,
-      "last_used_year": null,
-      "evidence": null
+      "category": "language"
     },
     {
       "name": "English",
-      "category": "language",
-      "proficiency": "expert",
-      "years_used": null,
-      "last_used_year": null,
-      "evidence": null
+      "category": "language"
     }
   ],
   "certifications": [
     "AWS Certified Solutions Architect - Associate (2022)"
   ],
-  "languages": [
-    {
-      "name": "Arabic",
-      "level": "native"
-    },
-    {
-      "name": "English",
-      "level": "fluent"
-    }
-  ],
-  "projects": [],
-  "publications": [],
-  "gaps_and_inconsistencies": [],
   "extraction_confidence": 0.92
 }

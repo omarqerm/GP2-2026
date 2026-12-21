@@ -17,6 +17,7 @@ class ModelSpec:
     chat_model: BaseChatModel
     structured_method: str | None
     schema_in_prompt: bool = False
+    context_tokens: int | None = None
 
 
 def build_chat_model(
@@ -44,7 +45,14 @@ def build_chat_model(
         if settings.llm_temperature is not None:
             ollama_kwargs["temperature"] = settings.llm_temperature
         chat: BaseChatModel = ChatOllama(**ollama_kwargs)
-        return ModelSpec(prov, name, chat, structured_method="json_schema", schema_in_prompt=True)
+        return ModelSpec(
+            prov,
+            name,
+            chat,
+            structured_method="json_schema",
+            schema_in_prompt=True,
+            context_tokens=settings.ollama_num_ctx,
+        )
 
     from cv_agent.llm.fake import FakeChatModel
 
