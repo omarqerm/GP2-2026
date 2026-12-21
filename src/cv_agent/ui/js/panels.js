@@ -54,12 +54,14 @@ const jod = (v) => (v == null ? '<span class="muted">–</span>' : `${Number(v).
 
 async function candidates() {
   const { items } = await api.listAll(100);
+  const match = (a) => a.result?.ats_score?.overall_score ?? -1;
+  items.sort((a, b) => match(b) - match(a));
   return `
   <section class="panel">
     <div class="panel__head">
       <div>
         <h1 class="panel__title">Candidates</h1>
-        <p class="muted small">Every CV you analysed, with the key scores side by side.</p>
+        <p class="muted small">Everyone you screened, best job match first.</p>
       </div>
       <div class="actions">
         <button type="button" class="btn btn--secondary btn--sm" data-bulk="json">${icon('download')} JSON</button>
@@ -70,17 +72,17 @@ async function candidates() {
       items.length
         ? `<div class="table-wrap"><table class="data">
       <thead><tr>
-        <th>Candidate</th><th>Seniority</th><th>Best fit</th><th>CV score</th><th>ATS</th>
-        <th>Salary (JOD/mo)</th><th>Status</th><th>Date</th><th></th>
+        <th>Candidate</th><th>Seniority</th><th>Years</th><th>Job match</th><th>Matched against</th>
+        <th>Expects (JOD/mo)</th><th>Status</th><th>Date</th><th></th>
       </tr></thead>
       <tbody>${each(items, (a) => {
         const r = a.result ?? {};
         return `<tr>
-          <td><strong>${esc(a.profile?.headline || 'CV analysis')}</strong></td>
+          <td><strong>${esc(a.profile?.headline || 'Candidate')}</strong></td>
           <td>${esc(a.profile?.seniority ?? '')}</td>
-          <td>${esc(r.career_fields?.best_fit ?? '')}</td>
-          <td>${score(r.improvement_tips?.overall_cv_score)}</td>
+          <td>${esc(a.profile?.total_years_experience ?? '')}</td>
           <td>${score(r.ats_score?.overall_score)}</td>
+          <td class="small">${esc(r.ats_score?.target_role ?? '')}</td>
           <td>${jod(r.salary_estimate?.monthly_gross_typical)}</td>
           <td><span class="badge badge--${STATUS[a.status] ?? 'queued'}">${esc(a.status)}</span></td>
           <td class="small muted">${esc(fmtDate(a.created_at))}</td>
@@ -88,7 +90,7 @@ async function candidates() {
         </tr>`;
       })}</tbody>
     </table></div>`
-        : '<p class="muted">No candidates yet. Analyse CVs from the Analyses tab.</p>'
+        : '<p class="muted">No candidates yet. Their reports will be listed here once you add CVs.</p>'
     }
   </section>`;
 }

@@ -10,7 +10,7 @@ from cv_agent.api.deps import PrincipalDep, SessionDep, SettingsDep
 from cv_agent.api.ratelimit import limiter, login_limit
 from cv_agent.api.schemas.accounts import LoginIn, MeOut, RegisterIn, TokenOut, UserOut
 from cv_agent.api.schemas.common import ERROR_RESPONSES
-from cv_agent.config import Settings
+from cv_agent.config import Settings, default_sections_for, sections_for
 from cv_agent.db.models import Role, User
 from cv_agent.errors import ConflictError, ForbiddenError, UnauthorizedError
 
@@ -108,4 +108,6 @@ async def me(session: SessionDep, principal: PrincipalDep) -> MeOut:
         user=UserOut.model_validate(user) if user else None,
         role=principal.role.value,
         auth=principal.kind,
+        sections=list(sections_for(principal.role.value)),
+        default_sections=list(default_sections_for(principal.role.value)),
     )

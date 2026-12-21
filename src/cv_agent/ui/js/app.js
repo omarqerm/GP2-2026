@@ -3,14 +3,46 @@ import { getRole, getUser, logout, updateUser } from './auth-service.js';
 import { icon, renderLogo, setLoading, setupThemeToggle } from './components.js';
 import { setupPanels } from './panels.js';
 
+import { each, esc, fmtDate } from './html.js';
+import { SECTIONS as ALL_SECTIONS, sectionsFor } from './sections.js';
+import { renderAnalysis, renderEmpty } from './view.js';
+
 const ROLE = getRole();
 // HR managers (and admins) can analyse several CVs in one go; everyone else one at a time.
 const RECRUITER = ROLE === 'hr_manager' || ROLE === 'admin';
+const HR = ROLE === 'hr_manager';
+const TECHNICAL = ROLE === 'admin' || ROLE === 'integrator';
 const MAX_FILES = RECRUITER ? 10 : 1;
 const ROLE_LABELS = { job_seeker: 'Job seeker', hr_manager: 'HR manager', integrator: 'Developer', admin: 'Admin' };
-import { each, esc, fmtDate } from './html.js';
-import { SECTIONS } from './sections.js';
-import { renderAnalysis, renderEmpty } from './view.js';
+
+// Wording that differs between the job seeker and the HR dashboard.
+const TEXT = HR
+  ? {
+      tab: 'Screen CVs',
+      title: 'Screen candidates',
+      start: 'Analyse CV',
+      jobLabel: 'Job you are hiring for',
+      jobHint: '(recommended)',
+      jobPlaceholder: 'Paste the job posting so every candidate is scored against it…',
+      paste: "Paste the candidate's CV text…",
+      history: 'Recent candidates',
+      historyEmpty: 'Candidates you analyse will appear here.',
+    }
+  : {
+      tab: TECHNICAL ? 'Analyses' : 'My CV',
+      title: TECHNICAL ? 'New analysis' : 'Check your CV',
+      start: TECHNICAL ? 'Analyse CV' : 'Analyse my CV',
+      jobLabel: TECHNICAL ? 'Job description' : 'Job you are applying for',
+      jobHint: '(optional)',
+      jobPlaceholder: TECHNICAL
+        ? 'Paste a job posting to score the CV against it…'
+        : 'Paste the job posting to see how well your CV matches it…',
+      paste: 'Paste the text of your CV…',
+      history: TECHNICAL ? 'Recent analyses' : 'My reports',
+      historyEmpty: TECHNICAL ? 'Analyses will appear here.' : 'Your reports will appear here.',
+    };
+
+let SECTIONS = sectionsFor(ROLE);
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -25,7 +57,9 @@ const state = {
   mode: 'file',
   /** Chosen CV files (only ever one for job seekers). */
   files: [],
-  selected: new Set(SECTIONS.map((s) => s.key)),
+  /** Sections this account can pick, set from /auth/me. */
+  available: SECTIONS,
+  selected: new Set(),
   confirmDelete: null,
   /** Section cards the user collapsed. */
   collapsed: new Set(),
@@ -46,7 +80,7 @@ function renderContent() {
   const a = state.current;
   updateStart();
   if (!a) {
-    host.innerHTML = renderEmpty();
+    host.innerHTML = renderEmpty(HR);
     return;
   }
   // The page is redrawn on every streamed token. This keeps CSS animations (dots, cursor,
@@ -62,6 +96,9 @@ function renderContent() {
     timings: state.timings,
     elapsedMs: elapsed(a),
     collapsed: state.collapsed,
+    sections: SECTIONS,
+    hr: HR,
+    technical: TECHNICAL,
   });
   for (const d of host.querySelectorAll('details[data-key]')) {
     if (open.has(d.dataset.key)) d.open = true;
@@ -91,7 +128,7 @@ function renderHistory() {
     return `<li class="history__item ${a.id === state.current?.id ? 'is-active' : ''}">
       <button type="button" class="history__open" data-open="${esc(a.id)}"
         ${a.id === state.current?.id ? 'aria-current="true"' : ''}>
-        <span class="history__name">${esc(a.profile?.headline || 'CV analysis')}</span>
+        <span class="history__name">${esc(a.profile?.headline || (HR ? 'Candidate' : 'CV report'))}</span>
         <span class="history__meta">${esc(fmtDate(a.created_at))} · ${a.progress.total} sections</span>
         <span class="badge badge--${tone}">${esc(label)}</span>
       </button>
@@ -157,7 +194,7 @@ function renderMode() {
 
 function renderSectionChecks() {
   $('#section-checks').innerHTML = each(
-    SECTIONS,
+    state.available,
     (s) => `<label class="pick">
       <input type="checkbox" data-section="${s.key}" ${state.selected.has(s.key) ? 'checked' : ''} />
       <span class="pick__icon">${icon(s.icon)}</span>
@@ -168,7 +205,7 @@ function renderSectionChecks() {
 }
 
 function renderSectionCount() {
-  $('#section-count').textContent = `· ${state.selected.size} of ${SECTIONS.length} selected`;
+  $('#section-count').textContent = `· ${state.selected.size} of ${state.available.length}`;
   $('#job-field').hidden = !state.selected.has('ats_score');
   updateStart();
 }
@@ -181,7 +218,7 @@ function updateStart() {
   const running = !!state.current && !TERMINAL.has(state.current.status);
   const n = state.files.length;
   const hasCv = state.mode === 'file' ? n > 0 : !!$('#cv-text').value.trim();
-  const label = state.mode === 'file' && n > 1 ? `Analyse ${n} CVs` : 'Analyse my CV';
+  const label = state.mode === 'file' && n > 1 ? `Analyse ${n} CVs` : TEXT.start;
   setLoading(button, !!starting || running, starting || (running ? 'Analysing…' : label));
   button.disabled = !!starting || running || !hasCv || state.selected.size === 0;
 }
@@ -209,6 +246,7 @@ async function boot() {
   document.querySelectorAll('[data-logo]').forEach(renderLogo);
   setupThemeToggle($('#theme-toggle'));
   setupPanels({ role: ROLE, toast, onShowAnalyses: () => void loadHistory() });
+  applyText();
   renderSectionChecks();
   renderMode();
   renderContent();
@@ -219,12 +257,28 @@ async function boot() {
     const me = await api.me();
     if (me.user) updateUser(me.user);
     if (me.role !== ROLE) return location.reload();
+    SECTIONS = sectionsFor(ROLE, me.sections);
+    state.available = SECTIONS.filter((s) => me.sections.includes(s.key));
+    state.selected = new Set(me.default_sections);
+    renderSectionChecks();
     renderHeader();
-  } catch (err) {
-    describe(err);
+  } catch {
+    state.selected = new Set(state.available.map((s) => s.key));
+    renderSectionChecks();
   }
   await loadMeta();
   await loadHistory();
+}
+
+function applyText() {
+  $('#main-tab').textContent = TEXT.tab;
+  $('#new-title').textContent = TEXT.title;
+  $('#job-label').textContent = TEXT.jobLabel;
+  $('#job-hint').textContent = TEXT.jobHint;
+  $('#job-description').placeholder = TEXT.jobPlaceholder;
+  $('#cv-text').placeholder = TEXT.paste;
+  $('#history-title').textContent = TEXT.history;
+  $('#history-empty').textContent = TEXT.historyEmpty;
 }
 
 async function loadMeta() {
@@ -282,7 +336,7 @@ async function startBatch(options) {
   starting = '';
   if (problems.length) setFormError(`Some CVs could not be started. ${problems.join(' ')}`);
   if (ids.length) {
-    toast(`${ids.length} analyses started. Open each candidate from Recent analyses.`);
+    toast(`${ids.length} CVs started. Open each one from ${TEXT.history}.`);
     state.collapsed.clear();
     await open(ids[0]);
     await loadHistory();
@@ -458,7 +512,7 @@ async function onEvent(id, evt) {
     const key = evt.type === 'profile_delta' ? 'profile' : evt.section;
     if (!key) return;
     if (!state.timings[key]) {
-      const idx = SECTIONS.findIndex((s) => s.key === key);
+      const idx = ALL_SECTIONS.findIndex((s) => s.key === key);
       markStart(key, idx >= 0 ? idx + 1 : null);
     }
     const d = evt.data ?? {};
@@ -576,7 +630,7 @@ function wire() {
     renderSectionCount();
   });
   $('#select-all').addEventListener('click', () => {
-    state.selected = new Set(SECTIONS.map((s) => s.key));
+    state.selected = new Set(state.available.map((s) => s.key));
     renderSectionChecks();
   });
   $('#select-none').addEventListener('click', () => {
