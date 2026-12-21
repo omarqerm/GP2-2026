@@ -53,6 +53,12 @@ def _role_line(role: dict[str, Any]) -> str:
     if lv:
         extra = ", ".join(f"{k} {lv[k]}" for k in ("p25", "p75", "p90") if k in lv)
         parts.append(f"Levels.fyi median {lv['median']}" + (f" ({extra})" if extra else ""))
+    gd = role.get("glassdoor")
+    if gd:
+        parts.append(f"Glassdoor average in Amman {gd['average']} (range {gd['low']}-{gd['high']})")
+    us = role.get("university_scale")
+    if us:
+        parts.append(f"public university scale {us['min']}-{us['max']} before admin allowances")
     return f"- {role['title']}: " + "; ".join(parts)
 
 
@@ -92,6 +98,11 @@ def reference_block(profile: dict[str, Any] | None) -> str:
         "Bayt.com averages mix all experience levels, so treat them as mid-level pay at a local "
         "company. Levels.fyi leans toward international tech firms, so use it for the high end."
     )
+    lines.append(
+        "Price the candidate's current and highest role, not earlier ones. Senior, lead, head of "
+        "department, director and full professor roles sit at or above the top of these ranges; "
+        "private universities pay more than the public scale."
+    )
     return "\n".join(lines)
 
 
@@ -102,6 +113,10 @@ def sources_for(profile: dict[str, Any] | None) -> list[dict[str, str]]:
         keys.append("bayt")
     if any("levels" in r for r in roles):
         keys.append("levels")
+    if any("glassdoor" in r for r in roles):
+        keys.append("glassdoor")
+    if any("university_scale" in r for r in roles):
+        keys.append("university_scale")
     if any(r.get("engineer") for r in roles):
         keys.append("jea")
     src = load()["sources"]
