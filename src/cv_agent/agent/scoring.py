@@ -74,13 +74,20 @@ def anchor_salary(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+MIN_FIELD_FIT = 30
+
+
 def anchor_career_fields(payload: dict[str, Any]) -> dict[str, Any]:
     suggestions = sorted(
-        payload.get("suggestions") or [], key=lambda s: -int(s.get("fit_score") or 0)
-    )
-    if not suggestions:
-        return payload
-    return {**payload, "suggestions": suggestions, "best_fit": suggestions[0].get("field")}
+        (
+            s
+            for s in payload.get("suggestions") or []
+            if int(s.get("fit_score") or 0) >= MIN_FIELD_FIT
+        ),
+        key=lambda s: -int(s.get("fit_score") or 0),
+    )[:4]
+    best = suggestions[0].get("field") if suggestions else ""
+    return {**payload, "suggestions": suggestions, "best_fit": best}
 
 
 ANCHORS = {

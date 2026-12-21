@@ -96,9 +96,11 @@ class Settings(BaseSettings):
     # of spending the output budget on <think> text. None leaves the model's own default.
     ollama_reasoning: bool | None = False
     ollama_keep_alive: str = "30m"
-    # 0 and a fixed seed: the same CV gets the same answer every time. Unset either to use the
-    # model's own (random) sampling.
-    llm_temperature: float | None = 0.0
+    # Qwen's suggested sampling without thinking. Greedy (temperature 0) makes small models loop.
+    # The fixed seed keeps the same CV giving the same answer.
+    llm_temperature: float | None = 0.7
+    llm_top_p: float | None = 0.8
+    llm_top_k: int | None = 20
     llm_seed: int | None = 42
     # Analysing the same CV text again with the same settings returns the stored result.
     reuse_results: bool = True
