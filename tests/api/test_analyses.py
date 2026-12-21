@@ -238,3 +238,28 @@ async def test_job_description_is_stored_with_the_analysis(
 
     r = await client.post("/v1/analyses/text", json={"text": text, "job_description": "x" * 8001})
     assert r.status_code == 422
+
+
+async def test_failed_profile_says_why(
+    settings: Settings, db: Database, fixture_path: Path, monkeypatch
+) -> None:
+    from cv_agent.llm import fake
+
+    real = fake.FakeChatModel
+    monkeypatch.setattr(
+        fake, "FakeChatModel", lambda **kw: real(fail_schemas={"CandidateProfile"}, **kw)
+    )
+    app = create_app(settings)
+    text = (fixture_path / "cv_en.txt").read_text(encoding="utf-8")
+    async with (
+        LifespanManager(app, startup_timeout=60, shutdown_timeout=30),
+        AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers={"X-API-Key": TEST_API_KEY},
+        ) as client,
+    ):
+        acc = (await client.post("/v1/analyses/text", json={"text": text})).json()
+        body = await _wait_terminal(client, acc["analysis_id"])
+    assert body["status"] == "failed"
+    assert body["error"].startswith("reading the CV failed: llm_provider_error")
