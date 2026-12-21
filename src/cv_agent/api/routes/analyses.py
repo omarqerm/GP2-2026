@@ -24,7 +24,7 @@ from cv_agent.api.schemas.analyses import (
     AnalysisTextIn,
 )
 from cv_agent.api.schemas.common import ERROR_RESPONSES
-from cv_agent.config import SECTIONS, Settings
+from cv_agent.config import SECTIONS, Settings, default_sections_for, sections_for
 from cv_agent.db.models import TERMINAL_STATUSES, Analysis
 from cv_agent.db.repositories import AnalysisRepository, CvRepository
 from cv_agent.errors import NotFoundError, ValidationFailedError
@@ -63,9 +63,18 @@ async def _create_and_start(
     graph_for(provider, options.model)
     model_name = request.app.state.model_name_for(provider, options.model)
 
+    role = principal.role.value
+    sections = list(options.sections or default_sections_for(role))
+    blocked = [s for s in sections if s not in sections_for(role)]
+    if blocked:
+        raise ValidationFailedError(
+            "These sections are not available for your account type",
+            details={"not_allowed": blocked, "allowed": list(sections_for(role))},
+        )
+
     analysis = await AnalysisRepository(session).create(
         cv_id=cv_id,
-        requested_sections=list(options.sections or SECTIONS),
+        requested_sections=sections,
         provider=provider,
         model=model_name,
         output_language=options.output_language or settings.output_language,

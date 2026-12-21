@@ -4,8 +4,8 @@ import { each, esc, fmtPercent, when } from './html.js';
 import { parsePartialJson } from './partial-json.js';
 import { SECTIONS, sectionCard, shell } from './sections.js';
 
-const labelOf = (key) =>
-  key === 'profile' ? 'Profile' : (SECTIONS.find((s) => s.key === key)?.label ?? key);
+const labelOf = (key, sections = SECTIONS) =>
+  key === 'profile' ? 'Profile' : (sections.find((s) => s.key === key)?.label ?? key);
 
 export function duration(ms) {
   const s = Math.round(ms / 1000);
@@ -14,7 +14,7 @@ export function duration(ms) {
 
 const STATUS_TEXT = {
   pending: 'Waiting to start',
-  running: 'Analysing your CV',
+  running: 'Reading and analysing',
   completed: 'Analysis complete',
   partial: 'Finished with some sections missing',
   failed: 'Analysis failed',
@@ -34,7 +34,7 @@ function lanes(ordered, timings) {
     const w = timings[k];
     const stop = w.endedAt ?? now;
     return `<div class="lane">
-      <span class="lane__label">${esc(labelOf(k))}</span>
+      <span class="lane__label">${esc(labelOf(k, ordered))}</span>
       <div class="lane__track"><div class="lane__bar ${w.failed ? 'is-failed' : ''}"
         style="margin-inline-start:${((w.startedAt - start) / span) * 100}%;width:${Math.max(0.5, ((stop - w.startedAt) / span) * 100)}%"></div></div>
       <span class="lane__time">${Math.round((stop - w.startedAt) / 100) / 10}s</span>
@@ -42,11 +42,12 @@ function lanes(ordered, timings) {
   })}</div>`;
 }
 
-export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapsed }) {
+// `hr` switches the wording to "the candidate"; `technical` adds the model name and timeline.
+export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapsed, sections, hr, technical }) {
   const running = !TERMINAL.has(a.status);
   const p = a.progress;
   const pctDone = p.total ? Math.round(((p.completed + p.failed) / p.total) * 100) : 0;
-  const ordered = SECTIONS.filter((s) => a.requested_sections.includes(s.key));
+  const ordered = (sections ?? SECTIONS).filter((s) => a.requested_sections.includes(s.key));
 
   // Sections still streaming arrive as partial JSON: parse what we have so far.
   const parsed = {};
@@ -61,8 +62,8 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
   <section class="panel run">
     <div class="run__top">
       <div>
-        <h2 class="run__title">${esc(profile?.headline || 'Your CV analysis')}</h2>
-        <p class="muted small">${esc(STATUS_TEXT[a.status] ?? a.status)} · ${esc(a.model)} · ${esc(a.output_language)}</p>
+        <h2 class="run__title">${esc(profile?.headline || (hr ? 'Candidate report' : 'Your CV report'))}</h2>
+        <p class="muted small">${esc(STATUS_TEXT[a.status] ?? a.status)}${when(technical, () => ` · ${esc(a.model)}`)} · ${a.output_language === 'ar' ? 'Arabic' : 'English'}</p>
       </div>
       <div class="run__actions">
         ${
@@ -92,7 +93,7 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
     const skills = Array.isArray(profile.skills) ? profile.skills : [];
     profileHtml = `
     <section class="panel profile">
-      <h3 class="profile__title">Candidate profile</h3>
+      <h3 class="profile__title">${hr ? 'Candidate at a glance' : 'Your profile at a glance'}</h3>
       <div class="chips">
         ${when(profile.seniority, () => `<span class="chip">${esc(profile.seniority)}</span>`)}
         ${when(profile.total_years_experience != null, () => `<span class="chip">${esc(profile.total_years_experience)} years</span>`)}
@@ -103,7 +104,7 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
         ${when(skills.length > 18, () => `<span class="muted small">+${skills.length - 18} more</span>`)}</div>`)}
     </section>`;
   } else if (running) {
-    profileHtml = `<section class="panel profile"><h3 class="profile__title">Reading your CV…</h3>${skeleton}</section>`;
+    profileHtml = `<section class="panel profile"><h3 class="profile__title">Reading the CV…</h3>${skeleton}</section>`;
   }
 
   // ---- One card per requested section ----
@@ -125,7 +126,7 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
     .join('');
 
   const tech = when(
-    events.length || Object.keys(timings).length,
+    technical && (events.length || Object.keys(timings).length),
     () => `<details class="panel tech" data-key="tech">
       <summary>Technical details</summary>
       ${lanes(ordered, timings)}
@@ -138,15 +139,27 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
   </article>`;
 }
 
-export function renderEmpty() {
+export function renderEmpty(hr) {
+  if (hr) {
+    return `<section class="panel empty">
+    <span class="empty__icon">${icon('file')}</span>
+    <h2>Candidate reports show up here</h2>
+    <p class="muted">Paste the job you are hiring for, add up to 10 CVs and each report fills in as it is written.</p>
+    <ol class="empty__steps">
+      <li><span>1</span>Paste the job</li>
+      <li><span>2</span>Add CVs</li>
+      <li><span>3</span>Compare in Candidates</li>
+    </ol>
+  </section>`;
+  }
   return `<section class="panel empty">
     <span class="empty__icon">${icon('file')}</span>
-    <h2>Your CV report will appear here</h2>
-    <p class="muted">Upload your CV on the left and the AI writes each section live, in about a minute.</p>
+    <h2>Your CV report shows up here</h2>
+    <p class="muted">Upload your CV on the left. Each part of the report fills in as it is written, usually within a few minutes.</p>
     <ol class="empty__steps">
       <li><span>1</span>Upload your CV</li>
-      <li><span>2</span>Choose sections</li>
-      <li><span>3</span>Analyse</li>
+      <li><span>2</span>Pick what you want</li>
+      <li><span>3</span>Get your report</li>
     </ol>
   </section>`;
 }

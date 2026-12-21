@@ -26,7 +26,7 @@ export const strings = {
   roleSeeker: "Job seeker",
   roleRecruiter: "HR manager",
   roleIntegrator: "Developer",
-  recruiterSignupSubtitle: "Set up your team account to review candidates faster.",
+  recruiterSignupSubtitle: "Screen candidates against your job: match score, interview guide and salary benchmark.",
   integratorSignupSubtitle: "Get API keys to connect CV analysis to your own system.",
   companyLabel: "Company name",
   companyOptionalLabel: "Company name (optional)",
@@ -47,7 +47,7 @@ export const strings = {
 
   // Sign-up
   signupTitle: "Create your account",
-  signupSubtitle: "Get your first ATS score in a few minutes.",
+  signupSubtitle: "See your ATS score, what to fix in your CV and what salary to expect.",
   firstNameLabel: "First name",
   firstNamePlaceholder: "e.g. Lina",
   lastNameLabel: "Last name",

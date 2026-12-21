@@ -20,6 +20,50 @@ SECTIONS: tuple[str, ...] = (
     "salary_estimate",
 )
 
+# What each kind of account can run. The first list is what the account can pick from, in the
+# order it is shown; the second is what is ticked when the page opens (and what runs when an API
+# call names no sections). Admins and developers get everything.
+ROLE_SECTIONS: dict[str, tuple[str, ...]] = {
+    "job_seeker": (
+        "ats_score",
+        "improvement_tips",
+        "professional_summary",
+        "career_fields",
+        "salary_estimate",
+        "interview_questions",
+        "career_trajectory",
+        "skill_half_life",
+        "automation_risk",
+    ),
+    "hr_manager": (
+        "professional_summary",
+        "ats_score",
+        "interview_questions",
+        "salary_estimate",
+        "cognitive_style",
+        "career_trajectory",
+        "skill_half_life",
+    ),
+}
+ROLE_DEFAULTS: dict[str, tuple[str, ...]] = {
+    "job_seeker": (
+        "ats_score",
+        "improvement_tips",
+        "professional_summary",
+        "career_fields",
+        "salary_estimate",
+    ),
+    "hr_manager": ("professional_summary", "ats_score", "interview_questions", "salary_estimate"),
+}
+
+
+def sections_for(role: str) -> tuple[str, ...]:
+    return ROLE_SECTIONS.get(role, SECTIONS)
+
+
+def default_sections_for(role: str) -> tuple[str, ...]:
+    return ROLE_DEFAULTS.get(role, SECTIONS)
+
 
 class Provider(StrEnum):
     ollama = "ollama"
