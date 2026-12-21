@@ -340,7 +340,12 @@ const RENDERERS = {
     )}
     ${twoLists('Pushes it up', p.factors_raising, 'Holds it down', p.factors_lowering)}
     ${when(p.negotiation_tips?.length, () => `<h4>Negotiation tips</h4>${list(p.negotiation_tips)}`)}
-    <p class="muted small">${esc(p.market_note)}</p>`,
+    <p class="muted small">${esc(p.market_note)}</p>
+    ${when(
+      p.sources?.length,
+      () => `<h4>Based on</h4>
+      <ul class="sources small">${each(p.sources, (s) => `<li><a class="link" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`)}</ul>`,
+    )}`,
 
   cognitive_style: (p) => `
     <p class="callout">${esc(titleCase(p.dominant_style))}</p>

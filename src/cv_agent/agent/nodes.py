@@ -17,6 +17,7 @@ from cv_agent.errors import LLMCallError
 from cv_agent.llm.prompts.base import system_prompt, user_prompt
 from cv_agent.llm.prompts.sections import PROFILE_PROMPT, SECTION_PROMPTS
 from cv_agent.llm.structured_call import CallResult, StructuredCaller, wrap_cv, wrap_job
+from cv_agent.salary_reference import reference_block, sources_for
 
 log = logging.getLogger(__name__)
 
@@ -64,6 +65,12 @@ def job_block(section: str, state: AgentState) -> str | None:
     if section != "ats_score" or not text:
         return None
     return wrap_job(text[:JOB_DESCRIPTION_CHARS])
+
+
+def salary_block(section: str, state: AgentState) -> str | None:
+    if section != "salary_estimate":
+        return None
+    return reference_block(state.get("profile"))
 
 
 def _usage(node: str, res: CallResult[Any]) -> NodeUsage:
@@ -146,6 +153,7 @@ class Nodes:
                         profile_json=profile_facts(state.get("profile")),
                         cv_block=state["cv_block"],
                         job_block=job_block(name, state),
+                        reference_block=salary_block(name, state),
                     ),
                     node=name,
                     on_start=_started,
@@ -156,6 +164,8 @@ class Nodes:
             payload = res.value.model_dump(mode="json")
             if disclaimer:
                 payload["disclaimer"] = disclaimer
+            if name == "salary_estimate":
+                payload["sources"] = sources_for(state.get("profile"))
             return {name: payload, "usage": [_usage(name, res)]}
 
         _node.__name__ = name
