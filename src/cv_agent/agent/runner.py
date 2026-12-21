@@ -73,6 +73,7 @@ class AnalysisRunner:
         self.settings = settings
         self.on_event = on_event
         self.delete_checkpoints = delete_checkpoints
+        self._profile_errors: dict[str, str] = {}
 
     async def _emit(self, event: ProgressEvent) -> None:
         if self.on_event is None:
@@ -169,8 +170,9 @@ class AnalysisRunner:
             error_text = f"{type(exc).__name__}: {str(exc)[:500]}"
             final_status = AnalysisStatus.failed
 
+        profile_error = self._profile_errors.pop(aid, None)
         if final_status is AnalysisStatus.failed and error_text is None:
-            error_text = await self._collect_errors(analysis_id)
+            error_text = await self._collect_errors(analysis_id, profile_error)
 
         duration_ms = int((time.perf_counter() - started) * 1000)
         async with self.db.session() as s:
@@ -262,6 +264,10 @@ class AnalysisRunner:
                 async with self.db.session() as s:
                     await AnalysisRepository(s).set_profile(analysis_id, profile)
                 await self._emit(ProgressEvent(aid, "profile_ready"))
+            else:
+                errors = update.get("errors") or []
+                if errors:
+                    self._profile_errors[aid] = f"{errors[-1]['code']}: {errors[-1]['message']}"
             return
         if node_name in SECTIONS:
             payload = update.get(node_name)
@@ -285,13 +291,15 @@ class AnalysisRunner:
                     ProgressEvent(aid, "section_failed", section=node_name, data={"code": code})
                 )
 
-    async def _collect_errors(self, analysis_id: uuid.UUID) -> str | None:
+    async def _collect_errors(
+        self, analysis_id: uuid.UUID, profile_error: str | None = None
+    ) -> str | None:
         async with self.db.session() as s:
             row = await AnalysisRepository(s).get(analysis_id)
         if row is None:
             return None
         if row.profile is None:
-            return "profile extraction failed; see sections_failed"
+            return f"reading the CV failed: {profile_error or 'unknown error'}"
         return "all requested sections failed" if row.sections_failed else None
 
 

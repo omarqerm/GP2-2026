@@ -152,7 +152,9 @@ class Nodes:
                 on_start=lambda: _announce({"type": "profile_started"}),
             )
         except LLMCallError as exc:
-            log.warning("profile extraction failed", extra={"code": exc.code})
+            log.warning(
+                "profile extraction failed", extra={"code": exc.code, "error": exc.message[:300]}
+            )
             return {"profile": None, "errors": [_error(node, exc)]}
         return {"profile": res.value.model_dump(mode="json"), "usage": [_usage(node, res)]}
 
