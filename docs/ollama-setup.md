@@ -75,12 +75,31 @@ The `PROCESSOR` column says `100% GPU`, `100% CPU`, or a split such as `30%/70% 
 If `ollama ps` shows `GPU`, you can try `qwen3.5:9b` for better answers, and run calls in
 parallel: start Ollama with `OLLAMA_NUM_PARALLEL=4` and set `LLM_MAX_CONCURRENCY=4`.
 
+**With a small GPU (4 GB, e.g. RTX 3050 Laptop)**
+
+`qwen3.5:4b` includes an image reader (about 0.7 GB) that this app never uses. Without it the
+model fits on a 4 GB card, which is much faster than half on the CPU:
+
+```bash
+cv-agent ollama-text-model                         # makes qwen3.5-4b-text, same weights
+cv-agent ollama-check --model qwen3.5:4b --model qwen3.5-4b-text
+```
+
+Then set `OLLAMA_MODEL=qwen3.5-4b-text` in `.env`. Set the Windows variables
+`OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` for the Ollama app, and keep
+`OLLAMA_NUM_CTX=8192` in `.env`. With 8192 the app sends up to about 9,000 characters of an
+English CV (6,500 of an Arabic one) so the answer always fits; raise it to 12288 for very long
+CVs if `ollama ps` still shows `100% GPU`.
+
 **What the app does to keep it fast**
 
 - Every call starts with the same text (the rules, the CV, the key facts), and only the last part
   changes per section, so Ollama can reuse what it has already read.
 - Sections get a short list of key facts from the profile, not the whole profile again.
-- Answers have fixed, small list sizes, and `LLM_MAX_TOKENS` (4096) stops a runaway reply.
+- The profile step only reads the key facts (roles, dates, education, skill names), and answers
+  have fixed, small list sizes written as compact JSON. `LLM_MAX_TOKENS` (4096) stops a runaway
+  reply.
+- The CV is cut to fit `OLLAMA_NUM_CTX`, so a long CV never pushes the rules out of the window.
 - `OLLAMA_KEEP_ALIVE` (default `30m`) keeps the model in memory between analyses, so only the
   first request pays the loading time.
 

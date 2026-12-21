@@ -14,14 +14,9 @@ Seniority = Literal[
 class ExperienceItem(BaseModel):
     title: str
     company: str | None = None
-    industry: str | None = None
     start: str | None = Field(default=None, description="YYYY or YYYY-MM as written in the CV")
     end: str | None = Field(default=None, description="YYYY, YYYY-MM, or 'present'")
     is_current: bool = False
-    duration_months: int | None = Field(default=None, ge=0)
-    responsibilities: list[str] = Field(default_factory=list)
-    achievements: list[str] = Field(default_factory=list, description="Quantified where the CV is")
-    technologies: list[str] = Field(default_factory=list)
 
 
 class EducationItem(BaseModel):
@@ -34,19 +29,10 @@ class EducationItem(BaseModel):
 class SkillItem(BaseModel):
     name: str
     category: Literal["technical", "tool", "domain", "soft", "language"]
-    proficiency: Literal["basic", "working", "proficient", "expert", "unknown"] = "unknown"
-    years_used: float | None = Field(default=None, ge=0)
-    last_used_year: int | None = None
-    evidence: str | None = Field(default=None, description="Where in the CV this skill shows up")
-
-
-class LanguageItem(BaseModel):
-    name: str
-    level: str | None = None
 
 
 class CandidateProfile(BaseModel):
-    """Structured, fairness-filtered representation of the CV used by every analysis section."""
+    """Key facts read from the CV. Kept small: every field is generated token by token."""
 
     headline: str = Field(description="One line: role and specialisation as the CV presents it")
     detected_language: Literal["en", "ar", "other"]
@@ -57,15 +43,8 @@ class CandidateProfile(BaseModel):
     )
     experience: list[ExperienceItem] = Field(default_factory=list)
     education: list[EducationItem] = Field(default_factory=list)
-    skills: list[SkillItem] = Field(default_factory=list)
+    skills: list[SkillItem] = Field(default_factory=list, description="At most 15")
     certifications: list[str] = Field(default_factory=list)
-    languages: list[LanguageItem] = Field(default_factory=list)
-    projects: list[str] = Field(default_factory=list)
-    publications: list[str] = Field(default_factory=list)
-    gaps_and_inconsistencies: list[str] = Field(
-        default_factory=list,
-        description="Employment gaps over 6 months, date conflicts, missing info",
-    )
     extraction_confidence: float = Field(ge=0, le=1)
 
 
@@ -73,17 +52,17 @@ class SectionBase(BaseModel):
     confidence: float = Field(ge=0, le=1, description="How strongly the CV supports this section")
     evidence: list[str] = Field(
         default_factory=list,
-        description="Up to 5 short quotes or pointers from the CV that support the conclusions",
+        description="Up to 3 short quotes or pointers from the CV that support the conclusions",
     )
 
 
 class ProfessionalSummary(SectionBase):
     headline: str = Field(description="At most 12 words")
-    summary: str = Field(description="80 to 150 words, third person, grounded in the CV")
+    summary: str = Field(description="60 to 110 words, third person, grounded in the CV")
     elevator_pitch: str = Field(
         description="One sentence a recruiter could say about the candidate"
     )
-    key_strengths: list[str] = Field(description="3 to 5 strengths, each backed by the CV")
+    key_strengths: list[str] = Field(description="3 or 4 strengths, each backed by the CV")
     years_experience: float | None = Field(default=None, ge=0)
     seniority_level: Seniority
     primary_domain: str
@@ -100,7 +79,7 @@ class CareerFieldSuggestion(BaseModel):
 
 
 class CareerFieldSuggestions(SectionBase):
-    suggestions: list[CareerFieldSuggestion] = Field(description="3 to 5, best fit first")
+    suggestions: list[CareerFieldSuggestion] = Field(description="3 or 4, best fit first")
     best_fit: str = Field(description="Name of the single best-fitting field")
     method_note: str = Field(description="One or two sentences on how fit was judged")
 
@@ -116,7 +95,7 @@ class ImprovementTip(BaseModel):
 
 class ImprovementTips(SectionBase):
     overall_cv_score: int = Field(ge=0, le=100)
-    tips: list[ImprovementTip] = Field(description="5 to 8 tips, highest priority first")
+    tips: list[ImprovementTip] = Field(description="4 to 6 tips, highest priority first")
     ats_keywords_missing: list[str] = Field(
         default_factory=list, description="Keywords the target roles expect but the CV lacks"
     )
@@ -146,7 +125,7 @@ class CareerTrajectory(SectionBase):
     progression_so_far: list[ProgressionStep]
     velocity: Literal["slow", "steady", "fast"]
     next_roles: list[NextRole] = Field(description="2 or 3 realistic next roles")
-    five_year_paths: list[CareerPath] = Field(description="2 to 3 alternative five-year paths")
+    five_year_paths: list[CareerPath] = Field(description="2 alternative five-year paths")
     risks: list[str] = Field(default_factory=list)
     accelerators: list[str] = Field(default_factory=list)
 
@@ -170,7 +149,7 @@ class SkillPortfolioSummary(BaseModel):
 
 class SkillHalfLife(SectionBase):
     skills: list[SkillHalfLifeItem] = Field(
-        description="The 6 to 10 most significant skills from the CV"
+        description="The 5 to 8 most significant skills from the CV"
     )
     portfolio_summary: SkillPortfolioSummary
     methodology_note: str = Field(
@@ -183,8 +162,8 @@ class InterviewQuestion(BaseModel):
     type: Literal["behavioral", "technical", "situational", "case", "motivational"]
     targets: str = Field(description="The skill, experience claim or gap this question probes")
     difficulty: Literal["easy", "medium", "hard"]
-    what_strong_answer_includes: list[str]
-    red_flags: list[str] = Field(default_factory=list)
+    what_strong_answer_includes: list[str] = Field(description="2 or 3 points")
+    red_flags: list[str] = Field(default_factory=list, description="Up to 2")
 
 
 class InterviewBlock(BaseModel):
@@ -194,8 +173,8 @@ class InterviewBlock(BaseModel):
 
 
 class InterviewQuestions(SectionBase):
-    questions: list[InterviewQuestion] = Field(description="6 to 10 questions tailored to this CV")
-    suggested_structure: list[InterviewBlock] = Field(description="Ordered interview blocks")
+    questions: list[InterviewQuestion] = Field(description="5 to 7 questions tailored to this CV")
+    suggested_structure: list[InterviewBlock] = Field(description="3 to 5 ordered interview blocks")
 
 
 class TaskExposure(BaseModel):
@@ -214,7 +193,9 @@ class AIAutomationRisk(SectionBase):
     overall_risk_score: int = Field(ge=0, le=100)
     risk_level: Literal["low", "moderate", "elevated", "high"]
     horizon_years: int = Field(default=5, ge=1, le=15)
-    task_exposure: list[TaskExposure] = Field(description="The main tasks of the current role")
+    task_exposure: list[TaskExposure] = Field(
+        description="The 3 to 5 main tasks of the current role"
+    )
     augmentation_opportunities: list[str]
     resilient_strengths: list[str]
     mitigation_plan: list[MitigationAction]
@@ -222,7 +203,7 @@ class AIAutomationRisk(SectionBase):
 
 class StyleDimension(BaseModel):
     score: int = Field(ge=-100, le=100, description="-100 = fully the first pole, +100 = second")
-    evidence: list[str] = Field(default_factory=list)
+    evidence: list[str] = Field(default_factory=list, description="Up to 2")
 
 
 class CognitiveStyleDimensions(BaseModel):
@@ -257,8 +238,8 @@ class AtsScore(SectionBase):
     overall_score: int = Field(ge=0, le=100)
     verdict: Literal["strong_match", "good_match", "partial_match", "weak_match"]
     breakdown: AtsScoreBreakdown
-    matched_keywords: list[str] = Field(default_factory=list, description="Up to 10")
-    missing_keywords: list[str] = Field(default_factory=list, description="Up to 10")
+    matched_keywords: list[str] = Field(default_factory=list, description="Up to 8")
+    missing_keywords: list[str] = Field(default_factory=list, description="Up to 8")
     knockout_issues: list[str] = Field(
         default_factory=list,
         description="Up to 4 hard requirements the CV does not show, e.g. a required licence",
@@ -279,7 +260,7 @@ class SalaryEstimate(SectionBase):
     monthly_gross_min: int = Field(ge=0, description="Gross monthly salary in JOD, low end")
     monthly_gross_typical: int = Field(ge=0, description="Most likely gross monthly salary in JOD")
     monthly_gross_max: int = Field(ge=0, description="Gross monthly salary in JOD, high end")
-    by_sector: list[SalaryBySector] = Field(description="2 to 4 sectors in Jordan")
+    by_sector: list[SalaryBySector] = Field(description="2 or 3 sectors in Jordan")
     factors_raising: list[str] = Field(default_factory=list, description="Up to 4")
     factors_lowering: list[str] = Field(default_factory=list, description="Up to 4")
     negotiation_tips: list[str] = Field(default_factory=list, description="Up to 3")

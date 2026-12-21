@@ -36,6 +36,30 @@ def _announce(event: dict[str, Any]) -> None:
 
 
 PROMPT_CV_CHARS = 20_000
+# Room the rest of a prompt (rules, key facts, schema, job description) and the answer take in the
+# model's context window. Whatever is left is for the CV.
+PROMPT_OTHER_TOKENS = 3_000
+ANSWER_TOKENS = 2_500
+MIN_CV_TOKENS = 1_500
+CHARS_PER_TOKEN = {"latin": 3.5, "unknown": 3.5}  # Arabic and mixed text: 2.5
+
+
+def cv_char_limit(context_tokens: int | None, script: str | None) -> int:
+    if not context_tokens:
+        return PROMPT_CV_CHARS
+    tokens = max(MIN_CV_TOKENS, context_tokens - PROMPT_OTHER_TOKENS - ANSWER_TOKENS)
+    return min(PROMPT_CV_CHARS, int(tokens * CHARS_PER_TOKEN.get(script or "", 2.5)))
+
+
+def cv_excerpt(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    newline = cut.rfind("\n")
+    if newline > limit * 0.8:
+        cut = cut[:newline]
+    return cut.rstrip() + "\n[the rest of the CV was cut to fit; do not treat it as missing]"
+
 
 _FACT_KEYS = ("headline", "seniority", "total_years_experience", "primary_domain", "education")
 _ROLE_KEYS = ("title", "company", "start", "end", "is_current")
@@ -57,7 +81,7 @@ def profile_facts(profile: dict[str, Any] | None) -> str:
     return json.dumps(facts, ensure_ascii=False, separators=(",", ":"))
 
 
-JOB_DESCRIPTION_CHARS = 8_000
+JOB_DESCRIPTION_CHARS = 4_000
 
 
 def job_block(section: str, state: AgentState) -> str | None:
@@ -102,7 +126,8 @@ class Nodes:
         requested = [s for s in (state.get("requested_sections") or SECTIONS) if s in SECTIONS]
         if not requested:
             requested = list(SECTIONS)
-        excerpt = text[:PROMPT_CV_CHARS]
+        limit = cv_char_limit(self.caller.spec.context_tokens, state.get("cv_script"))
+        excerpt = cv_excerpt(text, limit)
         return {
             "output_language": language,
             "requested_sections": requested,

@@ -17,9 +17,8 @@ PROFILE_PROMPT = SectionPrompt(
         "Your current job is information extraction. Read the CV and fill the CandidateProfile "
         "schema faithfully. Copy names, titles, employers and dates as written; normalise dates "
         "to YYYY or YYYY-MM. Estimate total_years_experience from the dated roles (overlaps count "
-        "once). List only skills the CV names or clearly shows, at most 20, with evidence of a "
-        "few words. Keep at most 3 responsibilities and 3 achievements per role, copied or "
-        "shortened from the CV. Leave fields null or lists empty when the CV does not say. "
+        "once). List only skills the CV names or clearly shows, at most 15, most important "
+        "first. Leave fields null or lists empty when the CV does not say. "
         "Do not extract date of birth, photo, marital "
         "status, nationality, religion or gender even if present."
     ),
@@ -34,7 +33,7 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
         ),
         task=(
             "Write the professional summary section: a headline of at most 12 words, a summary of "
-            "80 to 150 words, a one-sentence elevator pitch, 3 to 5 key strengths each tied to CV "
+            "60 to 110 words, a one-sentence elevator pitch, 3 or 4 key strengths each tied to CV "
             "evidence, estimated years of experience, seniority level and primary domain."
         ),
     ),
@@ -44,10 +43,10 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "on transferable skills, domain exposure and demonstrated outcomes, not aspiration."
         ),
         task=(
-            "Suggest 3 to 5 career fields for this candidate, best fit first. For each give a "
-            "fit score (0-100), a rationale grounded in the CV, matching skills, missing skills, "
-            "2 or 3 example job titles and the transition difficulty. Name the single best fit "
-            "and explain the method in one or two sentences."
+            "Suggest 3 or 4 career fields for this candidate, best fit first. For each give a fit "
+            "score (0-100), a one-sentence rationale grounded in the CV, up to 4 matching skills, "
+            "up to 4 missing skills, 2 example job titles and the transition difficulty. Name the "
+            "single best fit and explain the method in one or two sentences."
         ),
     ),
     "improvement_tips": SectionPrompt(
@@ -56,10 +55,11 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "knows what applicant tracking systems and hiring managers look for."
         ),
         task=(
-            "Review the CV and produce an overall score (0-100) and 5 to 8 improvement tips, "
+            "Review the CV and produce an overall score (0-100) and 4 to 6 improvement tips, "
             "highest priority first. Each tip names the category, the concrete issue, a specific "
             "recommendation, and where useful a before/after rewrite of an actual line from the "
-            "CV. List keywords the candidate's target roles usually expect that are missing."
+            "CV. List up to 8 keywords the candidate's target roles usually expect that are "
+            "missing."
         ),
     ),
     "career_trajectory": SectionPrompt(
@@ -70,8 +70,8 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
         task=(
             "Describe the career trajectory: the current stage, the progression so far as dated "
             "steps, the velocity of progression, 2 or 3 realistic next roles with a timeframe in "
-            "months, readiness (0-100) and gaps, 2 to 3 alternative five-year paths, and the main "
-            "risks and accelerators."
+            "months, readiness (0-100) and gaps, 2 alternative five-year paths, and up to 3 main "
+            "risks and up to 3 accelerators."
         ),
     ),
     "skill_half_life": SectionPrompt(
@@ -82,7 +82,7 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "specific tool versions and vendor products are perishable."
         ),
         task=(
-            "Select the 6 to 10 most significant skills in the CV (merge near-duplicates, "
+            "Select the 5 to 8 most significant skills in the CV (merge near-duplicates, "
             "skip spoken languages). For each, classify it as durable, evolving or perishable, "
             "estimate its half-life in years, its current market relevance (0-100), decay risk, "
             "one concrete refresh action (one sentence) and up to three successor skills. "
@@ -96,10 +96,10 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "achievements and gaps in this CV rather than generic competencies."
         ),
         task=(
-            "Write 6 to 10 interview questions tailored to this CV, mixing behavioral, technical, "
+            "Write 5 to 7 interview questions tailored to this CV, mixing behavioral, technical, "
             "situational, case and motivational types. For each state what it targets, the "
-            "difficulty, what a strong answer includes and red flags. Then propose an interview "
-            "structure as ordered blocks with minutes and purpose."
+            "difficulty, 2 or 3 points a strong answer includes and up to 2 red flags. Then "
+            "propose an interview structure as 3 to 5 ordered blocks with minutes and purpose."
         ),
     ),
     "automation_risk": SectionPrompt(
@@ -109,10 +109,10 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "replacement, and highlighting where the candidate can use AI as leverage."
         ),
         task=(
-            "Break the candidate's current role into its main tasks with an approximate share of "
-            "time and an automation exposure score (0-100) each, derive an overall risk score and "
-            "level, list augmentation opportunities and resilient strengths, and give a mitigation "
-            "plan with timeframes."
+            "Break the candidate's current role into its 3 to 5 main tasks with an approximate "
+            "share of time and an automation exposure score (0-100) each, derive an overall risk "
+            "score and level, list up to 3 augmentation opportunities and up to 3 resilient "
+            "strengths, and give a mitigation plan of up to 3 actions with timeframes."
         ),
     ),
     "cognitive_style": SectionPrompt(
@@ -123,9 +123,9 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
         ),
         task=(
             "Describe the candidate's cognitive and working style: a short dominant-style label, "
-            "a score from -100 to 100 on each dimension with the CV evidence that moved the "
-            "score, the communication style, ideal work environments and potential blind spots. "
-            "Keep confidence modest; this is inference from a document."
+            "a score from -100 to 100 on each dimension with up to 2 pieces of CV evidence that "
+            "moved the score, the communication style, up to 3 ideal work environments and up to "
+            "3 potential blind spots. Keep confidence modest; this is inference from a document."
         ),
     ),
     "ats_score": SectionPrompt(
@@ -138,8 +138,8 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "Score this CV for applicant tracking systems. If a job description is given below "
             "the CV, set mode to job_match and score the CV against that job only. Otherwise set "
             "mode to general and score it against the role the CV targets most clearly. Give an "
-            "overall score (0-100), a verdict, a score for each part of the breakdown, up to 10 "
-            "matched and up to 10 missing keywords, up to 4 knockout issues and 2 to 4 quick "
+            "overall score (0-100), a verdict, a score for each part of the breakdown, up to 8 "
+            "matched and up to 8 missing keywords, up to 4 knockout issues and 2 to 4 quick "
             "fixes. Name the target role."
         ),
     ),
@@ -154,7 +154,7 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "Estimate the expected gross monthly salary in Jordanian dinars (JOD) for this "
             "candidate in Jordan: a low end, a typical value and a high end, with "
             "min <= typical <= max and nothing below the national minimum wage of 290 JOD. "
-            "Name the role and level the estimate is for. Give the range for 2 to 4 employer "
+            "Name the role and level the estimate is for. Give the range for 2 or 3 employer "
             "types (for example local private company, multinational or regional company, "
             "public sector, remote work for a foreign company). List up to 4 factors that "
             "raise and up to 4 that lower the figure, up to 3 negotiation tips, and one or two "

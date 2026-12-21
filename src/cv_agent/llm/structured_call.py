@@ -231,8 +231,8 @@ _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 def schema_instruction(schema: type[BaseModel]) -> str:
     """Appended to the user message for providers that need to see the schema (Ollama)."""
     return (
-        "\n\nOutput format: reply with one JSON object only, no prose and no markdown fences. "
-        "It must validate against this JSON Schema:\n"
+        "\n\nOutput format: reply with one compact JSON object on a single line, no indentation, "
+        "no prose and no markdown fences. It must validate against this JSON Schema:\n"
         + json.dumps(compact_schema(schema), ensure_ascii=False, separators=(",", ":"))
     )
 

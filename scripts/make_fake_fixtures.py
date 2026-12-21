@@ -20,47 +20,15 @@ profile = S.CandidateProfile(
         S.ExperienceItem(
             title="Senior Software Engineer",
             company="Nimbus HR Systems",
-            industry="HR technology",
             start="2021",
             end="present",
             is_current=True,
-            duration_months=58,
-            responsibilities=["Designed a multi-tenant payroll API", "Mentored four engineers"],
-            achievements=[
-                "Cut API latency by 45%",
-                "Reduced monthly reporting from 6 hours to 20 minutes",
-            ],
-            technologies=[
-                "Python",
-                "FastAPI",
-                "PostgreSQL",
-                "Redis",
-                "Docker",
-                "Kubernetes",
-                "AWS",
-                "Terraform",
-            ],
         ),
         S.ExperienceItem(
-            title="Software Engineer",
-            company="Levant Payments",
-            industry="fintech",
-            start="2018",
-            end="2021",
-            duration_months=36,
-            responsibilities=["Built reconciliation services processing 2 million records per day"],
-            achievements=["Migrated a Django monolith to containerised services on AWS ECS"],
-            technologies=["Python", "Django", "Celery", "RabbitMQ", "MySQL", "AWS"],
+            title="Software Engineer", company="Levant Payments", start="2018", end="2021"
         ),
         S.ExperienceItem(
-            title="Junior Developer",
-            company="Petra Digital Agency",
-            industry="digital agency",
-            start="2017",
-            end="2018",
-            duration_months=12,
-            responsibilities=["Developed client websites and internal tools"],
-            technologies=["PHP", "JavaScript"],
+            title="Junior Developer", company="Petra Digital Agency", start="2017", end="2018"
         ),
     ],
     education=[
@@ -69,53 +37,17 @@ profile = S.CandidateProfile(
         )
     ],
     skills=[
-        S.SkillItem(
-            name="Python",
-            category="technical",
-            proficiency="expert",
-            years_used=7,
-            last_used_year=2026,
-            evidence="all three roles",
-        ),
-        S.SkillItem(
-            name="FastAPI",
-            category="tool",
-            proficiency="proficient",
-            years_used=4,
-            last_used_year=2026,
-        ),
-        S.SkillItem(
-            name="PostgreSQL",
-            category="tool",
-            proficiency="proficient",
-            years_used=5,
-            last_used_year=2026,
-        ),
-        S.SkillItem(
-            name="Kubernetes",
-            category="tool",
-            proficiency="working",
-            years_used=3,
-            last_used_year=2026,
-        ),
-        S.SkillItem(
-            name="System design", category="technical", proficiency="proficient", years_used=5
-        ),
-        S.SkillItem(name="Mentoring", category="soft", proficiency="proficient", years_used=4),
-        S.SkillItem(
-            name="Payroll and HR domain", category="domain", proficiency="working", years_used=4
-        ),
-        S.SkillItem(name="Arabic", category="language", proficiency="expert"),
-        S.SkillItem(name="English", category="language", proficiency="expert"),
+        S.SkillItem(name="Python", category="technical"),
+        S.SkillItem(name="FastAPI", category="tool"),
+        S.SkillItem(name="PostgreSQL", category="tool"),
+        S.SkillItem(name="Kubernetes", category="tool"),
+        S.SkillItem(name="System design", category="technical"),
+        S.SkillItem(name="Mentoring", category="soft"),
+        S.SkillItem(name="Payroll and HR domain", category="domain"),
+        S.SkillItem(name="Arabic", category="language"),
+        S.SkillItem(name="English", category="language"),
     ],
     certifications=["AWS Certified Solutions Architect - Associate (2022)"],
-    languages=[
-        S.LanguageItem(name="Arabic", level="native"),
-        S.LanguageItem(name="English", level="fluent"),
-    ],
-    projects=[],
-    publications=[],
-    gaps_and_inconsistencies=[],
     extraction_confidence=0.92,
 )
 

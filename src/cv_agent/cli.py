@@ -97,6 +97,19 @@ def _cmd_doctor(_: argparse.Namespace) -> int:
     return eventloop.run(doctor(get_settings()))
 
 
+def _cmd_ollama_check(args: argparse.Namespace) -> int:
+    from cv_agent.ollama_tools import speed_check
+
+    s = get_settings()
+    return speed_check(s, args.model or [s.ollama_model])
+
+
+def _cmd_ollama_text_model(args: argparse.Namespace) -> int:
+    from cv_agent.ollama_tools import make_text_model
+
+    return make_text_model(get_settings(), args.source, args.name)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="cv-agent", description="CV Intelligence API tools")
     sub = p.add_subparsers(dest="command", required=True)
@@ -139,6 +152,15 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("doctor", help="check database and provider connectivity").set_defaults(
         func=_cmd_doctor
     )
+
+    oc = sub.add_parser("ollama-check", help="time a short answer and show how much is on the GPU")
+    oc.add_argument("--model", action="append", help="repeat to compare models")
+    oc.set_defaults(func=_cmd_ollama_check)
+
+    ot = sub.add_parser("ollama-text-model", help="copy a model without its image part")
+    ot.add_argument("--source", default="qwen3.5:4b")
+    ot.add_argument("--name", default="qwen3.5-4b-text")
+    ot.set_defaults(func=_cmd_ollama_text_model)
     return p
 
 
