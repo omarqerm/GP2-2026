@@ -98,6 +98,69 @@ class AnalysisRepository:
         await self.s.flush()
         return a
 
+    async def find_reusable(
+        self,
+        *,
+        cv_id: uuid.UUID,
+        requested_sections: list[str],
+        provider: str,
+        model: str,
+        output_language: str,
+        pipeline_version: str,
+        prompt_version: str,
+        job_description: str | None,
+        user_id: uuid.UUID | None,
+    ) -> Analysis | None:
+        """The latest completed analysis of the same CV text with the same settings."""
+        stmt = (
+            select(Analysis)
+            .where(
+                Analysis.cv_id == cv_id,
+                Analysis.status == AnalysisStatus.completed.value,
+                Analysis.provider == provider,
+                Analysis.model == model,
+                Analysis.output_language == output_language,
+                Analysis.pipeline_version == pipeline_version,
+                Analysis.prompt_version == prompt_version,
+                Analysis.job_description.is_not_distinct_from(job_description),
+                Analysis.user_id.is_not_distinct_from(user_id),
+            )
+            .order_by(Analysis.created_at.desc())
+            .limit(20)
+        )
+        wanted = sorted(requested_sections)
+        for row in (await self.s.execute(stmt)).scalars():
+            if sorted(row.requested_sections or []) == wanted:
+                return row
+        return None
+
+    async def copy_finished(self, source: Analysis, *, requested_sections: list[str]) -> Analysis:
+        """A new completed analysis that repeats a stored one, without calling the model."""
+        a = Analysis(
+            user_id=source.user_id,
+            cv_id=source.cv_id,
+            job_description=source.job_description,
+            requested_sections=list(requested_sections),
+            sections_completed=list(source.sections_completed or []),
+            sections_failed={},
+            provider=source.provider,
+            model=source.model,
+            output_language=source.output_language,
+            pipeline_version=source.pipeline_version,
+            prompt_version=source.prompt_version,
+            profile=source.profile,
+            result=source.result,
+            token_usage={**(source.token_usage or {}), "reused_from": str(source.id)},
+            duration_ms=0,
+            status=AnalysisStatus.completed.value,
+            started_at=func.now(),
+            finished_at=func.now(),
+        )
+        self.s.add(a)
+        await self.s.flush()
+        await self.s.refresh(a)
+        return a
+
     async def get(
         self, analysis_id: uuid.UUID, *, owner: uuid.UUID | None = None
     ) -> Analysis | None:
