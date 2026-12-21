@@ -26,6 +26,11 @@ class AnalysisOptions(BaseModel):
     output_language: OutputLanguage | None = Field(default=None, description="Default from server")
     provider: ProviderName | None = Field(default=None, description="Override the server default")
     model: str | None = Field(default=None, max_length=100)
+    fresh: bool = Field(
+        default=False,
+        description="Run the model again even if this CV was already analysed with the same "
+        "settings (by default the stored result is returned)",
+    )
 
 
 class AnalysisTextIn(AnalysisOptions):
@@ -40,6 +45,7 @@ class AnalysisAccepted(BaseModel):
     poll_url: str
     stream_url: str
     cv_deduplicated: bool | None = None
+    reused: bool = False
 
 
 class AnalysisOut(ORMModel):
