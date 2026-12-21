@@ -18,6 +18,8 @@ All figures are monthly gross salaries in Jordanian dinars (JOD). Data collected
 | 4 | Engineers' salary scale (سلم رواتب المهندسين) | Jordan Engineers Association | Minimum salary for private-sector engineers by years since graduation, from 400 JOD (first year) to 1,350 JOD (more than 12 years); at least 20% more for managers and 50% more for senior experts. Council decision of 28 July 2008. | https://www.jea.org.jo/EBV4.0/Root_Storage/AR/%D8%B3%D9%84%D9%85_%D8%A7%D9%84%D8%B1%D9%88%D8%A7%D8%AA%D8%A8.pdf |
 | 5 | Salaries in Jordan by job title | Bayt.com (salaries posted anonymously by employees) | Average monthly salary for 55 job titles (table below). | https://www.bayt.com/en/jordan/salaries/ |
 | 6 | Salaries in Jordan | Levels.fyi (salaries submitted by employees, mostly at tech companies) | Median monthly pay: software engineer 1,050 JOD (25th percentile 644, 75th 2,499, 90th 3,415), data scientist 1,560, product manager 1,064, engineering manager 4,313, sales 634. | https://www.levels.fyi/t/software-engineer/locations/jordan |
+| 7 | Professor salaries in Amman, Jordan | Glassdoor (salaries reported by employees) | Average base pay for professors in Amman of about 3,000 JOD a month, typical range 3,000 to 4,000 JOD. | https://www.glassdoor.co.in/Salaries/amman-jordan-professor-salary-SRCH_IL.0,12_IM1502_KO13,22.htm |
+| 8 | Salaries and allowances regulation for University of Jordan staff (No. 111 of 2002) | University of Jordan, under the Official Jordanian Universities Law No. 42 of 2001 | Public university pay by rank: basic salary, plus a 135% specialisation allowance, plus a university allowance (professor 850, associate professor 625, assistant professor 465 JOD), plus 75 JOD for a department head and 125 JOD for a dean. Worked out without the head/dean allowance: professor 1,635 to 2,481, associate professor 1,391 to 1,485, assistant professor 951 to 1,130 JOD a month. | https://jordanianlaw.com/%D8%A7%D9%84%D8%A3%D9%86%D8%B8%D9%85%D8%A9/%D9%86%D8%B8%D8%A7%D9%85-%D8%A7%D9%84%D8%B1%D9%88%D8%A7%D8%AA%D8%A8-%D9%88%D8%A7%D9%84%D8%B9%D9%84%D8%A7%D9%88%D8%A7%D8%AA-%D9%84%D9%84%D8%B9%D8%A7%D9%85%D9%84%D9%8A%D9%86-%D9%81%D9%8A-%D8%A7%D9%84/ |
 
 Levels.fyi reports yearly figures in US dollars for its percentiles. They were converted at the
 fixed rate of 1 USD = 0.709 JOD and divided by 12. The medians are shown in JOD on the site itself.
@@ -65,7 +67,7 @@ https://www.bayt.com/en/jordan/salaries/jobtitle/software-engineer/.
 | LinkedIn Salary | LinkedIn no longer runs a public salary tool: linkedin.com/salary now returns "page not found". |
 | Payscale | Payscale has retired its public salary pages; the Jordan pages now return "page retired". |
 | Paylab Jordan | The Jordan pages say Paylab is still collecting data and show no salary figures. |
-| Glassdoor | Blocks automated reading with a human check; its Jordan figures could not be collected. |
+| Glassdoor | Used only for professors (source 7); its other Jordan pages ask for a human check and could not be collected. |
 | Salary Explorer | The site is offline (the domain is for sale). |
 
 ## Limits
@@ -73,4 +75,5 @@ https://www.bayt.com/en/jordan/salaries/jobtitle/software-engineer/.
 - Bayt.com and Levels.fyi figures are self-reported by employees, not audited payroll data.
 - The Department of Statistics figures are averages for large occupation groups, not single jobs.
 - The engineers' scale is a minimum set in 2008 and is not always applied in practice.
+- The public university scale dates from 2002 and has been amended since, so it is a floor. Private universities usually pay more.
 - The data should be refreshed about once a year by updating `jordan_salaries.json` and this page.

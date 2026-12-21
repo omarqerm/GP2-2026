@@ -141,7 +141,10 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "mode to general and score it against the role the CV targets most clearly. Give an "
             "overall score (0-100), a verdict, a score for each part of the breakdown, up to 8 "
             "matched and up to 8 missing keywords, up to 4 knockout issues and 2 to 4 quick "
-            "fixes. Name the target role."
+            "fixes. Name the target role. Score each part of the breakdown on this scale: 90 to "
+            "100 fully meets or goes beyond what the role needs, 75 to 89 meets most of it, 50 to "
+            "74 meets part of it, under 50 shows little of it. Give high scores when the CV "
+            "clearly earns them; a long CV is not a formatting problem."
         ),
     ),
     "salary_estimate": SectionPrompt(

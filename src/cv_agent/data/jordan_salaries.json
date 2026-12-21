@@ -44,6 +44,20 @@
       "url": "https://www.levels.fyi/t/software-engineer/locations/jordan",
       "accessed": "2026-12-21",
       "gives": "Median monthly total pay in JOD for tech roles in Jordan; for software engineers also the 25th, 75th and 90th percentiles."
+    },
+    "glassdoor": {
+      "name": "Professor salaries in Amman, Jordan",
+      "publisher": "Glassdoor (salaries reported by employees)",
+      "url": "https://www.glassdoor.co.in/Salaries/amman-jordan-professor-salary-SRCH_IL.0,12_IM1502_KO13,22.htm",
+      "accessed": "2026-12-21",
+      "gives": "Average base pay for professors in Amman of about 3,000 JOD a month, typical range 3,000 to 4,000 JOD."
+    },
+    "university_scale": {
+      "name": "Salaries and allowances regulation for University of Jordan staff (No. 111 of 2002)",
+      "publisher": "University of Jordan, under the Official Jordanian Universities Law No. 42 of 2001 (text on jordanianlaw.com)",
+      "url": "https://jordanianlaw.com/%D8%A7%D9%84%D8%A3%D9%86%D8%B8%D9%85%D8%A9/%D9%86%D8%B8%D8%A7%D9%85-%D8%A7%D9%84%D8%B1%D9%88%D8%A7%D8%AA%D8%A8-%D9%88%D8%A7%D9%84%D8%B9%D9%84%D8%A7%D9%88%D8%A7%D8%AA-%D9%84%D9%84%D8%B9%D8%A7%D9%85%D9%84%D9%8A%D9%86-%D9%81%D9%8A-%D8%A7%D9%84/",
+      "accessed": "2026-12-21",
+      "gives": "Public university pay by rank: basic salary plus a 135% specialisation allowance plus a university allowance (professor 850, associate 625, assistant 465 JOD); 75 JOD more for a department head and 125 JOD for a dean."
     }
   },
   "national": {
@@ -134,6 +148,9 @@
     {"title": "Operations Manager", "group": "managers", "bayt": 2172, "keywords": ["operations manager", "head of operations"]},
     {"title": "General Manager", "group": "managers", "bayt": 5798, "keywords": ["general manager", "ceo", "managing director"]},
     {"title": "Procurement Officer", "group": "professionals", "bayt": 1091, "keywords": ["procurement", "purchasing", "buyer"]},
-    {"title": "Logistics Coordinator", "group": "technicians", "bayt": 990, "keywords": ["logistics", "supply chain", "shipping", "warehouse"]}
+    {"title": "Logistics Coordinator", "group": "technicians", "bayt": 990, "keywords": ["logistics", "supply chain", "shipping", "warehouse"]},
+    {"title": "Professor (university)", "group": "professionals", "glassdoor": {"average": 3000, "low": 3000, "high": 4000}, "university_scale": {"min": 1635, "max": 2481}, "keywords": ["full professor", "professor", "head of department", "department head", "dean", "faculty member"]},
+    {"title": "Associate Professor", "group": "professionals", "university_scale": {"min": 1391, "max": 1485}, "keywords": ["associate professor"]},
+    {"title": "Assistant Professor", "group": "professionals", "university_scale": {"min": 951, "max": 1130}, "keywords": ["assistant professor", "lecturer"]}
   ]
 }
