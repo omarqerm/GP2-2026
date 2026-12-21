@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -168,38 +170,89 @@ def _extract_doc(path: Path, soffice: str | None) -> ExtractedDocument:
 
 
 def _extract_pdf(path: Path) -> ExtractedDocument:
+    notes: list[str] = []
+    page_count: int | None = None
+    best_text, best_score, extractor = "", 0, "none"
+    for name, reader in _PDF_READERS:
+        try:
+            text, pages = reader(path)
+        except Exception as exc:
+            log.info("pdf reader failed", extra={"reader": name, "error": str(exc)[:200]})
+            notes.append(f"{name} failed: {type(exc).__name__}")
+            continue
+        page_count = page_count or pages
+        score = _pdf_text_score(text)
+        if score > best_score:
+            best_text, best_score, extractor = text, score, name
+        if best_score >= _GOOD_CHARS_PER_PAGE * min(pages or 1, MAX_PDF_PAGES):
+            break
+    if page_count and page_count > MAX_PDF_PAGES:
+        notes.append(f"only the first {MAX_PDF_PAGES} of {page_count} pages were read")
+    return ExtractedDocument(
+        text=_CID.sub("", best_text),
+        kind="pdf",
+        page_count=page_count,
+        extractor=extractor,
+        notes=notes,
+    )
+
+
+_CID = re.compile(r"\(cid:\d+\)")
+_GOOD_CHARS_PER_PAGE = 200
+
+
+def _pdf_text_score(text: str) -> int:
+    return sum(1 for ch in _CID.sub("", text) if ch.isalnum())
+
+
+def _read_pdfplumber(path: Path) -> tuple[str, int]:
     import pdfplumber
 
-    notes: list[str] = []
-    pages_text: list[str] = []
-    page_count: int | None = None
+    with pdfplumber.open(path) as pdf:
+        pages = [_page_text(p.extract_text) for p in pdf.pages[:MAX_PDF_PAGES]]
+        return "\n\n".join(pages), len(pdf.pages)
+
+
+def _read_pdfium(path: Path) -> tuple[str, int]:
+    import pypdfium2
+
+    pdf = pypdfium2.PdfDocument(path)
     try:
-        with pdfplumber.open(path) as pdf:
-            page_count = len(pdf.pages)
-            if page_count > MAX_PDF_PAGES:
-                notes.append(f"only the first {MAX_PDF_PAGES} of {page_count} pages were read")
-            for page in pdf.pages[:MAX_PDF_PAGES]:
-                pages_text.append(page.extract_text() or "")
-        text = "\n\n".join(pages_text)
-        extractor = "pdfplumber"
+        pages: list[str] = []
+        for i in range(min(len(pdf), MAX_PDF_PAGES)):
+            page = pdf[i]
+            textpage = page.get_textpage()
+            pages.append(_page_text(textpage.get_text_bounded))
+            textpage.close()
+            page.close()
+        return "\n\n".join(pages).replace("\r\n", "\n"), len(pdf)
+    finally:
+        pdf.close()
+
+
+def _read_pypdf(path: Path) -> tuple[str, int]:
+    from pypdf import PdfReader
+
+    reader = PdfReader(path)
+    if reader.is_encrypted:
+        reader.decrypt("")
+    pages = [_page_text(p.extract_text) for p in reader.pages[:MAX_PDF_PAGES]]
+    return "\n\n".join(pages), len(reader.pages)
+
+
+def _page_text(read: Callable[[], str | None]) -> str:
+    try:
+        return read() or ""
     except Exception as exc:
-        log.info("pdfplumber failed, falling back to pypdf", extra={"error": str(exc)[:200]})
-        text, extractor = "", "pdfplumber-failed"
+        log.info("pdf page skipped", extra={"error": str(exc)[:200]})
+        return ""
 
-    if len(text.strip()) < 50:
-        try:
-            from pypdf import PdfReader
 
-            reader = PdfReader(path)
-            page_count = page_count or len(reader.pages)
-            alt = "\n\n".join((p.extract_text() or "") for p in reader.pages[:MAX_PDF_PAGES])
-            if len(alt.strip()) > len(text.strip()):
-                text, extractor = alt, "pypdf"
-        except Exception as exc:
-            notes.append(f"pypdf fallback failed: {type(exc).__name__}")
-    return ExtractedDocument(
-        text=text, kind="pdf", page_count=page_count, extractor=extractor, notes=notes
-    )
+_PDF_READERS: tuple[tuple[str, Callable[[Path], tuple[str, int]]], ...] = (
+    ("pdfplumber", _read_pdfplumber),
+    ("pdfium", _read_pdfium),
+    ("pypdf", _read_pypdf),
+)
 
 
 def _extract_docx(path: Path) -> ExtractedDocument:
