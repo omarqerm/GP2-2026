@@ -351,6 +351,7 @@ async function launch(request) {
   updateStart();
   try {
     const accepted = await request();
+    if (accepted.reused) toast('This CV was already analysed with the same settings, so the saved result is shown.');
     state.collapsed.clear();
     state.current = await api.get(accepted.analysis_id);
     watch(accepted.analysis_id);

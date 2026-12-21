@@ -11,6 +11,7 @@ from typing import Any
 from langgraph.config import get_stream_writer
 
 from cv_agent.agent.schemas import SECTION_DISCLAIMERS, SECTION_SCHEMAS, CandidateProfile
+from cv_agent.agent.scoring import anchor
 from cv_agent.agent.state import AgentState, NodeError, NodeUsage
 from cv_agent.config import SECTIONS
 from cv_agent.errors import LLMCallError
@@ -188,7 +189,7 @@ class Nodes:
             except LLMCallError as exc:
                 log.warning("section failed", extra={"section": name, "code": exc.code})
                 return {name: None, "errors": [_error(name, exc)]}
-            payload = res.value.model_dump(mode="json")
+            payload = anchor(name, res.value.model_dump(mode="json"))
             if disclaimer:
                 payload["disclaimer"] = disclaimer
             if name == "salary_estimate":
