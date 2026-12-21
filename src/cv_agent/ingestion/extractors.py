@@ -41,6 +41,14 @@ _WINDOWS_SOFFICE = (
     r"C:\Program Files\LibreOffice\program\soffice.exe",
     r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
 )
+_WINDOWS_TESSERACT = (
+    r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+    r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+)
+OCR_LANGUAGES = ("eng", "ara")
+MAX_OCR_PAGES = 5
+OCR_PAGE_TIMEOUT_S = 30
+OCR_DPI = 300
 _TEXT_ENCODINGS = ("utf-8-sig", "utf-8", "cp1256", "latin-1")
 
 
@@ -124,9 +132,27 @@ def find_soffice(configured: str | None = None) -> str | None:
     return None
 
 
-def extract(path: Path, kind: Kind, *, soffice: str | None = None) -> ExtractedDocument:
+def find_tesseract(configured: str | None = None) -> str | None:
+    if configured:
+        return configured if Path(configured).is_file() else shutil.which(configured)
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    if os.name == "nt":
+        for candidate in _WINDOWS_TESSERACT:
+            if Path(candidate).is_file():
+                return candidate
+    return None
+
+
+def extract(
+    path: Path, kind: Kind, *, soffice: str | None = None, tesseract: str | None = None
+) -> ExtractedDocument:
     if kind == "pdf":
-        return _extract_pdf(path)
+        doc = _extract_pdf(path)
+        if _pdf_text_score(doc.text) < _MIN_TEXT_CHARS:
+            return _ocr_pdf(path, doc, tesseract)
+        return doc
     if kind == "doc":
         return _extract_doc(path, soffice)
     if kind == "docx":
@@ -199,6 +225,7 @@ def _extract_pdf(path: Path) -> ExtractedDocument:
 
 _CID = re.compile(r"\(cid:\d+\)")
 _GOOD_CHARS_PER_PAGE = 200
+_MIN_TEXT_CHARS = 50
 
 
 def _pdf_text_score(text: str) -> int:
@@ -253,6 +280,59 @@ _PDF_READERS: tuple[tuple[str, Callable[[Path], tuple[str, int]]], ...] = (
     ("pdfium", _read_pdfium),
     ("pypdf", _read_pypdf),
 )
+
+
+def _ocr_pdf(path: Path, doc: ExtractedDocument, tesseract: str | None) -> ExtractedDocument:
+    binary = find_tesseract(tesseract)
+    if binary is None:
+        return doc
+    langs = _tesseract_languages(binary)
+    if not langs:
+        log.warning("tesseract has no English or Arabic language data")
+        return doc
+    import pypdfium2
+
+    pdf = pypdfium2.PdfDocument(path)
+    pages: list[str] = []
+    try:
+        for i in range(min(len(pdf), MAX_OCR_PAGES)):
+            page = pdf[i]
+            image = path.parent / f"ocr-{i}.png"
+            page.render(scale=OCR_DPI / 72, grayscale=True).to_pil().save(image)
+            page.close()
+            result = subprocess.run(
+                [binary, str(image), "stdout", "-l", "+".join(langs)],
+                capture_output=True,
+                timeout=OCR_PAGE_TIMEOUT_S,
+                check=True,
+            )
+            image.unlink(missing_ok=True)
+            pages.append(result.stdout.decode("utf-8", errors="replace"))
+        page_count = len(pdf)
+    finally:
+        pdf.close()
+    notes = [*doc.notes, "text was read with OCR from page images and may contain mistakes"]
+    if page_count > MAX_OCR_PAGES:
+        notes.append(f"OCR read only the first {MAX_OCR_PAGES} of {page_count} pages")
+    return ExtractedDocument(
+        text="\n\n".join(pages),
+        kind="pdf",
+        page_count=page_count,
+        extractor="tesseract",
+        notes=notes,
+    )
+
+
+def _tesseract_languages(binary: str) -> list[str]:
+    try:
+        result = subprocess.run(
+            [binary, "--list-langs"], capture_output=True, timeout=10, check=True
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        log.warning("tesseract could not run", extra={"error": str(exc)[:200]})
+        return []
+    available = set(result.stdout.decode("utf-8", errors="replace").split())
+    return [lang for lang in OCR_LANGUAGES if lang in available]
 
 
 def _extract_docx(path: Path) -> ExtractedDocument:

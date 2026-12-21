@@ -18,7 +18,7 @@ from cv_agent.errors import (
 from cv_agent.ingestion import extractors, normalize, tempstore
 
 log = logging.getLogger(__name__)
-EXTRACT_TIMEOUT_S = 45
+EXTRACT_TIMEOUT_S = 180
 
 
 @dataclass
@@ -79,7 +79,9 @@ def extract_from_temp_file(
     data: bytes, kind: extractors.Kind, settings: Settings
 ) -> extractors.ExtractedDocument:
     with tempstore.temporary_upload(data, f".{kind}", settings.upload_tmp_dir) as path:
-        return extractors.extract(path, kind, soffice=settings.libreoffice_path)
+        return extractors.extract(
+            path, kind, soffice=settings.libreoffice_path, tesseract=settings.tesseract_path
+        )
 
 
 async def ingest_text(
@@ -126,8 +128,9 @@ async def _store(
         all_notes.append(f"text truncated to {settings.max_cv_chars} characters")
     if quality == "empty":
         raise ValidationFailedError(
-            "No readable text found in the document. Scanned PDFs need OCR, which is not "
-            "supported yet; upload a text-based PDF, a DOCX, or paste the text.",
+            "No readable text found in the document. Scanned PDFs need Tesseract OCR "
+            "installed on the server; otherwise upload a text-based PDF, a DOCX, or paste "
+            "the text.",
             code="no_text",
             details={"notes": all_notes},
         )

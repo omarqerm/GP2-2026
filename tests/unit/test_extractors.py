@@ -107,3 +107,37 @@ def test_doc_is_converted_with_libreoffice(fixture_path: Path, tmp_path: Path) -
     path.write_bytes((fixture_path / "cv_en.doc").read_bytes())
     doc = extractors.extract(path, "doc")
     assert doc.kind == "doc" and "Nimbus HR Systems" in doc.text
+
+
+def _image_only_pdf(source: Path, target: Path) -> Path:
+    import pypdfium2
+
+    pdf = pypdfium2.PdfDocument(source)
+    pdf[0].render(scale=2).to_pil().convert("RGB").save(target, "PDF", resolution=144)
+    pdf.close()
+    return target
+
+
+def test_scanned_pdf_without_tesseract_stays_empty(
+    fixture_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(extractors, "find_tesseract", lambda configured=None: None)
+    scan = _image_only_pdf(fixture_path / "cv_en.pdf", tmp_path / "scan.pdf")
+    doc = extractors.extract(scan, "pdf")
+    assert normalize.assess_quality(normalize.normalize_text(doc.text))[0] == "empty"
+
+
+@pytest.mark.skipif(extractors.find_tesseract() is None, reason="Tesseract not installed")
+def test_scanned_pdf_is_read_with_ocr(fixture_path: Path, tmp_path: Path) -> None:
+    scan = _image_only_pdf(fixture_path / "cv_en.pdf", tmp_path / "scan.pdf")
+    doc = extractors.extract(scan, "pdf")
+    assert doc.extractor == "tesseract" and "Nimbus HR Systems" in doc.text
+    assert any("OCR" in n for n in doc.notes)
+
+
+@pytest.mark.skipif(extractors.find_tesseract() is None, reason="Tesseract not installed")
+def test_scanned_arabic_pdf_is_read_with_ocr(fixture_path: Path) -> None:
+    doc = extractors.extract(fixture_path / "cv_ar_scan.pdf", "pdf")
+    text = normalize.normalize_text(doc.text)
+    assert doc.extractor == "tesseract" and "مهندس برمجيات" in text
+    assert normalize.detect_script(text) in {"arabic", "mixed"}
