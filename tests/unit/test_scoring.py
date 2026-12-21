@@ -1,3 +1,4 @@
+from cv_agent.agent.schemas import CareerFieldSuggestions
 from cv_agent.agent.scoring import anchor
 from cv_agent.config import Settings
 from cv_agent.llm.factory import build_chat_model
@@ -72,6 +73,7 @@ def test_career_fields_best_fit_is_the_top_score():
             "suggestions": [
                 {"field": "Design", "fit_score": 60},
                 {"field": "Data", "fit_score": 85},
+                {"field": "Nursing", "fit_score": 29},
             ],
         },
     )
@@ -79,8 +81,28 @@ def test_career_fields_best_fit_is_the_top_score():
     assert [s["field"] for s in out["suggestions"]] == ["Data", "Design"]
 
 
-def test_ollama_gets_temperature_zero_and_a_seed_by_default():
+def test_career_fields_are_capped_at_four():
+    many = [
+        {
+            "field": f"F{i}",
+            "fit_score": 50,
+            "rationale": "r",
+            "matching_skills": list("abcdef"),
+            "transition_difficulty": "low",
+        }
+        for i in range(9)
+    ]
+    parsed = CareerFieldSuggestions.model_validate(
+        {"suggestions": many, "best_fit": "F0", "method_note": "m", "confidence": 0.8}
+    )
+    assert len(parsed.suggestions) == 4
+    assert len(parsed.suggestions[0].matching_skills) == 4
+    schema = CareerFieldSuggestions.model_json_schema()
+    assert schema["properties"]["suggestions"]["maxItems"] == 4
+
+
+def test_ollama_gets_qwen_sampling_and_a_seed_by_default():
     settings = Settings(database_url="postgresql://u:p@localhost/db", llm_provider="ollama")
     chat = build_chat_model(settings).chat_model
-    assert chat.temperature == 0
+    assert chat.temperature == 0.7 and chat.top_p == 0.8 and chat.top_k == 20
     assert chat.seed == 42

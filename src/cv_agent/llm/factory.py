@@ -44,6 +44,10 @@ def build_chat_model(
             ollama_kwargs["reasoning"] = settings.ollama_reasoning
         if settings.llm_temperature is not None:
             ollama_kwargs["temperature"] = settings.llm_temperature
+        if settings.llm_top_p is not None:
+            ollama_kwargs["top_p"] = settings.llm_top_p
+        if settings.llm_top_k is not None:
+            ollama_kwargs["top_k"] = settings.llm_top_k
         if settings.llm_seed is not None:
             ollama_kwargs["seed"] = settings.llm_seed
         chat: BaseChatModel = ChatOllama(**ollama_kwargs)
