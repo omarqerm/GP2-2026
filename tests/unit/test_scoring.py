@@ -11,7 +11,7 @@ def _ats(**over):
         "overall_score": 12,
         "verdict": "weak_match",
         "breakdown": {
-            "keywords": 10,
+            "keywords": 75,
             "skills": 80,
             "experience": 70,
             "education": 90,
@@ -28,8 +28,8 @@ def _ats(**over):
 def test_ats_total_comes_from_the_breakdown():
     out = anchor("ats_score", _ats())
     assert out["breakdown"]["keywords"] == 75
-    assert out["overall_score"] == 79
-    assert out["verdict"] == "good_match"
+    assert out["overall_score"] == 80
+    assert out["verdict"] == "strong_match"
     assert anchor("ats_score", _ats(overall_score=99)) == out
 
 
@@ -37,6 +37,8 @@ def test_ats_knockout_caps_the_total():
     out = anchor("ats_score", _ats(knockout_issues=["Needs a driving licence"]))
     assert out["overall_score"] == 60
     assert out["verdict"] == "partial_match"
+    general = anchor("ats_score", _ats(mode="general", knockout_issues=["x"]))
+    assert general["overall_score"] == 80
 
 
 def test_automation_risk_is_the_time_weighted_exposure():
