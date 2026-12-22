@@ -116,6 +116,7 @@ career_fields = S.CareerFieldSuggestions(
 tips = S.ImprovementTips(
     confidence=0.88,
     evidence=["Developed client websites and internal tools in PHP and JavaScript"],
+    score_parts=S.CvScoreParts(qualifications=80, experience=84, achievements=72, presentation=72),
     overall_cv_score=78,
     tips=[
         S.ImprovementTip(
@@ -143,12 +144,6 @@ tips = S.ImprovementTips(
             priority="medium",
             issue="The junior role adds little and dilutes the senior narrative.",
             recommendation="Compress it to one line or drop it.",
-        ),
-        S.ImprovementTip(
-            category="formatting",
-            priority="low",
-            issue="Dates mix formats.",
-            recommendation="Use a consistent 'Mon YYYY - Mon YYYY' format throughout.",
         ),
     ],
     ats_keywords_missing=[

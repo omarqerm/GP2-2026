@@ -97,19 +97,6 @@
       "red_flags": [
         "logs raw card data"
       ]
-    },
-    {
-      "question": "How did you run the hiring loop for backend roles and what would you change?",
-      "type": "behavioral",
-      "targets": "hiring experience",
-      "difficulty": "easy",
-      "what_strong_answer_includes": [
-        "structured process",
-        "bias awareness"
-      ],
-      "red_flags": [
-        "gut feel only"
-      ]
     }
   ],
   "suggested_structure": [

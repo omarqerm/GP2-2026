@@ -12,6 +12,12 @@ class SectionPrompt:
     task: str
 
 
+SCORE_SCALE = (
+    "Score each part on this scale: 90 to 100 fully meets or goes beyond what the role needs, 75 "
+    "to 89 meets most of it, 50 to 74 meets part of it, under 50 shows little of it. Give high "
+    "scores when the CV clearly earns them; a long CV is not a formatting problem."
+)
+
 PROFILE_PROMPT = SectionPrompt(
     role=(
         "Your current job is information extraction. Read the CV and fill the CandidateProfile "
@@ -56,11 +62,19 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "knows what applicant tracking systems and hiring managers look for."
         ),
         task=(
-            "Review the CV and produce an overall score (0-100) and 4 to 6 improvement tips, "
-            "highest priority first. Each tip names the category, the concrete issue, a specific "
-            "recommendation, and where useful a before/after rewrite of an actual line from the "
-            "CV. List up to 8 keywords the candidate's target roles usually expect that are "
-            "missing."
+            "Score the four parts of the CV and give the 3 changes that would help this person "
+            "most, highest priority first. Look for: a strong result stated without its figure, an "
+            "important achievement that is hard to find, a recent role described only by routine "
+            "duties, spelling mistakes, and entries whose status may be out of date. "
+            "Judge against people at the same level in the same field. For each tip: the issue in "
+            "at most 12 words, naming the exact role, section or line; then what to do in one "
+            "sentence of at most 25 words. No general "
+            "advice that would fit any CV, and never two tips about the same thing. Add a "
+            "before/after only when rewriting a line helps: copy the before line exactly from "
+            "the CV, and keep the after line to facts already in the CV, writing [number] where "
+            "the person must fill in a figure. A figure written in words is already a figure: "
+            "keep it, and do not ask for it. List up to 6 keywords that are missing and that "
+            "this person could honestly add. " + SCORE_SCALE
         ),
     ),
     "career_trajectory": SectionPrompt(
@@ -140,11 +154,9 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "the CV, set mode to job_match and score the CV against that job only. Otherwise set "
             "mode to general and score it against the role the CV targets most clearly. Give an "
             "overall score (0-100), a verdict, a score for each part of the breakdown, up to 8 "
-            "matched and up to 8 missing keywords, up to 4 knockout issues and 2 to 4 quick "
-            "fixes. Name the target role. Score each part of the breakdown on this scale: 90 to "
-            "100 fully meets or goes beyond what the role needs, 75 to 89 meets most of it, 50 to "
-            "74 meets part of it, under 50 shows little of it. Give high scores when the CV "
-            "clearly earns them; a long CV is not a formatting problem."
+            "matched and up to 8 missing keywords (1 to 3 words each, no notes), up to 4 "
+            "knockout issues and 2 or 3 quick fixes of at most 15 words each. Name the "
+            "target role. " + SCORE_SCALE
         ),
     ),
     "salary_estimate": SectionPrompt(
@@ -167,5 +179,40 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
             "below its average if junior and above it if senior, and stay within the published "
             "figures unless the CV gives a clear reason."
         ),
+    ),
+}
+
+# Added to the task when the person's latest role is at a university.
+ACADEMIC_STANDARDS = (
+    "This person works at a university, so judge the CV as an academic CV. What counts: "
+    "doctorate, teaching and supervision, publications, research grants, curriculum and "
+    "accreditation work, academic leadership and reviewing. Industry experience and professional "
+    "certifications are a plus. Listing every publication and running to many pages is normal."
+)
+ACADEMIC_GUIDES: dict[str, str] = {
+    "ats_score": ACADEMIC_STANDARDS
+    + (
+        " Score against the academic post at or one step above their latest title, in their own "
+        "field, not an industry job. Choose keywords from academic job adverts: teaching, "
+        "research and quality assurance terms."
+    ),
+    "improvement_tips": ACADEMIC_STANDARDS
+    + (
+        " Good tips add academic detail to a role or entry that lacks it: which courses were "
+        "taught, how many students or projects were supervised, what a committee achieved, the "
+        "person's part in a grant, citation counts, or the status of a paper under review. "
+        "Missing keywords are terms from academic job adverts about teaching, research and "
+        "quality assurance."
+    ),
+    "career_fields": ACADEMIC_STANDARDS
+    + (
+        " The first field is their own academic field, with university job titles. The others may "
+        "be outside the university when the CV supports them."
+    ),
+    "salary_estimate": ACADEMIC_STANDARDS
+    + (
+        " Estimate the pay of their latest university post, using the professor figures above, and "
+        "name that post as the role. Do not price an industry management job. Use private "
+        "university, public university and industry or consulting as the employer types."
     ),
 }
