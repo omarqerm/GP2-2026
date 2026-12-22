@@ -10,13 +10,14 @@ from typing import Any
 
 from langgraph.config import get_stream_writer
 
+from cv_agent.agent.cv_text import add_check_tips, cv_char_limit, cv_excerpt, is_academic
 from cv_agent.agent.schemas import SECTION_DISCLAIMERS, SECTION_SCHEMAS, CandidateProfile
-from cv_agent.agent.scoring import anchor
+from cv_agent.agent.scoring import anchor, without_tools
 from cv_agent.agent.state import AgentState, NodeError, NodeUsage
 from cv_agent.config import SECTIONS
 from cv_agent.errors import LLMCallError
 from cv_agent.llm.prompts.base import system_prompt, user_prompt
-from cv_agent.llm.prompts.sections import PROFILE_PROMPT, SECTION_PROMPTS
+from cv_agent.llm.prompts.sections import ACADEMIC_GUIDES, PROFILE_PROMPT, SECTION_PROMPTS
 from cv_agent.llm.structured_call import CallResult, StructuredCaller, wrap_cv, wrap_job
 from cv_agent.salary_reference import reference_block, sources_for
 
@@ -34,32 +35,6 @@ def _announce(event: dict[str, Any]) -> None:
         get_stream_writer()({**event, "at": time.time()})
     except Exception:
         log.debug("stream writer unavailable", exc_info=True)
-
-
-PROMPT_CV_CHARS = 20_000
-# Room the rest of a prompt (rules, key facts, schema, job description) and the answer take in the
-# model's context window. Whatever is left is for the CV.
-PROMPT_OTHER_TOKENS = 3_000
-ANSWER_TOKENS = 2_500
-MIN_CV_TOKENS = 1_500
-CHARS_PER_TOKEN = {"latin": 3.5, "unknown": 3.5}  # Arabic and mixed text: 2.5
-
-
-def cv_char_limit(context_tokens: int | None, script: str | None) -> int:
-    if not context_tokens:
-        return PROMPT_CV_CHARS
-    tokens = max(MIN_CV_TOKENS, context_tokens - PROMPT_OTHER_TOKENS - ANSWER_TOKENS)
-    return min(PROMPT_CV_CHARS, int(tokens * CHARS_PER_TOKEN.get(script or "", 2.5)))
-
-
-def cv_excerpt(text: str, limit: int) -> str:
-    if len(text) <= limit:
-        return text
-    cut = text[:limit]
-    newline = cut.rfind("\n")
-    if newline > limit * 0.8:
-        cut = cut[:newline]
-    return cut.rstrip() + "\n[the rest of the CV was cut to fit; do not treat it as missing]"
 
 
 _FACT_KEYS = ("headline", "seniority", "total_years_experience", "primary_domain", "education")
@@ -96,6 +71,19 @@ def salary_block(section: str, state: AgentState) -> str | None:
     if section != "salary_estimate":
         return None
     return reference_block(state.get("profile"))
+
+
+def academic_guide(section: str, state: AgentState) -> str | None:
+    """A job description decides what counts, so the academic standards apply only without one."""
+    if job_block(section, state) or not is_academic(state.get("profile")):
+        return None
+    return ACADEMIC_GUIDES.get(section)
+
+
+def section_task(section: str, state: AgentState) -> str:
+    task = SECTION_PROMPTS[section].task
+    guide = academic_guide(section, state)
+    return f"{task}\n\n{guide}" if guide else task
 
 
 def _usage(node: str, res: CallResult[Any]) -> NodeUsage:
@@ -177,7 +165,7 @@ class Nodes:
                     system=system_prompt(state["output_language"]),
                     user=user_prompt(
                         role=prompt.role,
-                        task=prompt.task,
+                        task=section_task(name, state),
                         profile_json=profile_facts(state.get("profile")),
                         cv_block=state["cv_block"],
                         job_block=job_block(name, state),
@@ -189,7 +177,17 @@ class Nodes:
             except LLMCallError as exc:
                 log.warning("section failed", extra={"section": name, "code": exc.code})
                 return {name: None, "errors": [_error(name, exc)]}
-            payload = anchor(name, res.value.model_dump(mode="json"))
+            payload = res.value.model_dump(mode="json")
+            if name == "ats_score":
+                payload["mode"] = "job_match" if job_block(name, state) else "general"
+            cv_text, profile = state.get("cv_text") or "", state.get("profile")
+            if academic_guide(name, state):
+                payload = without_tools(payload, cv_text)
+            if name == "improvement_tips":
+                payload["tips"] = add_check_tips(
+                    payload["tips"], cv_text, profile, state["output_language"]
+                )
+            payload = anchor(name, payload, cv_text)
             if disclaimer:
                 payload["disclaimer"] = disclaimer
             if name == "salary_estimate":
