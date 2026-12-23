@@ -115,6 +115,17 @@ const twoLists = (a, aItems, b, bItems) => `
     <div><h4>${b}</h4>${list(bItems)}</div>
   </div>`;
 
+const CV_PARTS = [
+  ['qualifications', 'Qualifications'],
+  ['experience', 'Experience'],
+  ['achievements', 'Achievements'],
+  ['presentation', 'Presentation'],
+];
+const part = (label, v) =>
+  v == null
+    ? ''
+    : `<div class="ats-part"><span>${label}</span>${bar(v, 'inline')}<span class="num">${esc(v)}</span></div>`;
+
 const RENDERERS = {
   professional_summary: (p) => `
     <p class="headline">${esc(p.headline)}</p>
@@ -153,8 +164,9 @@ const RENDERERS = {
   improvement_tips: (p) => `
     <div class="score-row">
       ${ring(p.overall_cv_score, 'CV score')}
-      <p class="muted">Your overall CV score out of 100. The tips below are sorted by priority.</p>
+      <p class="muted">Your overall CV score out of 100. The most useful changes come first.</p>
     </div>
+    ${CV_PARTS.map(([key, label]) => part(label, p.score_parts?.[key])).join('')}
     ${each(
       p.tips,
       (t) => `
@@ -307,11 +319,7 @@ const RENDERERS = {
       <p class="muted">${esc(VERDICTS[p.verdict] ?? p.verdict ?? '')} for <strong>${esc(p.target_role)}</strong>.
         ${p.mode === 'job_match' ? 'Scored against the job description you gave.' : 'General score; add a job description to score against a specific job.'}</p>
     </div>
-    ${ATS_PARTS.map(([key, label]) => {
-      const v = p.breakdown?.[key];
-      if (v == null) return '';
-      return `<div class="ats-part"><span>${label}</span>${bar(v, 'inline')}<span class="num">${esc(v)}</span></div>`;
-    }).join('')}
+    ${ATS_PARTS.map(([key, label]) => part(label, p.breakdown?.[key])).join('')}
     ${when(
       p.matched_keywords?.length || p.missing_keywords?.length,
       () => `<h4>Keywords</h4><div class="chips">

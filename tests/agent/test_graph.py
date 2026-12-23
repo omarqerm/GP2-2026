@@ -163,6 +163,19 @@ def test_job_description_goes_only_to_the_ats_prompt() -> None:
     assert "Job description to match against" in prompt and prompt.endswith("r\n\nt")
 
 
+def test_academic_standards_step_aside_for_a_job_description() -> None:
+    from cv_agent.agent.nodes import academic_guide
+
+    st = state("x")
+    st["profile"] = {"experience": [{"title": "Associate Professor", "end": "present"}]}
+    assert academic_guide("ats_score", st) and academic_guide("improvement_tips", st)
+    assert academic_guide("cognitive_style", st) is None
+    st["job_description"] = "Backend engineer"
+    assert academic_guide("ats_score", st) is None
+    st["profile"] = {"experience": [{"title": "Backend Engineer", "end": "present"}]}
+    assert academic_guide("improvement_tips", st) is None
+
+
 async def test_salary_and_ats_sections(cv_text: str) -> None:
     _model, graph = make()
     final = await graph.ainvoke(

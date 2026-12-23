@@ -3,6 +3,12 @@
   "evidence": [
     "Developed client websites and internal tools in PHP and JavaScript"
   ],
+  "score_parts": {
+    "qualifications": 80,
+    "experience": 84,
+    "achievements": 72,
+    "presentation": 72
+  },
   "overall_cv_score": 78,
   "tips": [
     {
@@ -34,14 +40,6 @@
       "priority": "medium",
       "issue": "The junior role adds little and dilutes the senior narrative.",
       "recommendation": "Compress it to one line or drop it.",
-      "example_before": null,
-      "example_after": null
-    },
-    {
-      "category": "formatting",
-      "priority": "low",
-      "issue": "Dates mix formats.",
-      "recommendation": "Use a consistent 'Mon YYYY - Mon YYYY' format throughout.",
       "example_before": null,
       "example_after": null
     }
