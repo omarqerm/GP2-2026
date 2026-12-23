@@ -62,6 +62,18 @@ resumes them from their checkpoint instead (the checkpoint thread id is the anal
 `POST /v1/analyses/{id}/cancel` stops a running analysis and keeps the sections already written;
 `DELETE /v1/analyses/{id}` stops it first if needed.
 
+## Fitting a CV and keeping answers short
+
+`agent/cv_text.py` fits the CV into `OLLAMA_NUM_CTX`. A CV that is too long first loses repeated
+lines, then the tail of long duty lists, so publications, grants and older roles still reach the
+model. It also works out two facts in code (no current role, repeated duties) that become tips.
+
+Every list in `agent/schemas.py` needs a `max_length`. Ollama enforces it while the model writes;
+without it a small model can repeat items until the token limit.
+
+If the latest role is at a university, `ACADEMIC_GUIDES` in `llm/prompts/sections.py` is added to
+the ATS and tips prompts. The CV score is the weighted sum of four parts (`agent/scoring.py`).
+
 ## Adding a report or a new step
 
 A new section touches (the ATS score and the Jordan salary estimate were added this way):

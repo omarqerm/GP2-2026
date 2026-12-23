@@ -1,5 +1,5 @@
-from cv_agent.agent.schemas import CareerFieldSuggestions
-from cv_agent.agent.scoring import anchor
+from cv_agent.agent.schemas import SECTION_SCHEMAS, CandidateProfile, CareerFieldSuggestions
+from cv_agent.agent.scoring import anchor, without_tools
 from cv_agent.config import Settings
 from cv_agent.llm.factory import build_chat_model
 
@@ -108,3 +108,78 @@ def test_ollama_gets_qwen_sampling_and_a_seed_by_default():
     chat = build_chat_model(settings).chat_model
     assert chat.temperature == 0.7 and chat.top_p == 0.8 and chat.top_k == 20
     assert chat.seed == 42
+
+
+CV = "Developed plans for 12 projects. Skills: Machine Learning, Kanban. Taught maths."
+
+
+def _tips(**tip):
+    base = {"category": "impact", "priority": "high", "issue": "i", "recommendation": "r"}
+    parts = {"qualifications": 90, "experience": 90, "achievements": 80, "presentation": 60}
+    return {
+        "score_parts": parts,
+        "overall_cv_score": 5,
+        "tips": [{**base, "example_before": None, "example_after": None, **tip}],
+        "ats_keywords_missing": ["machine learning", "Scopus"],
+    }
+
+
+def test_cv_score_comes_from_its_parts():
+    out = anchor("improvement_tips", _tips(), CV)
+    assert out["overall_cv_score"] == 83
+    assert out["ats_keywords_missing"] == ["Scopus"]
+
+
+def test_rewrites_with_invented_facts_are_dropped():
+    def after(text, before="Developed plans for 12 projects"):
+        payload = _tips(example_before=before, example_after=text)
+        return anchor("improvement_tips", payload, CV)["tips"][0]["example_after"]
+
+    assert after("Developed plans for 12 projects, saving [number] hours")
+    assert after("Developed plans for 12 projects, saving $250,000") is None
+    assert after("Developed plans for 12 projects using TensorFlow") is None
+    assert after("Developed plans for [number] projects") is None
+    assert after("Led 12 projects", before="A line that is not in the CV") is None
+
+
+def test_ats_keywords_found_in_the_cv_are_not_missing():
+    payload = _ats(missing_keywords=["Machine learning", "Kubernetes"], matched_keywords=["SQL"])
+    out = anchor("ats_score", payload, CV)
+    assert out["matched_keywords"] == ["SQL", "Machine learning"]
+    assert out["missing_keywords"] == ["Kubernetes"]
+
+
+def test_tips_that_only_repeat_a_word_are_dropped():
+    assert (
+        anchor("improvement_tips", _tips(issue="مهارات المهارات المهارات المهارات"), CV)["tips"]
+        == []
+    )
+
+
+def test_general_ats_accepts_other_word_forms():
+    cv = "Developed curricula, and recommended revisions."
+    payload = _ats(mode="general", missing_keywords=["Curriculum development", "Accreditation"])
+    assert anchor("ats_score", payload, cv)["missing_keywords"] == ["Accreditation"]
+    job = _ats(missing_keywords=["Curriculum development"])
+    assert anchor("ats_score", job, cv)["missing_keywords"] == ["Curriculum development"]
+
+
+def test_academics_are_not_asked_for_tools_they_never_mention():
+    payload = {"missing_keywords": ["Python", "R", "Research supervision", "Kanban"]}
+    assert without_tools(payload, CV)["missing_keywords"] == ["Research supervision", "Kanban"]
+    tips = {"tips": [{"issue": "Skills", "recommendation": "Add Docker and Git."}]}
+    assert without_tools(tips, CV)["tips"] == []
+    assert without_tools(tips, "Docker, Git")["tips"]
+
+
+def test_every_list_the_model_writes_has_a_limit():
+    def unlimited(node, path=""):
+        if isinstance(node, list):
+            return [p for v in node for p in unlimited(v, path)]
+        if not isinstance(node, dict):
+            return []
+        here = [path] if node.get("type") == "array" and "maxItems" not in node else []
+        return here + [p for k, v in node.items() for p in unlimited(v, f"{path}/{k}")]
+
+    for schema in (CandidateProfile, *SECTION_SCHEMAS.values()):
+        assert unlimited(schema.model_json_schema(), schema.__name__) == []
