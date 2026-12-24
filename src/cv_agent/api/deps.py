@@ -74,6 +74,13 @@ async def require_auth(
     raise UnauthorizedError("Invalid API key")
 
 
+async def require_session(principal: Annotated[Principal, Depends(require_auth)]) -> Principal:
+    """Password and two-factor settings need a real sign-in; an API key is not enough."""
+    if principal.kind != "session":
+        raise ForbiddenError("Sign in with your email and password to change this")
+    return principal
+
+
 def require_roles(*roles: Role) -> Callable[..., Coroutine[Any, Any, Principal]]:
     allowed = set(roles) | {Role.admin}
 
@@ -88,6 +95,7 @@ def require_roles(*roles: Role) -> Callable[..., Coroutine[Any, Any, Principal]]
 SettingsDep = Annotated[Settings, Depends(get_app_settings)]
 SessionDep = Annotated[AsyncSession, Depends(get_db_session)]
 PrincipalDep = Annotated[Principal, Depends(require_auth)]
+SignedInDep = Annotated[Principal, Depends(require_session)]
 AdminDep = Annotated[Principal, Depends(require_roles(Role.admin))]
 HrDep = Annotated[Principal, Depends(require_roles(Role.hr_manager))]
 IntegratorDep = Annotated[Principal, Depends(require_roles(Role.integrator))]

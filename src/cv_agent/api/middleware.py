@@ -12,6 +12,31 @@ from cv_agent.monitoring import LatencyRecorder
 log = logging.getLogger("cv_agent.access")
 
 _TRACKED_PREFIXES = ("/v1/", "/auth/")
+_DOCS_PATHS = ("/docs", "/redoc")
+
+# Standard browser protections, sent with every answer.
+_SECURITY_HEADERS = {
+    b"x-content-type-options": b"nosniff",  # do not guess file types
+    b"x-frame-options": b"DENY",  # other sites cannot show ours inside a frame
+    b"referrer-policy": b"same-origin",  # do not tell other sites which page a visitor was on
+}
+# Only run scripts that come from our own server, so injected code does not run.
+_CONTENT_POLICY = (
+    b"default-src 'self'; "
+    b"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    b"font-src 'self' https://fonts.gstatic.com; "
+    b"img-src 'self' data: blob:; "
+    b"object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
+def _security_headers(path: str) -> dict[bytes, bytes]:
+    headers = dict(_SECURITY_HEADERS)
+    if not path.startswith(_DOCS_PATHS):  # the API docs page loads its scripts from a CDN
+        headers[b"content-security-policy"] = _CONTENT_POLICY
+    if path.startswith(_TRACKED_PREFIXES):  # CV data and tokens: never kept in a browser cache
+        headers[b"cache-control"] = b"no-store"
+    return headers
 
 
 class RequestContextMiddleware:
@@ -37,6 +62,9 @@ class RequestContextMiddleware:
                 raw = list(message.get("headers", []))
                 raw.append((b"x-request-id", request_id.encode()))
                 raw.append((b"server-timing", f"app;dur={ms:.1f}".encode()))
+                present = {name.lower() for name, _ in raw}
+                extra = _security_headers(scope.get("path", ""))
+                raw.extend((k, v) for k, v in extra.items() if k not in present)
                 message["headers"] = raw
             await send(message)
 

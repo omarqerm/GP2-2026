@@ -137,7 +137,9 @@ class Settings(BaseSettings):
 
     @property
     def api_key_list(self) -> list[str]:
-        return [k.strip() for k in self.api_keys.split(",") if k.strip()]
+        # "change-me" is the example value from .env.example, so anyone could guess it.
+        keys = [k.strip() for k in self.api_keys.split(",")]
+        return [k for k in keys if k and k != "change-me"]
 
     @property
     def cors_origin_list(self) -> list[str]:
