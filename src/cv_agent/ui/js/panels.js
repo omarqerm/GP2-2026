@@ -22,6 +22,7 @@ export function setupPanels({ role, toast, onShowAnalyses }) {
     tab.hidden = !!roles && !roles.includes(role);
     tab.addEventListener('click', () => void show(tab.dataset.view));
   }
+  if (location.hash === '#about') void show('about');
   $('#panel-view').addEventListener('click', (e) => void onClick(e));
   $('#panel-view').addEventListener('submit', (e) => void onSubmit(e));
   $('#panel-view').addEventListener('change', (e) => void onChange(e));

@@ -36,6 +36,8 @@ def _security_headers(path: str) -> dict[bytes, bytes]:
         headers[b"content-security-policy"] = _CONTENT_POLICY
     if path.startswith(_TRACKED_PREFIXES):  # CV data and tokens: never kept in a browser cache
         headers[b"cache-control"] = b"no-store"
+    else:  # the browser asks if a page or script changed, so an update never mixes with old files
+        headers[b"cache-control"] = b"no-cache"
     return headers
 
 
