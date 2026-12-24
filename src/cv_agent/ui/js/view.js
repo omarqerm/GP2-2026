@@ -2,7 +2,8 @@ import { TERMINAL } from './api.js';
 import { icon } from './components.js';
 import { each, esc, fmtPercent, when } from './html.js';
 import { parsePartialJson } from './partial-json.js';
-import { isArabic, setReportLanguage, t, term } from './report-text.js';
+import { percentWritten } from './progress.js';
+import { isArabic, setReportLanguage, t } from './report-text.js';
 import { SECTIONS, sectionCard, shell } from './sections.js';
 
 const labelOf = (key, sections = SECTIONS) =>
@@ -24,6 +25,16 @@ const STATUS_TEXT = {
 // Grey placeholder lines shown until the first words of a section arrive.
 const skeleton = `<div class="skeleton"><span></span><span></span><span></span></div>`;
 
+const PROFILE = { key: 'profile', label: 'Reading the CV', icon: 'file' };
+
+function profileBody(profile) {
+  const skills = Array.isArray(profile.skills) ? profile.skills : [];
+  return `
+    <p class="headline" dir="auto">${esc(profile.headline)}</p>
+    ${when(skills.length, () => `<div class="chips">${each(skills, (s) => `<span class="chip chip--skill" dir="auto">${esc(s.name)}</span>`)}</div>`)}
+    ${when(profile.extraction_confidence != null, () => `<p class="muted small">${esc(t('read with {p} confidence', { p: fmtPercent(profile.extraction_confidence) }))}</p>`)}`;
+}
+
 // Worker timeline, kept for the curious inside "Technical details".
 function lanes(ordered, timings) {
   const keys = ['profile', ...ordered.map((s) => s.key)].filter((k) => k in timings);
@@ -44,12 +55,14 @@ function lanes(ordered, timings) {
 }
 
 // `hr` switches the wording to "the candidate"; `technical` adds the model name and timeline.
-export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapsed, sections, hr, technical }) {
+// `opened` holds the rows the user opened or closed; `chars` how much of each section is written.
+export function renderAnalysis(a, { events, drafts, chars, usual, timings, elapsedMs, opened, sections, hr, technical }) {
   setReportLanguage(a.output_language);
   const running = !TERMINAL.has(a.status);
   const p = a.progress;
-  const pctDone = p.total ? Math.round(((p.completed + p.failed) / p.total) * 100) : 0;
-  const ordered = (sections ?? SECTIONS).filter((s) => a.requested_sections.includes(s.key));
+  const known = sections ?? SECTIONS;
+  // The server writes the sections in the order they were requested, so the page lists them that way.
+  const ordered = a.requested_sections.map((key) => known.find((s) => s.key === key)).filter(Boolean);
 
   // Sections still streaming arrive as partial JSON: parse what we have so far.
   const parsed = {};
@@ -59,12 +72,17 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
   }
   const profile = a.profile ?? parsed.profile ?? null;
 
-  // ---- Run header: title, progress, actions ----
+  const isFinished = (key) => (key === 'profile' ? !!a.profile : !!(a.result?.[key] || a.sections_failed?.[key]));
+  const percent = (key) => (isFinished(key) ? 100 : percentWritten(chars[key], usual[key]));
+  const steps = ['profile', ...ordered.map((s) => s.key)];
+  const total = Math.round(steps.reduce((sum, key) => sum + percent(key), 0) / steps.length);
+
+  // ---- Run header: title, overall progress, actions ----
   const header = `
   <section class="panel run">
     <div class="run__top">
-      <div>
-        <h2 class="run__title">${esc(profile?.headline || t(hr ? 'Candidate report' : 'Your CV report'))}</h2>
+      <div class="run__heading">
+        <h2 class="run__title" dir="auto">${esc(profile?.headline || t(hr ? 'Candidate report' : 'Your CV report'))}</h2>
         <p class="muted small">${esc(t(STATUS_TEXT[a.status] ?? a.status))}${when(technical, () => ` · ${esc(a.model)}`)} · ${t(isArabic() ? 'Arabic' : 'English')}</p>
       </div>
       <div class="run__actions">
@@ -78,9 +96,15 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
         }
       </div>
     </div>
-    <div class="progress" role="progressbar" aria-valuenow="${pctDone}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Sections complete')}">
-      <div class="progress__fill ${running ? 'is-live' : ''}" style="width:${pctDone}%"></div>
-    </div>
+    ${when(
+      running,
+      () => `<div class="run__progress">
+      <div class="progress" role="progressbar" aria-valuenow="${total}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Whole report')}">
+        <div class="progress__fill is-live" style="width:${total}%"></div>
+      </div>
+      <strong class="run__percent">${total}%</strong>
+    </div>`,
+    )}
     <p class="run__meta small">
       <span><strong>${t('{done} of {total}', { done: p.completed, total: p.total })}</strong> ${t('sections complete')}</span>
       ${when(p.failed, () => `<span class="text-danger">${t('{n} failed', { n: p.failed })}</span>`)}
@@ -89,43 +113,50 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
     ${when(a.error, () => `<p class="form-error">${esc(a.error)}</p>`)}
   </section>`;
 
-  // ---- Candidate profile: headline facts + skill pills ----
-  let profileHtml = '';
-  if (profile) {
-    const skills = Array.isArray(profile.skills) ? profile.skills : [];
-    profileHtml = `
-    <section class="panel profile">
-      <h3 class="profile__title">${t(hr ? 'Candidate at a glance' : 'Your profile at a glance')}</h3>
-      <div class="chips">
-        ${when(profile.seniority, () => `<span class="chip">${esc(term(profile.seniority))}</span>`)}
-        ${when(profile.total_years_experience != null, () => `<span class="chip">${esc(t('{n} years', { n: profile.total_years_experience }))}</span>`)}
-        ${when(profile.primary_domain, () => `<span class="chip">${esc(profile.primary_domain)}</span>`)}
-        ${when(profile.extraction_confidence != null, () => `<span class="chip">${esc(t('read with {p} confidence', { p: fmtPercent(profile.extraction_confidence) }))}</span>`)}
-      </div>
-      ${when(skills.length, () => `<div class="chips">${each(skills.slice(0, 18), (s) => `<span class="chip chip--skill" dir="auto">${esc(s.name)}</span>`)}
-        ${when(skills.length > 18, () => `<span class="muted small">${t('+{n} more', { n: skills.length - 18 })}</span>`)}</div>`)}
-    </section>`;
+  // ---- One row per step, in the order they are written ----
+  // The row being written is open by default; finished ones show their result in one line.
+  const options = (key, writing = false) => ({
+    open: opened.get(key) ?? writing,
+    percent: percent(key),
+    note: when(writing && chars[key], () => `${t('Writing')} · ${duration(Date.now() - timings[key].startedAt)}`),
+  });
+
+  let first = '';
+  if (a.profile) {
+    const label = hr ? 'Candidate at a glance' : 'Your profile at a glance';
+    first = shell({ ...PROFILE, label }, 'done', profileBody(a.profile), { ...options('profile'), payload: a.profile });
   } else if (running) {
-    profileHtml = `<section class="panel profile"><h3 class="profile__title">${t('Reading the CV…')}</h3>${skeleton}</section>`;
+    const started = timings.profile || drafts.profile;
+    first = shell(PROFILE, started ? 'writing' : 'queued', started ? (parsed.profile ? profileBody(parsed.profile) : skeleton) : '', options('profile', !!started));
   }
 
-  // ---- One card per requested section ----
-  const grid = ordered
+  const rows = ordered
     .map((s) => {
-      const opts = { collapsed: collapsed.has(s.key) };
-      if (a.result?.[s.key]) return sectionCard(s, a.result[s.key], opts);
+      if (a.result?.[s.key]) return sectionCard(s, a.result[s.key], options(s.key));
       const why = a.sections_failed?.[s.key];
       if (why) {
         return shell(s, 'failed', `<p class="muted">${esc(t('This section could not be written ({why}).', { why }))}</p>`, {
-          ...opts,
+          ...options(s.key),
           actions: when(a.cv_id, () => `<button type="button" class="btn btn--secondary btn--sm" data-retry="${esc(s.key)}">${icon('retry')} ${t('Retry')}</button>`),
         });
       }
-      if (parsed[s.key]) return sectionCard(s, parsed[s.key], { ...opts, status: 'writing' });
-      if (!running) return shell(s, 'skipped', `<p class="muted">${t('This section was not produced.')}</p>`, opts);
-      return shell(s, timings[s.key] || drafts[s.key] ? 'writing' : 'queued', skeleton, opts);
+      if (!running) return shell(s, 'skipped', '');
+      if (parsed[s.key]) return sectionCard(s, parsed[s.key], { ...options(s.key, true), status: 'writing' });
+      if (timings[s.key]) return shell(s, 'writing', skeleton, options(s.key, true));
+      return shell(s, 'queued', '');
     })
     .join('');
+
+  const finished = steps.filter((key) => key === 'profile' ? a.profile : a.result?.[key]);
+  const allOpen = finished.length > 0 && finished.every((key) => opened.get(key));
+  const report = `
+  <div class="report">
+    <div class="report__bar">
+      <span class="muted small">${t(running ? 'Written from top to bottom' : 'Open a section to read it')}</span>
+      ${when(finished.length, () => `<button type="button" class="link-btn small" data-toggle-all="${allOpen ? 'close' : 'open'}">${t(allOpen ? 'Close all' : 'Open all')}</button>`)}
+    </div>
+    ${first}${rows}
+  </div>`;
 
   const tech = when(
     technical && (events.length || Object.keys(timings).length),
@@ -137,7 +168,7 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
   );
 
   return `<article class="analysis" lang="${isArabic() ? 'ar' : 'en'}" dir="${isArabic() ? 'rtl' : 'ltr'}">
-    ${header}${profileHtml}<div class="grid">${grid}</div>${tech}
+    ${header}${report}${tech}
   </article>`;
 }
 

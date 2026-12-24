@@ -65,6 +65,18 @@ async def test_subset_only_runs_requested(cv_text: str) -> None:
     assert final.get("career_fields") is None and final["improvement_tips"]["overall_cv_score"]
 
 
+async def test_sections_run_in_the_requested_order(cv_text: str) -> None:
+    model = FakeChatModel()
+    caller = StructuredCaller(
+        ModelSpec(Provider.fake, "fake-v1", model, None), max_concurrency=1, timeout_s=10
+    )
+    graph = build_graph(caller, checkpointer=InMemorySaver())
+    sections = ["salary_estimate", "improvement_tips", "ats_score"]
+    final = await graph.ainvoke(state(cv_text, sections=sections), config=CFG)
+    assert final["status"] == "completed"
+    assert model.calls == ["CandidateProfile", "SalaryEstimate", "ImprovementTips", "AtsScore"]
+
+
 async def test_partial_when_one_section_fails(cv_text: str) -> None:
     _model, graph = make(FakeChatModel(fail_schemas={"SkillHalfLife"}))
     final = await graph.ainvoke(state(cv_text), config=CFG)
