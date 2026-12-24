@@ -8,7 +8,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cv_agent.db.models import ApiKey, Role, User, UserSession
@@ -164,6 +164,10 @@ class Accounts:
 
     def set_password(self, user: User, password: str) -> None:
         user.password_hash = hash_password(check_password_rules(password))
+
+    async def delete_user(self, user_id: uuid.UUID) -> None:
+        """The database removes the user's CVs, analyses, sessions, keys and reports with it."""
+        await self.s.execute(delete(User).where(User.id == user_id))
 
     def start_two_factor(self, user: User) -> str:
         user.totp_secret = new_totp_secret()

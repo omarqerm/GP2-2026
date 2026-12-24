@@ -255,8 +255,12 @@ async def list_analyses(
     )
     has_more = len(rows) > limit
     rows = rows[:limit]
+    names = await CvRepository(session).file_names({r.cv_id for r in rows})
+    items = [AnalysisOut.model_validate(r) for r in rows]
+    for item in items:
+        item.file_name = names.get(item.cv_id)
     return AnalysisList(
-        items=[AnalysisOut.model_validate(r) for r in rows],
+        items=items,
         next_cursor=rows[-1].created_at.isoformat() if has_more and rows else None,
     )
 
@@ -276,16 +280,17 @@ async def get_analysis(
 @router.delete(
     "/analyses/{analysis_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete an analysis and its checkpoints",
+    summary="Delete an analysis, and the CV text when this was its last analysis",
 )
 async def delete_analysis(
     request: Request, session: SessionDep, principal: PrincipalDep, analysis_id: uuid.UUID
 ) -> Response:
-    await _require_owned(session, principal, analysis_id)
+    row = await _require_owned(session, principal, analysis_id)
     await request.app.state.jobs.cancel(analysis_id)
     deleted = await AnalysisRepository(session).delete(analysis_id)
     if not deleted:
         raise NotFoundError("Analysis not found")
+    await CvRepository(session).delete_if_unused(row.cv_id)
     await request.app.state.delete_checkpoints([str(analysis_id)])
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -333,6 +338,7 @@ async def stream_analysis(
                 "sections_completed": list(r.sections_completed or []),
                 "sections_failed": r.sections_failed or {},
                 "requested_sections": list(r.requested_sections or []),
+                "ahead": jobs.ahead(r.id),
             },
         }
 

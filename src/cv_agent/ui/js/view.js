@@ -56,7 +56,7 @@ function lanes(ordered, timings) {
 
 // `hr` switches the wording to "the candidate"; `technical` adds the model name and timeline.
 // `opened` holds the rows the user opened or closed; `chars` how much of each section is written.
-export function renderAnalysis(a, { events, drafts, chars, usual, timings, elapsedMs, opened, sections, hr, technical }) {
+export function renderAnalysis(a, { events, drafts, chars, usual, timings, ahead, elapsedMs, opened, sections, hr, technical }) {
   setReportLanguage(a.output_language);
   const running = !TERMINAL.has(a.status);
   const p = a.progress;
@@ -83,7 +83,7 @@ export function renderAnalysis(a, { events, drafts, chars, usual, timings, elaps
     <div class="run__top">
       <div class="run__heading">
         <h2 class="run__title" dir="auto">${esc(profile?.headline || t(hr ? 'Candidate report' : 'Your CV report'))}</h2>
-        <p class="muted small">${esc(t(STATUS_TEXT[a.status] ?? a.status))}${when(technical, () => ` · ${esc(a.model)}`)} · ${t(isArabic() ? 'Arabic' : 'English')}</p>
+        <p class="muted small">${esc(ahead ? t('Waiting in line, {n} ahead', { n: ahead }) : t(STATUS_TEXT[a.status] ?? a.status))}${when(technical, () => ` · ${esc(a.model)}`)} · ${t(isArabic() ? 'Arabic' : 'English')}</p>
       </div>
       <div class="run__actions">
         ${

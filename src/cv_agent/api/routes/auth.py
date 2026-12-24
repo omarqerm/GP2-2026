@@ -24,6 +24,7 @@ from cv_agent.api.schemas.accounts import (
 from cv_agent.api.schemas.common import ERROR_RESPONSES
 from cv_agent.config import Settings, default_sections_for, sections_for
 from cv_agent.db.models import Role, User
+from cv_agent.db.repositories import AnalysisRepository
 from cv_agent.errors import (
     AccountLockedError,
     ConflictError,
@@ -154,7 +155,7 @@ async def me(session: SessionDep, principal: PrincipalDep) -> MeOut:
     )
 
 
-# ---------- My account: password and two-factor ----------
+# ---------- My account: password, two-factor and deleting the account ----------
 
 
 async def _signed_in_user(accounts: Accounts, principal: Principal) -> User:
@@ -239,4 +240,26 @@ async def two_factor_disable(
     accounts.disable_two_factor(user)
     accounts.clear_failures(user)
     await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/delete-account",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete your account with all its CVs and reports (asks for the password again)",
+)
+async def delete_account(
+    request: Request, session: SessionDep, principal: SignedInDep, body: PasswordConfirmIn
+) -> Response:
+    accounts = Accounts(session)
+    user = await _signed_in_user(accounts, principal)
+    await _confirm_password(session, accounts, user, body.password)
+    if principal.is_admin and await accounts.count_admins() <= 1:
+        raise ForbiddenError("Keep at least one active admin")
+    analysis_ids = await AnalysisRepository(session).ids_of_user(user.id)
+    for analysis_id in analysis_ids:
+        await request.app.state.jobs.cancel(analysis_id)
+    await accounts.delete_user(user.id)
+    await session.commit()
+    await request.app.state.delete_checkpoints([str(i) for i in analysis_ids])
     return Response(status_code=status.HTTP_204_NO_CONTENT)

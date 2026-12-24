@@ -135,13 +135,14 @@ example requests, and [docs/postman](docs/postman) has a Postman collection.
 | POST / GET | `/auth/logout`, `/auth/me` | end the session / who is signed in |
 | POST | `/auth/password` | change your own password |
 | POST | `/auth/2fa/setup`, `/auth/2fa/enable`, `/auth/2fa/disable` | two-factor login on or off |
+| POST | `/auth/delete-account` | delete your own account with all its CVs and reports |
 | GET | `/v1/meta` | model, versions and section names |
 | POST | `/v1/analyses` | upload a CV and start an analysis (multipart form) |
 | POST | `/v1/analyses/text` | same, with the CV as text (JSON) |
 | GET | `/v1/analyses/{id}` | status and the reports finished so far |
 | GET | `/v1/analyses/{id}/stream` | live progress as Server-Sent Events |
 | GET | `/v1/analyses` | list recent analyses |
-| DELETE | `/v1/analyses/{id}` | delete an analysis |
+| DELETE | `/v1/analyses/{id}` | delete an analysis, and the CV text with its last analysis |
 | POST | `/v1/cvs`, `/v1/cvs/text` | store a CV without analysing it |
 | GET / DELETE | `/v1/cvs/{id}` | read or delete a stored CV (and its analyses) |
 | POST | `/v1/cvs/{id}/analyses` | analyse a stored CV |

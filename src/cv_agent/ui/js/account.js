@@ -1,6 +1,6 @@
-// "My account" view: change password, and turn two-factor login on or off.
+// "My account" view: change password, two-factor login on or off, delete the account.
 import { api } from './api.js';
-import { updateUser } from './auth-service.js';
+import { clearSession, updateUser } from './auth-service.js';
 import { icon } from './components.js';
 import { each, esc, when } from './html.js';
 import { PASSWORD_RULE, passwordIsStrong } from './password.js';
@@ -32,6 +32,15 @@ export async function accountView() {
         <p class="form-error" role="alert" hidden></p>
         <button class="btn btn--primary" type="submit">Change password</button>
         <p class="muted small">Your other devices will be signed out.</p>
+      </form>
+    </section>
+    <section class="panel">
+      <h2 class="panel__title">Delete my account</h2>
+      <p>This deletes your account, your CVs and all your reports. It cannot be undone.</p>
+      <form class="account-form" id="delete-form">
+        ${passwordField('password', 'Your password', 'current-password')}
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn btn--danger" type="submit">Delete my account</button>
       </form>
     </section>
   </div>`;
@@ -117,6 +126,12 @@ const forms = {
     await api.twoFactorDisable(password);
     toast('Two-factor login is off');
   },
+  'delete-form': async ({ password }) => {
+    await api.deleteAccount(password);
+    clearSession();
+    location.replace('/');
+    return false; // leaving the page, so nothing to draw again
+  },
   'password-form': async (values, toast) => {
     if (!passwordIsStrong(values.new_password)) throw new Error(PASSWORD_RULE);
     if (values.new_password !== values.repeat_password) throw new Error('The two new passwords are not the same.');
@@ -127,15 +142,14 @@ const forms = {
 
 export const isAccountForm = (form) => form.id in forms;
 
-/** Sends a form on this page. Errors are shown inside the form's panel; returns true on success. */
+/** Sends a form on this page. Errors are shown inside the form's panel; returns true when the page must be drawn again. */
 export async function accountSubmit(form, toast) {
   const button = form.querySelector('button[type="submit"]');
   const error = form.querySelector('.form-error') ?? form.parentElement.querySelector('.form-error');
   button.disabled = true;
   error.hidden = true;
   try {
-    await forms[form.id](Object.fromEntries(new FormData(form)), toast);
-    return true;
+    return (await forms[form.id](Object.fromEntries(new FormData(form)), toast)) !== false;
   } catch (err) {
     error.textContent = err.message.replace(/ \(\d+\)$/, '');
     error.hidden = false;
