@@ -32,7 +32,9 @@ def test_ui_served_at_root_and_api_still_routed() -> None:
     assert dashboard.status_code == 200
     assert 'src="js/app.js"' in dashboard.text
     for asset in ("/css/dashboard.css", "/js/app.js", "/js/api.js", "/js/partial-json.js"):
-        assert client.get(asset).status_code == 200, asset
+        response = client.get(asset)
+        assert response.status_code == 200, asset
+        assert response.headers["cache-control"] == "no-cache", asset
     assert client.get("/healthz").json() == {"status": "ok"}
     assert client.get("/v1/meta").status_code == 401
 
