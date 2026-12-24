@@ -12,11 +12,21 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cv_agent.db.models import ApiKey, Role, User, UserSession
+from cv_agent.security import (
+    check_password_rules,
+    clean_code,
+    hash_backup_code,
+    match_totp,
+    new_backup_codes,
+    new_totp_secret,
+)
 
 SESSION_PREFIX = "sess_"
 API_KEY_PREFIX = "cvk_"
 _SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2**14, 8, 1
 _TOUCH_EVERY = timedelta(seconds=30)
+MAX_FAILED_LOGINS = 5
+LOCK_TIME = timedelta(minutes=15)
 
 
 def hash_password(password: str) -> str:
@@ -56,6 +66,11 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 _DUMMY_HASH = hash_password(secrets.token_hex(8))
+
+
+def verify_nothing(password: str) -> None:
+    """Take as long as a real check, so timing does not reveal which emails have an account."""
+    verify_password(password, _DUMMY_HASH)
 
 
 def token_digest(token: str) -> str:
@@ -114,7 +129,7 @@ class Accounts:
     ) -> User:
         user = User(
             email=email.strip().lower(),
-            password_hash=hash_password(password),
+            password_hash=hash_password(check_password_rules(password)),
             first_name=first_name.strip(),
             last_name=last_name.strip(),
             role=role.value,
@@ -125,12 +140,66 @@ class Accounts:
         await self.s.flush()
         return user
 
-    async def authenticate(self, email: str, password: str) -> User | None:
-        user = await self.by_email(email)
-        if user is None:
-            verify_password(password, _DUMMY_HASH)
+    async def for_sign_in(self, email: str) -> User | None:
+        """Load the user and hold the row, so two attempts at once are counted one by one."""
+        stmt = select(User).where(User.email == email.strip().lower()).with_for_update()
+        return (await self.s.execute(stmt)).scalar_one_or_none()
+
+    async def get_for_update(self, user_id: uuid.UUID) -> User | None:
+        return await self.s.get(User, user_id, with_for_update=True)
+
+    def is_locked(self, user: User) -> bool:
+        return user.locked_until is not None and now() < user.locked_until
+
+    def record_failure(self, user: User) -> None:
+        """Count a wrong password or code. Too many in a row lock the account for a while."""
+        user.failed_logins += 1
+        if user.failed_logins >= MAX_FAILED_LOGINS:
+            user.failed_logins = 0
+            user.locked_until = now() + LOCK_TIME
+
+    def clear_failures(self, user: User) -> None:
+        user.failed_logins = 0
+        user.locked_until = None
+
+    def set_password(self, user: User, password: str) -> None:
+        user.password_hash = hash_password(check_password_rules(password))
+
+    def start_two_factor(self, user: User) -> str:
+        user.totp_secret = new_totp_secret()
+        user.totp_last_step = None
+        return user.totp_secret
+
+    def enable_two_factor(self, user: User, code: str) -> list[str] | None:
+        """Turn it on if the first code is right. Returns the backup codes, shown only once."""
+        step = match_totp(user.totp_secret, clean_code(code)) if user.totp_secret else None
+        if step is None:
             return None
-        return user if verify_password(password, user.password_hash) else None
+        codes = new_backup_codes()
+        user.two_factor_enabled = True
+        user.totp_last_step = step
+        user.backup_code_hashes = [hash_backup_code(c) for c in codes]
+        return codes
+
+    def disable_two_factor(self, user: User) -> None:
+        user.two_factor_enabled = False
+        user.totp_secret = None
+        user.totp_last_step = None
+        user.backup_code_hashes = []
+
+    def check_second_factor(self, user: User, code: str) -> bool:
+        """Accept the 6-digit code from the phone, or a backup code. Each works only once."""
+        if not user.totp_secret:
+            return False
+        step = match_totp(user.totp_secret, clean_code(code), user.totp_last_step)
+        if step is not None:
+            user.totp_last_step = step
+            return True
+        used = hash_backup_code(code)
+        if used in user.backup_code_hashes:
+            user.backup_code_hashes = [h for h in user.backup_code_hashes if h != used]
+            return True
+        return False
 
     async def open_session(
         self, user: User, *, idle_timeout: timedelta, max_age: timedelta
@@ -177,12 +246,15 @@ class Accounts:
             update(UserSession).where(UserSession.id == session_id).values(revoked_at=func.now())
         )
 
-    async def revoke_all_sessions(self, user_id: uuid.UUID) -> None:
-        await self.s.execute(
-            update(UserSession)
-            .where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
-            .values(revoked_at=func.now())
+    async def revoke_all_sessions(
+        self, user_id: uuid.UUID, *, keep: uuid.UUID | None = None
+    ) -> None:
+        stmt = update(UserSession).where(
+            UserSession.user_id == user_id, UserSession.revoked_at.is_(None)
         )
+        if keep is not None:
+            stmt = stmt.where(UserSession.id != keep)
+        await self.s.execute(stmt.values(revoked_at=func.now()))
 
     async def create_api_key(self, user: User, name: str) -> tuple[str, ApiKey]:
         key = API_KEY_PREFIX + secrets.token_urlsafe(32)

@@ -103,3 +103,21 @@ async def create_user(
             return f"created {user.email} with role {user.role}"
     finally:
         await db.dispose()
+
+
+async def unlock_user(settings: Settings, *, email: str) -> str:
+    from cv_agent.accounts import Accounts
+
+    db = Database(create_engine(settings))
+    try:
+        async with db.session() as session:
+            accounts = Accounts(session)
+            user = await accounts.by_email(email)
+            if user is None:
+                return f"no account with the email {email}"
+            accounts.disable_two_factor(user)
+            accounts.clear_failures(user)
+            await session.commit()
+            return f"{user.email} is unlocked and two-factor is off"
+    finally:
+        await db.dispose()

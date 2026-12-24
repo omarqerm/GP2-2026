@@ -67,6 +67,11 @@ class ValidationFailedError(AppError):
     code = "validation_error"
 
 
+class AccountLockedError(AppError):
+    status_code = 429
+    code = "account_locked"
+
+
 class ServiceUnavailableError(AppError):
     status_code = 503
     code = "service_unavailable"

@@ -3,6 +3,7 @@ import { strings, applyStrings } from "./strings.js";
 import { register, saveSession } from "./auth-service.js";
 import * as ui from "./components.js";
 import { DASHBOARD_URL } from "./config.js";
+import { passwordIsStrong } from "./password.js";
 
 const firstName = document.getElementById("first-name");
 const lastName = document.getElementById("last-name");
@@ -49,7 +50,7 @@ function validateEmail() {
 
 function validatePassword() {
   if (!password.value) return ui.setFieldError(password, strings.errors.passwordRequired);
-  if (password.value.length < 8) return ui.setFieldError(password, strings.errors.passwordShort);
+  if (!passwordIsStrong(password.value)) return ui.setFieldError(password, strings.errors.passwordWeak);
   return ui.setFieldError(password, "");
 }
 

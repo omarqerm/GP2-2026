@@ -73,6 +73,8 @@ the sign-up page.
 
 ## Accounts and roles
 
+How sign-in is protected, in plain words: [docs/security.md](docs/security.md).
+
 People sign up with first name, last name, email and password. Passwords are stored as scrypt
 hashes. A session ends after 30 minutes without activity (`SESSION_IDLE_MINUTES`) or 12 hours in
 total (`SESSION_MAX_HOURS`); "Remember me" keeps it for 14 days (`SESSION_REMEMBER_DAYS`). Sign-in
@@ -83,7 +85,7 @@ attempts are limited to 10 a minute per address (`RATE_LIMIT_LOGIN`).
 | Job seeker | "Job seeker" | their own CV analyses |
 | HR manager | "HR manager" | their candidates, up to 10 CVs at once, job-description matching, a **Candidates** table with CSV / JSON export |
 | Technical integrator | "Developer" | **API access**: create and revoke personal API keys, examples, link to `/docs` |
-| System admin | created with `cv-agent create-user --role admin` | everything, plus **Admin**: database and Ollama health, model pulled / loaded, request latency (average, median, 95th percentile) and time per analysis step, and user management (disable, enable, change role, reset password) |
+| System admin | created with `cv-agent create-user --role admin` | everything, plus **Admin**: database and Ollama health, model pulled / loaded, request latency (average, median, 95th percentile) and time per analysis step, and user management (disable, enable, change role, reset password, turn off two-factor) |
 
 Job seekers and HR managers each get their own set of sections, so each report only holds what
 that reader needs and finishes sooner. Ticked by default are the first ones listed; the rest can
@@ -131,6 +133,8 @@ example requests, and [docs/postman](docs/postman) has a Postman collection.
 | GET | `/healthz`, `/readyz` | is the server up / is the database reachable |
 | POST | `/auth/register`, `/auth/login` | create an account / sign in, returns a session token |
 | POST / GET | `/auth/logout`, `/auth/me` | end the session / who is signed in |
+| POST | `/auth/password` | change your own password |
+| POST | `/auth/2fa/setup`, `/auth/2fa/enable`, `/auth/2fa/disable` | two-factor login on or off |
 | GET | `/v1/meta` | model, versions and section names |
 | POST | `/v1/analyses` | upload a CV and start an analysis (multipart form) |
 | POST | `/v1/analyses/text` | same, with the CV as text (JSON) |
@@ -145,7 +149,7 @@ example requests, and [docs/postman](docs/postman) has a Postman collection.
 | GET | `/v1/analyses/export?format=csv\|json` | candidates table (HR managers, admins) |
 | GET / POST / DELETE | `/v1/me/api-keys` | personal API keys (integrators, admins) |
 | GET | `/v1/admin/system`, `/v1/admin/metrics` | health and latency (admins) |
-| GET / PATCH | `/v1/admin/users` | list users, disable, change role, reset password (admins) |
+| GET / PATCH | `/v1/admin/users` | list users, disable, change role, reset password, turn off two-factor (admins) |
 
 Every response carries a `Server-Timing: app;dur=<ms>` header with the time the server took.
 
@@ -219,6 +223,7 @@ src/cv_agent/
   ingestion/   reading PDF, Word and text files
   db/          tables and queries
   accounts.py  passwords, sessions, API keys and roles
+  security.py  password rule and two-factor codes
   monitoring.py  request latency and Ollama health for the admin page
   exporting.py   CSV and JSON exports
   jobs/        background job runner

@@ -67,6 +67,11 @@ export const api = {
     }
   },
   me: () => request('/auth/me'),
+  changePassword: (current_password, new_password) =>
+    request('/auth/password', { method: 'POST', json: { current_password, new_password } }),
+  twoFactorSetup: () => request('/auth/2fa/setup', { method: 'POST' }),
+  twoFactorEnable: (code) => request('/auth/2fa/enable', { method: 'POST', json: { code } }),
+  twoFactorDisable: (password) => request('/auth/2fa/disable', { method: 'POST', json: { password } }),
   meta: () => request(`${BASE}/meta`),
   listAll: (limit = 100) => request(`${BASE}/analyses?limit=${limit}`),
   apiKeys: () => request(`${BASE}/me/api-keys`),
