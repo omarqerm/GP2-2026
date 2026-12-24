@@ -4,6 +4,7 @@ import { icon, renderLogo, setLoading, setupThemeToggle } from './components.js'
 import { setupPanels } from './panels.js';
 
 import { each, esc, fmtDate } from './html.js';
+import { usualLengths } from './progress.js';
 import { SECTIONS as ALL_SECTIONS, sectionsFor } from './sections.js';
 import { renderAnalysis, renderEmpty } from './view.js';
 
@@ -53,6 +54,10 @@ const state = {
   events: [],
   /** Partial JSON text per section while it streams. */
   drafts: {},
+  /** Characters written per section, counted by the server. */
+  chars: {},
+  /** Usual length of each section, to turn `chars` into a percentage. */
+  usual: {},
   timings: {},
   mode: 'file',
   /** Chosen CV files (only ever one for job seekers). */
@@ -61,8 +66,8 @@ const state = {
   available: SECTIONS,
   selected: new Set(),
   confirmDelete: null,
-  /** Section cards the user collapsed. */
-  collapsed: new Set(),
+  /** Report rows the user opened (true) or closed (false). */
+  opened: new Map(),
   /** true / false once /readyz and /v1/meta have answered. */
   apiOk: null,
 };
@@ -93,9 +98,11 @@ function renderContent() {
   host.innerHTML = renderAnalysis(a, {
     events: state.events,
     drafts: state.drafts,
+    chars: state.chars,
+    usual: state.usual,
     timings: state.timings,
     elapsedMs: elapsed(a),
-    collapsed: state.collapsed,
+    opened: state.opened,
     sections: SECTIONS,
     hr: HR,
     technical: TECHNICAL,
@@ -103,6 +110,8 @@ function renderContent() {
   for (const d of host.querySelectorAll('details[data-key]')) {
     if (open.has(d.dataset.key)) d.open = true;
   }
+  // The section being written shows its newest lines, in a box that does not grow.
+  for (const body of host.querySelectorAll('.card--writing .card__body')) body.scrollTop = body.scrollHeight;
   if (focusAttr) host.querySelector(`[${focusAttr.name}="${CSS.escape(focusAttr.value)}"]`)?.focus();
 }
 
@@ -195,10 +204,10 @@ function renderMode() {
 function renderSectionChecks() {
   $('#section-checks').innerHTML = each(
     state.available,
-    (s) => `<label class="pick">
+    (s) => `<label class="pick" title="${esc(s.desc)}">
       <input type="checkbox" data-section="${s.key}" ${state.selected.has(s.key) ? 'checked' : ''} />
       <span class="pick__icon">${icon(s.icon)}</span>
-      <span class="pick__text"><strong>${esc(s.label)}</strong><span>${esc(s.desc)}</span></span>
+      <span class="pick__text">${esc(s.label)}</span>
     </label>`,
   );
   renderSectionCount();
@@ -337,11 +346,18 @@ async function startBatch(options) {
   if (problems.length) setFormError(`Some CVs could not be started. ${problems.join(' ')}`);
   if (ids.length) {
     toast(`${ids.length} CVs started. Open each one from ${TEXT.history}.`);
-    state.collapsed.clear();
+    state.opened.clear();
     await open(ids[0]);
+    showReport();
     await loadHistory();
   }
   updateStart();
+}
+
+// The form is taller than the screen: bring the top of the report into view.
+function showReport() {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('#content').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 }
 
 // Starts an analysis and opens it live. Used by "Analyse my CV" and by "Retry".
@@ -352,9 +368,10 @@ async function launch(request) {
   try {
     const accepted = await request();
     if (accepted.reused) toast('This CV was already analysed with the same settings, so the saved result is shown.');
-    state.collapsed.clear();
+    state.opened.clear();
     state.current = await api.get(accepted.analysis_id);
     watch(accepted.analysis_id);
+    showReport();
     await loadHistory();
   } catch (err) {
     setFormError(describe(err));
@@ -372,9 +389,13 @@ function retry(key) {
 
 // "Copy" on a card, or "Copy all": copies the readable text of the cards.
 async function copyCards(cards) {
+  // A closed section has no visible text to read, so open them all for a moment.
+  const closed = cards.filter((c) => !c.classList.contains('is-open'));
+  closed.forEach((c) => c.classList.add('is-open'));
   const text = cards
     .map((c) => `${c.querySelector('.card__title').textContent}\n\n${c.querySelector('.card__body').innerText.trim()}`)
     .join('\n\n\n');
+  closed.forEach((c) => c.classList.remove('is-open'));
   try {
     await navigator.clipboard.writeText(text);
     toast(cards.length > 1 ? 'Report copied to the clipboard' : 'Section copied to the clipboard');
@@ -385,13 +406,16 @@ async function copyCards(cards) {
 
 async function open(id) {
   state.confirmDelete = null;
+  const shown = state.current?.id;
   try {
     const row = await api.get(id);
     state.current = row;
     if (TERMINAL.has(row.status)) {
       stopStream();
       resetLive();
+      if (row.id !== shown) state.opened = new Map([[row.requested_sections[0], true]]);
     } else {
+      if (row.id !== shown) state.opened.clear();
       watch(id);
     }
     renderHistory();
@@ -433,12 +457,14 @@ async function remove(id) {
 function resetLive() {
   state.events = [];
   state.drafts = {};
+  state.chars = {};
   state.timings = {};
 }
 
 function watch(id) {
   stopStream();
   resetLive();
+  state.usual = usualLengths(state.history, state.current.output_language);
   ticker = setInterval(scheduleRender, 1000);
   connect(id);
   scheduleRender();
@@ -517,6 +543,7 @@ async function onEvent(id, evt) {
       markStart(key, idx >= 0 ? idx + 1 : null);
     }
     const d = evt.data ?? {};
+    state.chars[key] = d.chars ?? 0;
     state.drafts[key] = (d.reset ? '' : (state.drafts[key] ?? '')) + (d.delta ?? '');
     scheduleRender();
     return;
@@ -653,9 +680,10 @@ function wire() {
     }
   });
 
-  // Buttons inside the results: stop, retry, copy, collapse, copy all, PDF.
+  // Buttons inside the results: stop, retry, copy, open or close, copy all, PDF.
+  // A click anywhere on a row's header opens or closes it.
   $('#content').addEventListener('click', (e) => {
-    const btn = e.target.closest('button');
+    const btn = e.target.closest('button') ?? e.target.closest('.card__head')?.querySelector('[data-toggle]');
     if (!btn) return;
     const d = btn.dataset;
     if (d.cancel) void cancel(d.cancel);
@@ -664,9 +692,13 @@ function wire() {
     else if (d.copyAll !== undefined) void copyCards([...document.querySelectorAll('#content .card--done')]);
     else if (d.print !== undefined) window.print();
     else if (d.export) void api.download(`/analyses/${d.export}/export?format=${d.format}`).catch((err) => toast(describe(err)));
-    else if (d.collapse) {
-      if (state.collapsed.has(d.collapse)) state.collapsed.delete(d.collapse);
-      else state.collapsed.add(d.collapse);
+    else if (d.toggle) {
+      state.opened.set(d.toggle, !btn.closest('.card').classList.contains('is-open'));
+      renderContent();
+    } else if (d.toggleAll) {
+      for (const card of document.querySelectorAll('#content .card--done')) {
+        state.opened.set(card.dataset.section, d.toggleAll === 'open');
+      }
       renderContent();
     }
   });
