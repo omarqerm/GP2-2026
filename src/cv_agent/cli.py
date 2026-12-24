@@ -72,10 +72,14 @@ def _cmd_create_user(args: argparse.Namespace) -> int:
     import getpass
 
     from cv_agent.jobs.maintenance import create_user
+    from cv_agent.security import PASSWORD_RULE, check_password_rules
 
-    password = args.password or getpass.getpass("Password (at least 8 characters): ")
-    if len(password) < 8:
-        print("password must be at least 8 characters", file=sys.stderr)
+    print(PASSWORD_RULE)
+    password = args.password or getpass.getpass("Password: ")
+    try:
+        check_password_rules(password)
+    except ValueError:
+        print("this password does not follow the rule above", file=sys.stderr)
         return 2
     message = eventloop.run(
         create_user(
@@ -88,6 +92,13 @@ def _cmd_create_user(args: argparse.Namespace) -> int:
         )
     )
     print(message)
+    return 0
+
+
+def _cmd_unlock_user(args: argparse.Namespace) -> int:
+    from cv_agent.jobs.maintenance import unlock_user
+
+    print(eventloop.run(unlock_user(get_settings(), email=args.email)))
     return 0
 
 
@@ -148,6 +159,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     up.add_argument("--password", help="leave out to be asked for it")
     up.set_defaults(func=_cmd_create_user)
+
+    un = sub.add_parser(
+        "unlock-user", help="lost phone or locked out: turn two-factor off and unlock the account"
+    )
+    un.add_argument("--email", required=True)
+    un.set_defaults(func=_cmd_unlock_user)
 
     sub.add_parser("doctor", help="check database and provider connectivity").set_defaults(
         func=_cmd_doctor

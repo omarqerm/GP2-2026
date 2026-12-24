@@ -9,7 +9,7 @@ from fastapi import APIRouter, Query, Request
 from sqlalchemy import func, select
 
 from cv_agent import __version__
-from cv_agent.accounts import Accounts, hash_password
+from cv_agent.accounts import Accounts
 from cv_agent.api.deps import AdminDep, SessionDep, SettingsDep
 from cv_agent.api.schemas.accounts import UserOut, UserUpdateIn
 from cv_agent.api.schemas.common import ERROR_RESPONSES
@@ -122,7 +122,10 @@ async def update_user(
     if body.is_active is not None:
         user.is_active = body.is_active
     if body.password is not None:
-        user.password_hash = hash_password(body.password)
+        accounts.set_password(user, body.password)
+        accounts.clear_failures(user)
+    if body.two_factor_enabled is False:
+        accounts.disable_two_factor(user)
     if body.is_active is False or body.password is not None:
         await accounts.revoke_all_sessions(user.id)
     await session.commit()

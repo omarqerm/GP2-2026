@@ -23,6 +23,11 @@ def _client_key(request: Request) -> str:
     return request.client.host if request.client else "anonymous"
 
 
+def client_address(request: Request) -> str:
+    """Key for sign-in limits. Headers are ignored here: the caller could change them each time."""
+    return request.client.host if request.client else "anonymous"
+
+
 def analyses_limit() -> str:
     """Limit provider; slowapi calls it with no arguments on every request."""
     return _LIMITS["analyses"]

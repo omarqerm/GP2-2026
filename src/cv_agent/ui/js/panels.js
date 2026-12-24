@@ -1,8 +1,10 @@
 // The role-specific views next to "Analyses": Candidates (HR), API access (developers), Admin.
+import { accountClick, accountSubmit, accountView, isAccountForm, leaveAccount } from './account.js';
 import { api } from './api.js';
 import { getUser } from './auth-service.js';
 import { icon } from './components.js';
 import { each, esc, fmtDate, when } from './html.js';
+import { PASSWORD_RULE, passwordIsStrong } from './password.js';
 
 const $ = (sel) => document.querySelector(sel);
 const ROLE_LABELS = { job_seeker: 'Job seeker', hr_manager: 'HR manager', integrator: 'Developer', admin: 'Admin' };
@@ -26,6 +28,7 @@ export function setupPanels({ role, toast, onShowAnalyses }) {
 
 async function show(view) {
   current = view;
+  if (view !== 'account') leaveAccount();
   for (const tab of document.querySelectorAll('[data-view]')) {
     if (tab.dataset.view === view) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
@@ -41,7 +44,7 @@ async function render() {
   const host = $('#panel-view');
   host.innerHTML = `<div class="panel"><p class="muted">Loading…</p></div>`;
   try {
-    host.innerHTML = await { candidates, api: apiAccess, admin }[current]();
+    host.innerHTML = await { candidates, api: apiAccess, admin, account: accountView }[current]();
   } catch (err) {
     host.innerHTML = `<div class="panel"><p class="form-error">${esc(err.message ?? err)}</p></div>`;
   }
@@ -221,7 +224,8 @@ async function admin() {
               u.id === self
                 ? '<span class="muted small">you</span>'
                 : `<button type="button" class="btn btn--${u.is_active ? 'danger' : 'secondary'} btn--sm" data-toggle-user="${esc(u.id)}" data-active="${u.is_active}">${u.is_active ? 'Disable' : 'Enable'}</button>
-              <button type="button" class="btn btn--secondary btn--sm" data-reset-user="${esc(u.id)}">Reset password</button>`
+              <button type="button" class="btn btn--secondary btn--sm" data-reset-user="${esc(u.id)}">Reset password</button>
+              ${when(u.two_factor_enabled, () => `<button type="button" class="btn btn--secondary btn--sm" data-two-factor-off="${esc(u.id)}">Turn off two-factor</button>`)}`
             }</td>
           </tr>`,
         )}</tbody>
@@ -247,6 +251,16 @@ async function onClick(e) {
   const d = btn.dataset;
   if (d.bulk) return run(() => api.download(`/analyses/export?format=${d.bulk}`));
   if (d.one) return run(() => api.download(`/analyses/${d.one}/export?format=json`));
+  if (d.account) {
+    let redraw = false;
+    await run(async () => (redraw = await accountClick(d.account, ctx.toast)));
+    if (redraw) await render();
+    return;
+  }
+  if (d.twoFactorOff) {
+    await run(() => api.updateUser(d.twoFactorOff, { two_factor_enabled: false }), 'Two-factor turned off for this user');
+    return render();
+  }
   if (d.reload !== undefined) return render();
   if (d.copyKey !== undefined) {
     return run(() => navigator.clipboard.writeText(newKey), 'Key copied to the clipboard');
@@ -261,14 +275,19 @@ async function onClick(e) {
     return render();
   }
   if (d.resetUser) {
-    const password = window.prompt('New password for this user (at least 8 characters):');
+    const password = window.prompt(`New password for this user.\n${PASSWORD_RULE}`);
     if (!password) return;
-    if (password.length < 8) return ctx.toast('The password needs at least 8 characters.');
+    if (!passwordIsStrong(password)) return ctx.toast(PASSWORD_RULE);
     await run(() => api.updateUser(d.resetUser, { password }), 'Password changed. The user was signed out.');
   }
 }
 
 async function onSubmit(e) {
+  if (isAccountForm(e.target)) {
+    e.preventDefault();
+    if (await accountSubmit(e.target, ctx.toast)) await render();
+    return;
+  }
   if (e.target.id !== 'key-create') return;
   e.preventDefault();
   const name = new FormData(e.target).get('name')?.toString().trim();
