@@ -1,5 +1,6 @@
 // The role-specific views next to "Analyses": Candidates (HR), API access (developers), Admin.
 import { accountClick, accountSubmit, accountView, isAccountForm, leaveAccount } from './account.js';
+import { REPORT_FORM, TOPICS, aboutView, reportStatus, sendReport } from './about.js';
 import { api } from './api.js';
 import { getUser } from './auth-service.js';
 import { icon } from './components.js';
@@ -44,7 +45,7 @@ async function render() {
   const host = $('#panel-view');
   host.innerHTML = `<div class="panel"><p class="muted">Loading…</p></div>`;
   try {
-    host.innerHTML = await { candidates, api: apiAccess, admin, account: accountView }[current]();
+    host.innerHTML = await { candidates, api: apiAccess, admin, account: accountView, about: aboutView }[current]();
   } catch (err) {
     host.innerHTML = `<div class="panel"><p class="form-error">${esc(err.message ?? err)}</p></div>`;
   }
@@ -155,7 +156,12 @@ const secs = (v) => (v == null ? '–' : v >= 1000 ? `${(v / 1000).toFixed(1)} s
 
 async function admin() {
   const self = getUser()?.id;
-  const [system, metrics, users] = await Promise.all([api.system(), api.metrics(7), api.users()]);
+  const [system, metrics, users, problems] = await Promise.all([
+    api.system(),
+    api.metrics(7),
+    api.users(),
+    api.allProblemReports(),
+  ]);
   const o = system.ollama;
   const a = metrics.analyses;
   return `
@@ -190,6 +196,28 @@ async function admin() {
         () => `<h3 class="panel__subtitle">Average time per step</h3>
         <table class="data compact"><tbody>${each(a.per_step, (s) => `<tr><td>${esc(s.step)}</td><td>${secs(s.avg_ms)}</td><td class="muted small">p95 ${secs(s.p95_ms)}</td></tr>`)}</tbody></table>`,
       )}
+    </section>
+
+    <section class="panel wide">
+      <h2 class="panel__title">Problem reports <span class="muted small">(${problems.filter((r) => !r.resolved_at).length} open)</span></h2>
+      ${
+        problems.length
+          ? `<div class="table-wrap"><table class="data">
+        <thead><tr><th>From</th><th>About</th><th>Message</th><th>Date</th><th>Status</th><th></th></tr></thead>
+        <tbody>${each(
+          problems,
+          (r) => `<tr>
+            <td><strong>${esc(r.user.first_name)} ${esc(r.user.last_name)}</strong><br /><a class="link small" href="mailto:${esc(r.user.email)}">${esc(r.user.email)}</a></td>
+            <td class="small">${esc(TOPICS[r.topic] ?? r.topic)}</td>
+            <td class="problem__text" dir="auto">${esc(r.message)}</td>
+            <td class="small muted">${esc(fmtDate(r.created_at))}</td>
+            <td>${reportStatus(r)}</td>
+            <td><button type="button" class="btn btn--secondary btn--sm" data-resolve="${esc(r.id)}" data-resolved="${!!r.resolved_at}">${r.resolved_at ? 'Open again' : 'Mark resolved'}</button></td>
+          </tr>`,
+        )}</tbody>
+      </table></div>`
+          : '<p class="muted small">Nothing reported yet. Reports from the About us page appear here.</p>'
+      }
     </section>
 
     <section class="panel wide">
@@ -270,6 +298,10 @@ async function onClick(e) {
     await run(() => api.revokeApiKey(d.revoke), 'Key revoked');
     return render();
   }
+  if (d.resolve) {
+    await run(() => api.resolveProblemReport(d.resolve, d.resolved !== 'true'), 'Report updated');
+    return render();
+  }
   if (d.toggleUser) {
     await run(() => api.updateUser(d.toggleUser, { is_active: d.active !== 'true' }), 'User updated');
     return render();
@@ -286,6 +318,11 @@ async function onSubmit(e) {
   if (isAccountForm(e.target)) {
     e.preventDefault();
     if (await accountSubmit(e.target, ctx.toast)) await render();
+    return;
+  }
+  if (e.target.id === REPORT_FORM) {
+    e.preventDefault();
+    if (await sendReport(e.target, ctx.toast)) await render();
     return;
   }
   if (e.target.id !== 'key-create') return;

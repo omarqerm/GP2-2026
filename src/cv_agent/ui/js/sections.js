@@ -71,32 +71,74 @@ export function ring(value, label, higherIsBetter = true) {
   </div>`;
 }
 
-const BADGES = {
-  queued: () => t('Queued'),
-  writing: () => `${t('Writing')}<span class="dots"></span>`,
-  done: () => `${icon('check')} ${t('Done')}`,
-  failed: () => `${icon('alert')} ${t('Failed')}`,
-  skipped: () => t('Not produced'),
+const STATUS_ICON = { done: 'check', failed: 'alert' };
+const STATUS_NOTE = { queued: 'Waiting', writing: 'Starting…', failed: 'Failed', skipped: 'Not produced' };
+
+// The most useful line of each finished section, readable without opening it.
+// `score` gets a coloured number (higher is better unless `low` is set), `value` a plain one.
+const TAKEAWAYS = {
+  profile: (p) => ({
+    note: [
+      term(p.seniority),
+      p.total_years_experience != null && t('{n} years', { n: p.total_years_experience }),
+      p.primary_domain,
+    ],
+  }),
+  professional_summary: (p) => ({ note: [p.headline] }),
+  career_fields: (p) => ({ note: [`${t('Best fit:')} ${p.best_fit}`] }),
+  improvement_tips: (p) => ({ score: p.overall_cv_score, note: [t('{n} tips', { n: p.tips?.length ?? 0 }), p.tips?.[0]?.issue] }),
+  career_trajectory: (p) => ({ note: [p.next_roles?.[0] && `${t('Next role:')} ${p.next_roles[0].title}`] }),
+  skill_half_life: (p) => ({ note: [`${p.portfolio_summary?.durable_pct ?? 0}% ${t('durable')}`] }),
+  interview_questions: (p) => ({ note: [t('{n} questions', { n: p.questions?.length ?? 0 })] }),
+  automation_risk: (p) => ({ score: p.overall_risk_score, low: true, note: [`${t('Risk level:')} ${term(p.risk_level)}`] }),
+  cognitive_style: (p) => ({ note: [titleCase(p.dominant_style)] }),
+  ats_score: (p) => ({ score: p.overall_score, note: [t(VERDICTS[p.verdict] ?? ''), p.target_role] }),
+  salary_estimate: (p) => ({
+    value: jod(p.monthly_gross_typical),
+    note: [`${jod(p.monthly_gross_min)} – ${jod(p.monthly_gross_max)}`, t('per month')],
+  }),
 };
 
-// The frame every section card shares: icon, title, status badge, copy + collapse buttons.
-export function shell(section, status, body, { collapsed = false, actions = '' } = {}) {
-  const canCopy = status === 'done';
+const scoreTone = (value, low) => {
+  const v = low ? 100 - pct(value) : pct(value);
+  return v >= 70 ? 'good' : v >= 40 ? 'medium' : 'bad';
+};
+
+/** The bar of one section while it waits or is being written. */
+const sectionBar = (label, percent) => `
+  <div class="card__progress">
+    <div class="meter ${percent ? '' : 'is-starting'}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="${esc(label)}">
+      <div class="meter__fill" style="width:${percent}%"></div>
+    </div>
+    <span class="card__percent">${percent}%</span>
+  </div>`;
+
+// One row of the report: icon, title, one line about it, and either its progress bar or its result.
+// The body opens below the row. `percent` is only used while the section is written.
+export function shell(section, status, body, { open = false, percent = 0, note = '', payload = null, actions = '' } = {}) {
   const label = t(section.label);
+  const live = status === 'writing';
+  const result = (status === 'done' && payload && TAKEAWAYS[section.key]?.(payload)) || {};
+  const line = result.note ? result.note.filter(Boolean).join(' · ') : note || t(STATUS_NOTE[status] ?? '');
   return `
-  <section class="card card--${status} ${collapsed ? 'is-collapsed' : ''}" data-section="${esc(section.key)}">
+  <section class="card card--${status} ${open && body ? 'is-open' : ''}" data-section="${esc(section.key)}">
     <header class="card__head">
-      <span class="card__icon">${icon(section.icon)}</span>
-      <h3 class="card__title">${esc(label)}</h3>
-      <span class="badge badge--${status}">${BADGES[status]()}</span>
+      <span class="card__icon">${icon(STATUS_ICON[status] ?? section.icon)}</span>
+      <div class="card__text">
+        <h3 class="card__title">${esc(label)}</h3>
+        <p class="card__note" dir="auto">${esc(line)}</p>
+      </div>
+      ${when(live, () => sectionBar(label, percent))}
+      ${when(result.score != null, () => `<span class="result result--${scoreTone(result.score, result.low)}">${esc(result.score)}<small>/100</small></span>`)}
+      ${when(result.value, () => `<span class="result">${esc(result.value)}</span>`)}
       <span class="card__tools">
         ${actions}
-        ${when(canCopy, () => `<button type="button" class="icon-btn" data-copy="${esc(section.key)}" aria-label="${esc(t('Copy {label}', { label }))}">${icon('copy')}</button>`)}
-        <button type="button" class="icon-btn card__toggle" data-collapse="${esc(section.key)}"
-          aria-expanded="${!collapsed}" aria-label="${esc(t(collapsed ? 'Expand {label}' : 'Collapse {label}', { label }))}">${icon('chevron')}</button>
+        ${when(status === 'done', () => `<button type="button" class="icon-btn card__copy" data-copy="${esc(section.key)}" aria-label="${esc(t('Copy {label}', { label }))}">${icon('copy')}</button>`)}
+        ${when(body, () => `<button type="button" class="icon-btn card__toggle" data-toggle="${esc(section.key)}"
+          aria-expanded="${open}" aria-label="${esc(t(open ? 'Collapse {label}' : 'Expand {label}', { label }))}">${icon('chevron')}</button>`)}
       </span>
     </header>
-    <div class="card__body">${body}</div>
+    ${when(body, () => `<div class="card__body">${body}</div>`)}
   </section>`;
 }
 
@@ -372,7 +414,7 @@ const RENDERERS = {
 };
 
 // One finished (or still streaming) section: its formatted content plus confidence and evidence.
-export function sectionCard(section, p, { status = 'done', collapsed = false } = {}) {
+export function sectionCard(section, p, { status = 'done', ...options } = {}) {
   const render = RENDERERS[section.key];
   const body = render ? render(p, section.key) : `<pre>${esc(JSON.stringify(p, null, 2))}</pre>`;
   return shell(
@@ -396,6 +438,6 @@ export function sectionCard(section, p, { status = 'done', collapsed = false } =
       )}
       ${when(p.disclaimer, () => `<p class="disclaimer">${esc(p.disclaimer)}</p>`)}
     </footer>`,
-    { collapsed },
+    { ...options, payload: p },
   );
 }

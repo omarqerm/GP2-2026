@@ -185,8 +185,12 @@ html { scroll-behavior: smooth; }
 .footer__note { width: 100%; font-size: var(--text-xs); color: var(--color-text-muted); }
 
 /* ---------- Responsive ---------- */
+/* About us */
+.section--soft { background: var(--color-bg-soft); }
+.about-us { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-12); align-items: center; }
+
 @media (max-width: 960px) {
-  .hero__inner, .band__inner, .faq { grid-template-columns: 1fr; }
+  .hero__inner, .band__inner, .faq, .about-us { grid-template-columns: 1fr; }
   .hero__inner { padding-block: var(--space-12) var(--space-16); }
   .steps { grid-template-columns: repeat(2, 1fr); }
   .nav__links { display: none; }

@@ -169,8 +169,9 @@ key stays private.
    when the server starts. The same CV uploaded twice is stored once.
 2. **Extract a profile.** One model call turns the CV into a structured profile (roles, skills,
    education and so on).
-3. **Write the reports.** The ten reports are written in parallel from the profile and the CV.
-   Each answer is checked against a schema; if it does not fit, the model gets one chance to fix it.
+3. **Write the reports.** The reports are written from the profile and the CV, one after another
+   in the order shown on the page (at the same time if `LLM_MAX_CONCURRENCY` is raised). Each answer
+   is checked against a schema; if it does not fit, the model gets one chance to fix it.
 4. **Save as it goes.** Each finished report is saved to the database and pushed to the website,
    which shows the text while it is being written. If the server restarts mid-way, the analysis
    continues from where it stopped.
