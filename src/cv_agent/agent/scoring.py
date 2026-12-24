@@ -82,6 +82,18 @@ def without_tools(payload: dict[str, Any], cv_text: str) -> dict[str, Any]:
     return out
 
 
+_CHINESE = re.compile(r"\s*[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]+")
+
+
+def without_stray_letters(value: Any) -> Any:
+    """Qwen now and then slips a Chinese word into Arabic text; take it out."""
+    if isinstance(value, dict):
+        return {k: without_stray_letters(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [without_stray_letters(v) for v in value]
+    return _CHINESE.sub("", value).strip() if isinstance(value, str) else value
+
+
 def anchor_ats(payload: dict[str, Any], cv_text: str = "") -> dict[str, Any]:
     breakdown = dict(payload.get("breakdown") or {})
     job_match = payload.get("mode") == "job_match"

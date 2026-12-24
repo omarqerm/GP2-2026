@@ -343,8 +343,27 @@ SALARY_DISCLAIMER = (
     "(sources listed above) and the experience shown in this CV. Real offers vary by employer, "
     "so check them against current job postings before relying on them."
 )
-SECTION_DISCLAIMERS: dict[str, str] = {
-    "salary_estimate": SALARY_DISCLAIMER,
-    "automation_risk": AUTOMATION_RISK_DISCLAIMER,
-    "cognitive_style": COGNITIVE_STYLE_DISCLAIMER,
+SECTION_DISCLAIMERS: dict[str, dict[str, str]] = {
+    "en": {
+        "salary_estimate": SALARY_DISCLAIMER,
+        "automation_risk": AUTOMATION_RISK_DISCLAIMER,
+        "cognitive_style": COGNITIVE_STYLE_DISCLAIMER,
+    },
+    "ar": {
+        "salary_estimate": (
+            "أرقام الرواتب تقديرية للسوق الأردني، وتستند إلى بيانات رواتب منشورة (المصادر "
+            "أعلاه) وإلى الخبرة الظاهرة في هذه السيرة. تختلف العروض الفعلية من جهة إلى أخرى، "
+            "فقارنها بإعلانات الوظائف الحالية قبل الاعتماد عليها."
+        ),
+        "automation_risk": (
+            "تقديرات الأتمتة مستنتجة من المهام المذكورة في هذه السيرة ومن التوجهات العامة "
+            "للتقنية. وهي ليست توقعات عن جهة عمل أو وظيفة بعينها، وتفيد في تخطيط التطوير "
+            "المهني لا في قرارات التوظيف."
+        ),
+        "cognitive_style": (
+            "هذا الوصف مستنتج من طريقة كتابة المستند وما يركز عليه. وهو ليس اختبارًا نفسيًا، "
+            "ولم يُتحقق منه مع صاحب السيرة، ولا يجوز الاعتماد عليه وحده في قرارات التوظيف أو "
+            "الترقية."
+        ),
+    },
 }

@@ -82,13 +82,17 @@ class StructuredCaller:
         system: str,
         user: str,
         node: str,
+        closing: str | None = None,
         max_repairs: int = 1,
         on_start: Callable[[], None] | None = None,
     ) -> CallResult[T]:
-        """`on_start` runs once a concurrency slot is free, when the model really starts."""
+        """`closing` ends the message, after the schema: a small model follows what it read last.
+        `on_start` runs once a concurrency slot is free, when the model really starts."""
         runnable = self._runnable(schema)
         if self.spec.schema_in_prompt:
             user = user + schema_instruction(schema)
+        if closing:
+            user = f"{user}\n\n{closing}"
         messages: list[Any] = [SystemMessage(content=system), HumanMessage(content=user)]
         usage = Usage()
         started = time.perf_counter()

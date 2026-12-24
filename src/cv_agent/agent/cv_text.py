@@ -106,9 +106,12 @@ def cv_excerpt(text: str, limit: int) -> str:
 
 _ACADEMIC = re.compile(
     r"\b(professor|lecturer|faculty member|dean|postdoc\w*|teaching fellow)\b"
-    r"|أستاذ (?:مساعد|مشارك|دكتور|جامعي)|محاضر|عميد|عضو هيئة تدريس|رئيس قسم",
+    r"|أستاذ (?:مساعد|مشارك|دكتور|جامعي)|محاضر|عضو هيئة تدريس",
     re.IGNORECASE,
 )
+# Titles that schools, companies or the army use too; they count only at a university.
+_ACADEMIC_AT_UNIVERSITY = re.compile(r"أستاذ|عميد|رئيس قسم")
+_UNIVERSITY = re.compile(r"جامع|كلية|universit|college", re.IGNORECASE)
 _ONGOING = re.compile(r"present|current|now|حتى الآن|الحالي|الآن", re.IGNORECASE)
 
 
@@ -124,8 +127,19 @@ def latest_roles(profile: dict[str, Any] | None) -> list[dict[str, Any]]:
     return ongoing or sorted(roles, key=lambda r: str(r.get("end")), reverse=True)[:1]
 
 
+def _is_academic_role(role: dict[str, Any]) -> bool:
+    title = str(role.get("title") or "")
+    return bool(
+        _ACADEMIC.search(title)
+        or (
+            _ACADEMIC_AT_UNIVERSITY.search(title)
+            and _UNIVERSITY.search(f"{title} {role.get('company') or ''}")
+        )
+    )
+
+
 def is_academic(profile: dict[str, Any] | None) -> bool:
-    return any(_ACADEMIC.search(str(r.get("title") or "")) for r in latest_roles(profile))
+    return any(_is_academic_role(r) for r in latest_roles(profile))
 
 
 _CHECK_TIPS = {

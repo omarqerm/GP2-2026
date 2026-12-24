@@ -1,5 +1,6 @@
 import { bar, each, esc, fmtPercent, pct, titleCase, when } from './html.js';
 import { icon } from './components.js';
+import { isArabic, t, term } from './report-text.js';
 
 export const SECTIONS = [
   { key: 'professional_summary', label: 'Professional summary', icon: 'user', desc: 'A recruiter-ready summary and elevator pitch.' },
@@ -52,7 +53,7 @@ const ATS_PARTS = [
   ['education', 'Education'],
   ['formatting', 'Formatting'],
 ];
-const jod = (n) => (n == null ? '–' : `${Number(n).toLocaleString('en-US')} JOD`);
+const jod = (n) => (n == null ? '–' : t('{n} JOD', { n: Number(n).toLocaleString('en-US') }));
 
 // Score ring, same look as the home page's "87 ATS score" ring.
 // higherIsBetter=false for risk scores: then a high value is shown in red.
@@ -66,32 +67,33 @@ export function ring(value, label, higherIsBetter = true) {
       <circle cx="40" cy="40" r="34" class="ring__fill" pathLength="100" style="stroke-dashoffset:${100 - v}" />
     </svg>
     <span class="ring__value">${esc(value ?? '–')}</span>
-    <span class="ring__label">${esc(label)}</span>
+    <span class="ring__label">${esc(t(label))}</span>
   </div>`;
 }
 
 const BADGES = {
-  queued: 'Queued',
-  writing: 'Writing<span class="dots"></span>',
-  done: `${icon('check')} Done`,
-  failed: `${icon('alert')} Failed`,
-  skipped: 'Not produced',
+  queued: () => t('Queued'),
+  writing: () => `${t('Writing')}<span class="dots"></span>`,
+  done: () => `${icon('check')} ${t('Done')}`,
+  failed: () => `${icon('alert')} ${t('Failed')}`,
+  skipped: () => t('Not produced'),
 };
 
 // The frame every section card shares: icon, title, status badge, copy + collapse buttons.
 export function shell(section, status, body, { collapsed = false, actions = '' } = {}) {
   const canCopy = status === 'done';
+  const label = t(section.label);
   return `
   <section class="card card--${status} ${collapsed ? 'is-collapsed' : ''}" data-section="${esc(section.key)}">
     <header class="card__head">
       <span class="card__icon">${icon(section.icon)}</span>
-      <h3 class="card__title">${esc(section.label)}</h3>
-      <span class="badge badge--${status}">${BADGES[status]}</span>
+      <h3 class="card__title">${esc(label)}</h3>
+      <span class="badge badge--${status}">${BADGES[status]()}</span>
       <span class="card__tools">
         ${actions}
-        ${when(canCopy, () => `<button type="button" class="icon-btn" data-copy="${esc(section.key)}" aria-label="Copy ${esc(section.label)}">${icon('copy')}</button>`)}
+        ${when(canCopy, () => `<button type="button" class="icon-btn" data-copy="${esc(section.key)}" aria-label="${esc(t('Copy {label}', { label }))}">${icon('copy')}</button>`)}
         <button type="button" class="icon-btn card__toggle" data-collapse="${esc(section.key)}"
-          aria-expanded="${!collapsed}" aria-label="${collapsed ? 'Expand' : 'Collapse'} ${esc(section.label)}">${icon('chevron')}</button>
+          aria-expanded="${!collapsed}" aria-label="${esc(t(collapsed ? 'Expand {label}' : 'Collapse {label}', { label }))}">${icon('chevron')}</button>
       </span>
     </header>
     <div class="card__body">${body}</div>
@@ -106,13 +108,13 @@ const DIMENSIONS = [
   ['execution_vs_strategy', 'Execution', 'Strategy'],
 ];
 
-const chip = (text, attrs = '', cls = '') => `<span class="chip ${cls}" ${attrs}>${esc(text)}</span>`;
+const chip = (text, attrs = '', cls = '') => `<span class="chip ${cls}" dir="auto" ${attrs}>${esc(text)}</span>`;
 const level = (v) => `data-level="${esc(v)}"`;
 const list = (items) => `<ul>${each(items, (s) => `<li>${esc(s)}</li>`)}</ul>`;
 const twoLists = (a, aItems, b, bItems) => `
   <div class="two">
-    <div><h4>${a}</h4>${list(aItems)}</div>
-    <div><h4>${b}</h4>${list(bItems)}</div>
+    <div><h4>${t(a)}</h4>${list(aItems)}</div>
+    <div><h4>${t(b)}</h4>${list(bItems)}</div>
   </div>`;
 
 const CV_PARTS = [
@@ -124,7 +126,7 @@ const CV_PARTS = [
 const part = (label, v) =>
   v == null
     ? ''
-    : `<div class="ats-part"><span>${label}</span>${bar(v, 'inline')}<span class="num">${esc(v)}</span></div>`;
+    : `<div class="ats-part"><span>${t(label)}</span>${bar(v, 'inline')}<span class="num">${esc(v)}</span></div>`;
 
 const RENDERERS = {
   professional_summary: (p) => `
@@ -132,22 +134,22 @@ const RENDERERS = {
     <p>${esc(p.summary)}</p>
     <blockquote>${esc(p.elevator_pitch)}</blockquote>
     <div class="chips">
-      ${chip(p.seniority_level)}
-      ${when(p.years_experience != null, () => chip(`${p.years_experience} yrs`))}
+      ${chip(term(p.seniority_level))}
+      ${when(p.years_experience != null, () => chip(t('{n} yrs', { n: p.years_experience })))}
       ${chip(p.primary_domain)}
     </div>
-    <h4>Key strengths</h4>
+    <h4>${t('Key strengths')}</h4>
     ${list(p.key_strengths)}`,
 
   career_fields: (p) => `
-    <p class="callout">Best fit: <strong>${esc(p.best_fit)}</strong></p>
+    <p class="callout">${t('Best fit:')} <strong>${esc(p.best_fit)}</strong></p>
     ${each(
       p.suggestions,
       (f) => `
       <div class="item">
         <div class="line">
           <strong>${esc(f.field)}</strong>
-          ${chip(`${f.transition_difficulty ?? ''} transition`, level(f.transition_difficulty))}
+          ${when(f.transition_difficulty, () => chip(t(`${f.transition_difficulty} transition`), level(f.transition_difficulty)))}
           <span class="num">${esc(f.fit_score)}</span>
         </div>
         ${bar(f.fit_score)}
@@ -156,7 +158,7 @@ const RENDERERS = {
           ${each(f.matching_skills, (s) => chip(s, '', 'ok'))}
           ${each(f.missing_skills, (s) => chip(s, '', 'warn'))}
         </div>
-        ${when(f.example_job_titles?.length, () => `<p class="muted small">e.g. ${esc(f.example_job_titles.join(', '))}</p>`)}
+        ${when(f.example_job_titles?.length, () => `<p class="muted small">${esc(t('e.g. {titles}', { titles: f.example_job_titles.join(isArabic() ? '، ' : ', ') }))}</p>`)}
       </div>`,
     )}
     <p class="muted small">${esc(p.method_note)}</p>`,
@@ -164,61 +166,61 @@ const RENDERERS = {
   improvement_tips: (p) => `
     <div class="score-row">
       ${ring(p.overall_cv_score, 'CV score')}
-      <p class="muted">Your overall CV score out of 100. The most useful changes come first.</p>
+      <p class="muted">${t('Your overall CV score out of 100. The most useful changes come first.')}</p>
     </div>
     ${CV_PARTS.map(([key, label]) => part(label, p.score_parts?.[key])).join('')}
     ${each(
       p.tips,
-      (t) => `
+      (tip) => `
       <div class="item">
-        <div class="line">${chip(t.priority, level(t.priority))}${chip(t.category, '', 'soft')}</div>
-        <p><strong>${esc(t.issue)}</strong></p>
-        <p>${esc(t.recommendation)}</p>
+        <div class="line">${chip(term(tip.priority, 'priority'), level(tip.priority))}${chip(term(tip.category), '', 'soft')}</div>
+        <p><strong>${esc(tip.issue)}</strong></p>
+        <p>${esc(tip.recommendation)}</p>
         ${when(
-          t.example_before || t.example_after,
+          tip.example_before || tip.example_after,
           () => `<div class="diff">
-            ${when(t.example_before, () => `<p class="before">${esc(t.example_before)}</p>`)}
-            ${when(t.example_after, () => `<p class="after">${esc(t.example_after)}</p>`)}
+            ${when(tip.example_before, () => `<p class="before" dir="auto">${esc(tip.example_before)}</p>`)}
+            ${when(tip.example_after, () => `<p class="after" dir="auto">${esc(tip.example_after)}</p>`)}
           </div>`,
         )}
       </div>`,
     )}
     ${when(
       p.ats_keywords_missing?.length,
-      () => `<h4>Missing ATS keywords</h4>
+      () => `<h4>${t('Missing ATS keywords')}</h4>
         <div class="chips">${each(p.ats_keywords_missing, (k) => chip(k, '', 'warn'))}</div>`,
     )}`,
 
   career_trajectory: (p) => `
-    <p class="callout">${esc(p.current_stage)} · ${chip(`${p.velocity ?? ''} velocity`)}</p>
-    <h4>Progression so far</h4>
+    <p class="callout">${esc(p.current_stage)} · ${when(p.velocity, () => chip(t(`${p.velocity} velocity`)))}</p>
+    <h4>${t('Progression so far')}</h4>
     <ol class="timeline">
       ${each(
         p.progression_so_far,
         (s) => `<li><strong>${esc(s.period)}</strong> · ${esc(s.role_level)}<br /><span class="muted">${esc(s.note)}</span></li>`,
       )}
     </ol>
-    <h4>Next roles</h4>
+    <h4>${t('Next roles')}</h4>
     ${each(
       p.next_roles,
       (r) => `
       <div class="item">
         <div class="line">
           <strong>${esc(r.title)}</strong>
-          <span class="muted">in ~${esc(r.timeframe_months)} months</span>
-          <span class="num">${esc(r.readiness)}% ready</span>
+          <span class="muted">${esc(t('in ~{n} months', { n: r.timeframe_months }))}</span>
+          <span class="num">${esc(t('{n}% ready', { n: r.readiness }))}</span>
         </div>
         ${bar(r.readiness)}
         ${when(r.gaps?.length, () => `<div class="chips">${each(r.gaps, (g) => chip(g, '', 'warn'))}</div>`)}
       </div>`,
     )}
-    <h4>Five-year paths</h4>
+    <h4>${t('Five-year paths')}</h4>
     ${each(
       p.five_year_paths,
       (path) => `
       <div class="item">
         <strong>${esc(path.path_name)}</strong>
-        <p class="path">${esc((path.steps ?? []).join(' → '))}</p>
+        <p class="path">${esc((path.steps ?? []).join(isArabic() ? ' ← ' : ' → '))}</p>
         <p class="muted small">${esc(path.note)}</p>
       </div>`,
     )}
@@ -229,31 +231,31 @@ const RENDERERS = {
     return `
     <div class="score-row">
       ${ring(ps.durable_pct, 'durable')}
-      <p class="muted">Share of skills that stay valuable for years. Median half-life:
-        <strong>${esc(ps.median_half_life_years)} years</strong>.</p>
+      <p class="muted">${t('Share of skills that stay valuable for years. Median half-life:')}
+        <strong>${esc(t('{n} years.', { n: ps.median_half_life_years }))}</strong></p>
     </div>
     <div class="stack">
-      <div class="seg durable" style="width:${pct(ps.durable_pct)}%" title="durable"></div>
-      <div class="seg evolving" style="width:${pct(ps.evolving_pct)}%" title="evolving"></div>
-      <div class="seg perishable" style="width:${pct(ps.perishable_pct)}%" title="perishable"></div>
+      <div class="seg durable" style="width:${pct(ps.durable_pct)}%" title="${t('durable')}"></div>
+      <div class="seg evolving" style="width:${pct(ps.evolving_pct)}%" title="${t('evolving')}"></div>
+      <div class="seg perishable" style="width:${pct(ps.perishable_pct)}%" title="${t('perishable')}"></div>
     </div>
     <p class="muted small">
-      ${esc(ps.durable_pct)}% durable · ${esc(ps.evolving_pct)}% evolving · ${esc(ps.perishable_pct)}% perishable ·
-      median half-life ${esc(ps.median_half_life_years)} years
+      ${esc(ps.durable_pct)}% ${t('durable')} · ${esc(ps.evolving_pct)}% ${t('evolving')} · ${esc(ps.perishable_pct)}% ${t('perishable')} ·
+      ${esc(t('median half-life {n} years', { n: ps.median_half_life_years }))}
     </p>
     <table>
       <thead>
-        <tr><th>Skill</th><th>Type</th><th>Half-life</th><th>Relevance</th><th>Decay</th><th>Refresh</th></tr>
+        <tr><th>${t('Skill')}</th><th>${t('Type')}</th><th>${t('Half-life')}</th><th>${t('Relevance')}</th><th>${t('Decay')}</th><th>${t('Refresh')}</th></tr>
       </thead>
       <tbody>
         ${each(
           p.skills,
           (s) => `<tr>
             <td><strong>${esc(s.skill)}</strong></td>
-            <td>${chip(s.category, `data-cat="${esc(s.category)}"`)}</td>
-            <td>${esc(s.estimated_half_life_years)} y</td>
+            <td>${chip(term(s.category), `data-cat="${esc(s.category)}"`)}</td>
+            <td>${esc(t('{n} y', { n: s.estimated_half_life_years }))}</td>
             <td>${bar(s.current_relevance, 'inline')}</td>
-            <td>${chip(s.decay_risk, level(s.decay_risk))}</td>
+            <td>${chip(term(s.decay_risk), level(s.decay_risk))}</td>
             <td class="small">${esc(s.refresh_action)}</td>
           </tr>`,
         )}
@@ -266,7 +268,7 @@ const RENDERERS = {
     ${when(
       p.suggested_structure?.length,
       () => `<div class="chips">${each(p.suggested_structure, (b) =>
-        chip(`${b.block ?? ''} · ${b.minutes ?? ''} min`, `title="${esc(b.purpose)}"`, 'soft'),
+        chip(`${b.block ?? ''} · ${t('{n} min', { n: b.minutes })}`, `title="${esc(b.purpose)}"`, 'soft'),
       )}</div>`,
     )}
     <ol class="questions">
@@ -276,14 +278,14 @@ const RENDERERS = {
         <li>
           <p><strong>${esc(q.question)}</strong></p>
           <div class="chips">
-            ${chip(q.type, '', 'soft')}
-            ${chip(q.difficulty, level(q.difficulty))}
-            <span class="muted small">probes: ${esc(q.targets)}</span>
+            ${chip(term(q.type), '', 'soft')}
+            ${chip(term(q.difficulty, 'difficulty'), level(q.difficulty))}
+            <span class="muted small">${esc(t('probes: {what}', { what: q.targets }))}</span>
           </div>
           <details data-key="${name}:q${i}">
-            <summary>What a strong answer includes</summary>
+            <summary>${t('What a strong answer includes')}</summary>
             ${list(q.what_strong_answer_includes)}
-            ${when(q.red_flags?.length, () => `<p class="small"><strong>Red flags:</strong> ${esc(q.red_flags.join('; '))}</p>`)}
+            ${when(q.red_flags?.length, () => `<p class="small"><strong>${t('Red flags:')}</strong> ${esc(q.red_flags.join('; '))}</p>`)}
           </details>
         </li>`,
       )}
@@ -292,66 +294,65 @@ const RENDERERS = {
   automation_risk: (p) => `
     <div class="score-row">
       ${ring(p.overall_risk_score, 'risk', false)}
-      <p class="muted">${chip(p.risk_level, level(p.risk_level))} risk that AI automates parts of your role
-        over the next ${esc(p.horizon_years)} years.</p>
+      <p class="muted">${chip(term(p.risk_level), level(p.risk_level))} ${esc(t('risk that AI automates parts of your role over the next {n} years.', { n: p.horizon_years }))}</p>
     </div>
-    <h4>Task exposure</h4>
+    <h4>${t('Task exposure')}</h4>
     ${each(
       p.task_exposure,
-      (t) => `
+      (task) => `
       <div class="item">
         <div class="line">
-          <strong>${esc(t.task)}</strong>
-          <span class="muted small">${esc(t.share_of_role_pct)}% of role</span>
-          <span class="num">${esc(t.automation_exposure)}</span>
+          <strong>${esc(task.task)}</strong>
+          <span class="muted small">${esc(t('{n}% of role', { n: task.share_of_role_pct }))}</span>
+          <span class="num">${esc(task.automation_exposure)}</span>
         </div>
-        ${bar(t.automation_exposure, 'risk')}
-        <p class="small">${esc(t.rationale)}</p>
+        ${bar(task.automation_exposure, 'risk')}
+        <p class="small">${esc(task.rationale)}</p>
       </div>`,
     )}
     ${twoLists('Resilient strengths', p.resilient_strengths, 'Augmentation opportunities', p.augmentation_opportunities)}
-    <h4>Mitigation plan</h4>
+    <h4>${t('Mitigation plan')}</h4>
     <ul>${each(p.mitigation_plan, (m) => `<li>${esc(m.action)} <span class="muted small">(${esc(m.timeframe)})</span></li>`)}</ul>`,
 
   ats_score: (p) => `
     <div class="score-row">
       ${ring(p.overall_score, 'Match score')}
-      <p class="muted">${esc(VERDICTS[p.verdict] ?? p.verdict ?? '')} for <strong>${esc(p.target_role)}</strong>.
-        ${p.mode === 'job_match' ? 'Scored against the job description you gave.' : 'General score; add a job description to score against a specific job.'}</p>
+      <p class="muted">${esc(t(VERDICTS[p.verdict] ?? p.verdict ?? ''))} ${t('for')} <strong>${esc(p.target_role)}</strong>.
+        ${p.mode === 'job_match' ? t('Scored against the job description you gave.') : t('General score; add a job description to score against a specific job.')}</p>
     </div>
     ${ATS_PARTS.map(([key, label]) => part(label, p.breakdown?.[key])).join('')}
     ${when(
       p.matched_keywords?.length || p.missing_keywords?.length,
-      () => `<h4>Keywords</h4><div class="chips">
+      () => `<h4>${t('Keywords')}</h4><div class="chips">
         ${each(p.matched_keywords, (k) => chip(k, '', 'ok'))}
         ${each(p.missing_keywords, (k) => chip(k, '', 'warn'))}
       </div>`,
     )}
-    ${when(p.knockout_issues?.length, () => `<h4>Could get the CV rejected</h4>${list(p.knockout_issues)}`)}
-    ${when(p.quick_fixes?.length, () => `<h4>Quick fixes</h4>${list(p.quick_fixes)}`)}`,
+    ${when(p.knockout_issues?.length, () => `<h4>${t('Could get the CV rejected')}</h4>${list(p.knockout_issues)}`)}
+    ${when(p.quick_fixes?.length, () => `<h4>${t('Quick fixes')}</h4>${list(p.quick_fixes)}`)}`,
 
   salary_estimate: (p) => `
-    <p class="callout">${esc(p.role_basis)} · ${chip(p.seniority_level)}</p>
+    <p class="callout">${esc(p.role_basis)} · ${chip(term(p.seniority_level))}</p>
     <div class="salary">
-      <div><span class="muted small">Low</span><strong>${jod(p.monthly_gross_min)}</strong></div>
-      <div class="salary__main"><span class="muted small">Typical</span><strong>${jod(p.monthly_gross_typical)}</strong></div>
-      <div><span class="muted small">High</span><strong>${jod(p.monthly_gross_max)}</strong></div>
+      <div><span class="muted small">${t('Low')}</span><strong>${jod(p.monthly_gross_min)}</strong></div>
+      <div class="salary__main"><span class="muted small">${t('Typical')}</span><strong>${jod(p.monthly_gross_typical)}</strong></div>
+      <div><span class="muted small">${t('High')}</span><strong>${jod(p.monthly_gross_max)}</strong></div>
     </div>
-    <p class="muted small">Gross per month, before tax and social security.</p>
+    <p class="muted small">${t('Gross per month, before tax and social security.')}</p>
     ${when(
       p.by_sector?.length,
-      () => `<h4>By employer type</h4>
+      () => `<h4>${t('By employer type')}</h4>
       <table>
-        <thead><tr><th>Employer</th><th>Monthly range</th></tr></thead>
+        <thead><tr><th>${t('Employer')}</th><th>${t('Monthly range')}</th></tr></thead>
         <tbody>${each(p.by_sector, (s) => `<tr><td>${esc(s.sector)}</td><td>${jod(s.monthly_min)} – ${jod(s.monthly_max)}</td></tr>`)}</tbody>
       </table>`,
     )}
     ${twoLists('Pushes it up', p.factors_raising, 'Holds it down', p.factors_lowering)}
-    ${when(p.negotiation_tips?.length, () => `<h4>Negotiation tips</h4>${list(p.negotiation_tips)}`)}
+    ${when(p.negotiation_tips?.length, () => `<h4>${t('Negotiation tips')}</h4>${list(p.negotiation_tips)}`)}
     <p class="muted small">${esc(p.market_note)}</p>
     ${when(
       p.sources?.length,
-      () => `<h4>Based on</h4>
+      () => `<h4>${t('Based on')}</h4>
       <ul class="sources small">${each(p.sources, (s) => `<li><a class="link" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`)}</ul>`,
     )}`,
 
@@ -361,9 +362,9 @@ const RENDERERS = {
       const dim = p.dimensions?.[key];
       if (dim?.score == null) return '';
       return `<div class="dimension">
-        <span class="pole">${left}</span>
-        <div class="track"><span class="marker" style="left:${pct((dim.score + 100) / 2)}%"></span></div>
-        <span class="pole end">${right}</span>
+        <span class="pole">${t(left)}</span>
+        <div class="track"><span class="marker" style="inset-inline-start:${pct((dim.score + 100) / 2)}%"></span></div>
+        <span class="pole end">${t(right)}</span>
       </div>`;
     }).join('')}
     <p>${esc(p.communication_style)}</p>
@@ -382,15 +383,15 @@ export function sectionCard(section, p, { status = 'done', collapsed = false } =
       ${when(
         p.confidence != null,
         () => `<div class="line small">
-          <span class="muted">Confidence ${fmtPercent(p.confidence)}</span>
+          <span class="muted">${esc(t('Confidence {p}', { p: fmtPercent(p.confidence) }))}</span>
           ${bar(p.confidence * 100, 'inline')}
         </div>`,
       )}
       ${when(
         p.evidence?.length,
         () => `<details data-key="${section.key}:evidence">
-          <summary>Evidence from the CV (${p.evidence.length})</summary>
-          <ul class="evidence">${each(p.evidence, (e) => `<li>“${esc(e)}”</li>`)}</ul>
+          <summary>${t('Evidence from the CV ({n})', { n: p.evidence.length })}</summary>
+          <ul class="evidence">${each(p.evidence, (e) => `<li dir="auto">“${esc(e)}”</li>`)}</ul>
         </details>`,
       )}
       ${when(p.disclaimer, () => `<p class="disclaimer">${esc(p.disclaimer)}</p>`)}

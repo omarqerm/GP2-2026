@@ -2,6 +2,7 @@ import { TERMINAL } from './api.js';
 import { icon } from './components.js';
 import { each, esc, fmtPercent, when } from './html.js';
 import { parsePartialJson } from './partial-json.js';
+import { isArabic, setReportLanguage, t, term } from './report-text.js';
 import { SECTIONS, sectionCard, shell } from './sections.js';
 
 const labelOf = (key, sections = SECTIONS) =>
@@ -9,7 +10,7 @@ const labelOf = (key, sections = SECTIONS) =>
 
 export function duration(ms) {
   const s = Math.round(ms / 1000);
-  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+  return s < 60 ? t('{s}s', { s }) : t('{m}m {s}s', { m: Math.floor(s / 60), s: s % 60 });
 }
 
 const STATUS_TEXT = {
@@ -44,6 +45,7 @@ function lanes(ordered, timings) {
 
 // `hr` switches the wording to "the candidate"; `technical` adds the model name and timeline.
 export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapsed, sections, hr, technical }) {
+  setReportLanguage(a.output_language);
   const running = !TERMINAL.has(a.status);
   const p = a.progress;
   const pctDone = p.total ? Math.round(((p.completed + p.failed) / p.total) * 100) : 0;
@@ -62,27 +64,27 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
   <section class="panel run">
     <div class="run__top">
       <div>
-        <h2 class="run__title">${esc(profile?.headline || (hr ? 'Candidate report' : 'Your CV report'))}</h2>
-        <p class="muted small">${esc(STATUS_TEXT[a.status] ?? a.status)}${when(technical, () => ` · ${esc(a.model)}`)} · ${a.output_language === 'ar' ? 'Arabic' : 'English'}</p>
+        <h2 class="run__title">${esc(profile?.headline || t(hr ? 'Candidate report' : 'Your CV report'))}</h2>
+        <p class="muted small">${esc(t(STATUS_TEXT[a.status] ?? a.status))}${when(technical, () => ` · ${esc(a.model)}`)} · ${t(isArabic() ? 'Arabic' : 'English')}</p>
       </div>
       <div class="run__actions">
         ${
           running
-            ? `<button type="button" class="btn btn--secondary btn--sm" data-cancel="${esc(a.id)}">Stop</button>`
-            : `<button type="button" class="btn btn--secondary btn--sm" data-copy-all>${icon('copy')} Copy all</button>
+            ? `<button type="button" class="btn btn--secondary btn--sm" data-cancel="${esc(a.id)}">${t('Stop')}</button>`
+            : `<button type="button" class="btn btn--secondary btn--sm" data-copy-all>${icon('copy')} ${t('Copy all')}</button>
                <button type="button" class="btn btn--secondary btn--sm" data-export="${esc(a.id)}" data-format="json">${icon('download')} JSON</button>
                <button type="button" class="btn btn--secondary btn--sm" data-export="${esc(a.id)}" data-format="csv">${icon('download')} CSV</button>
-               <button type="button" class="btn btn--primary btn--sm" data-print>${icon('download')} Download PDF report</button>`
+               <button type="button" class="btn btn--primary btn--sm" data-print>${icon('download')} ${t('Download PDF report')}</button>`
         }
       </div>
     </div>
-    <div class="progress" role="progressbar" aria-valuenow="${pctDone}" aria-valuemin="0" aria-valuemax="100" aria-label="Sections complete">
+    <div class="progress" role="progressbar" aria-valuenow="${pctDone}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Sections complete')}">
       <div class="progress__fill ${running ? 'is-live' : ''}" style="width:${pctDone}%"></div>
     </div>
     <p class="run__meta small">
-      <span><strong>${p.completed} of ${p.total}</strong> sections complete</span>
-      ${when(p.failed, () => `<span class="text-danger">${p.failed} failed</span>`)}
-      <span class="muted">${icon('gauge')} ${duration(a.duration_ms ?? elapsedMs)} elapsed</span>
+      <span><strong>${t('{done} of {total}', { done: p.completed, total: p.total })}</strong> ${t('sections complete')}</span>
+      ${when(p.failed, () => `<span class="text-danger">${t('{n} failed', { n: p.failed })}</span>`)}
+      <span class="muted">${icon('gauge')} ${t('{time} elapsed', { time: duration(a.duration_ms ?? elapsedMs) })}</span>
     </p>
     ${when(a.error, () => `<p class="form-error">${esc(a.error)}</p>`)}
   </section>`;
@@ -93,18 +95,18 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
     const skills = Array.isArray(profile.skills) ? profile.skills : [];
     profileHtml = `
     <section class="panel profile">
-      <h3 class="profile__title">${hr ? 'Candidate at a glance' : 'Your profile at a glance'}</h3>
+      <h3 class="profile__title">${t(hr ? 'Candidate at a glance' : 'Your profile at a glance')}</h3>
       <div class="chips">
-        ${when(profile.seniority, () => `<span class="chip">${esc(profile.seniority)}</span>`)}
-        ${when(profile.total_years_experience != null, () => `<span class="chip">${esc(profile.total_years_experience)} years</span>`)}
+        ${when(profile.seniority, () => `<span class="chip">${esc(term(profile.seniority))}</span>`)}
+        ${when(profile.total_years_experience != null, () => `<span class="chip">${esc(t('{n} years', { n: profile.total_years_experience }))}</span>`)}
         ${when(profile.primary_domain, () => `<span class="chip">${esc(profile.primary_domain)}</span>`)}
-        ${when(profile.extraction_confidence != null, () => `<span class="chip">read with ${fmtPercent(profile.extraction_confidence)} confidence</span>`)}
+        ${when(profile.extraction_confidence != null, () => `<span class="chip">${esc(t('read with {p} confidence', { p: fmtPercent(profile.extraction_confidence) }))}</span>`)}
       </div>
-      ${when(skills.length, () => `<div class="chips">${each(skills.slice(0, 18), (s) => `<span class="chip chip--skill">${esc(s.name)}</span>`)}
-        ${when(skills.length > 18, () => `<span class="muted small">+${skills.length - 18} more</span>`)}</div>`)}
+      ${when(skills.length, () => `<div class="chips">${each(skills.slice(0, 18), (s) => `<span class="chip chip--skill" dir="auto">${esc(s.name)}</span>`)}
+        ${when(skills.length > 18, () => `<span class="muted small">${t('+{n} more', { n: skills.length - 18 })}</span>`)}</div>`)}
     </section>`;
   } else if (running) {
-    profileHtml = `<section class="panel profile"><h3 class="profile__title">Reading the CV…</h3>${skeleton}</section>`;
+    profileHtml = `<section class="panel profile"><h3 class="profile__title">${t('Reading the CV…')}</h3>${skeleton}</section>`;
   }
 
   // ---- One card per requested section ----
@@ -114,13 +116,13 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
       if (a.result?.[s.key]) return sectionCard(s, a.result[s.key], opts);
       const why = a.sections_failed?.[s.key];
       if (why) {
-        return shell(s, 'failed', `<p class="muted">This section could not be written (${esc(why)}).</p>`, {
+        return shell(s, 'failed', `<p class="muted">${esc(t('This section could not be written ({why}).', { why }))}</p>`, {
           ...opts,
-          actions: when(a.cv_id, () => `<button type="button" class="btn btn--secondary btn--sm" data-retry="${esc(s.key)}">${icon('retry')} Retry</button>`),
+          actions: when(a.cv_id, () => `<button type="button" class="btn btn--secondary btn--sm" data-retry="${esc(s.key)}">${icon('retry')} ${t('Retry')}</button>`),
         });
       }
       if (parsed[s.key]) return sectionCard(s, parsed[s.key], { ...opts, status: 'writing' });
-      if (!running) return shell(s, 'skipped', '<p class="muted">This section was not produced.</p>', opts);
+      if (!running) return shell(s, 'skipped', `<p class="muted">${t('This section was not produced.')}</p>`, opts);
       return shell(s, timings[s.key] || drafts[s.key] ? 'writing' : 'queued', skeleton, opts);
     })
     .join('');
@@ -134,7 +136,7 @@ export function renderAnalysis(a, { events, drafts, timings, elapsedMs, collapse
     </details>`,
   );
 
-  return `<article class="analysis" dir="${a.output_language === 'ar' ? 'rtl' : 'ltr'}">
+  return `<article class="analysis" lang="${isArabic() ? 'ar' : 'en'}" dir="${isArabic() ? 'rtl' : 'ltr'}">
     ${header}${profileHtml}<div class="grid">${grid}</div>${tech}
   </article>`;
 }
