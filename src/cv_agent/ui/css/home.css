@@ -25,6 +25,11 @@ html { scroll-behavior: smooth; }
 .nav__actions { display: flex; align-items: center; gap: var(--space-3); }
 .nav__actions .btn { height: 2.5rem; padding-inline: var(--space-5); font-size: var(--text-sm); }
 
+.nav__user { font-size: var(--text-sm); font-weight: var(--weight-medium); }
+
+/* Links for visitors, and for people who are signed in (js/signed-in.js) */
+:root[data-signed-in] .guest-only, :root:not([data-signed-in]) .member-only { display: none; }
+
 /* ---------- Hero ---------- */
 .hero { background: linear-gradient(180deg, var(--color-bg-soft), var(--color-bg)); }
 .hero__inner {
@@ -200,7 +205,7 @@ html { scroll-behavior: smooth; }
 
 @media (max-width: 600px) {
   .features, .steps { grid-template-columns: 1fr; }
-  .nav__signup { display: none; }
+  .nav__signup, .nav__user { display: none; }
   .cta { padding: var(--space-8); }
   .facts { gap: var(--space-5); }
   .facts li + li { padding-inline-start: var(--space-5); }
