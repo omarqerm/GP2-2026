@@ -1,5 +1,7 @@
 // All UI text for the login and sign-up pages lives here, so it can be translated (e.g. Arabic) later.
 
+import { PASSWORD_RULE } from "./password.js";
+
 export const strings = {
   // Brand panel
   tagline: "See your CV the way recruiters and ATS systems see it.",
@@ -38,6 +40,8 @@ export const strings = {
   sessionExpired: "You were signed out after a period of inactivity. Please sign in again.",
   forgotInfo: "Ask your administrator to reset your password.",
   passwordPlaceholder: "Enter your password",
+  codeLabel: "Two-factor code",
+  codeHint: "Open your authenticator app and type the 6-digit code. Lost your phone? Use a backup code.",
   remember: "Remember me",
   forgot: "Forgot password?",
   signIn: "Sign in",
@@ -53,7 +57,7 @@ export const strings = {
   lastNameLabel: "Last name",
   lastNamePlaceholder: "e.g. Haddad",
   newPasswordPlaceholder: "Create a password",
-  passwordHint: "At least 8 characters.",
+  passwordHint: PASSWORD_RULE,
   createAccount: "Create account",
   creatingAccount: "Creating account…",
   haveAccount: "Already have an account?",
@@ -67,7 +71,11 @@ export const strings = {
     emailRequired: "Please enter your email address.",
     emailInvalid: "That doesn't look like a valid email, e.g. name@example.com.",
     passwordRequired: "Please enter your password.",
-    passwordShort: "Use at least 8 characters.",
+    passwordWeak: `Too weak. ${PASSWORD_RULE}`,
+    signupInvalid: "Some details are not valid. Check the email and password and try again.",
+    codeRequired: "Enter the code from your phone.",
+    codeWrong: "That code is not right. Check the app and try the newest code.",
+    locked: "Too many wrong attempts. For your safety this account is locked for 15 minutes.",
     credentials: "The email or password is incorrect. Please try again.",
     emailTaken: "An account with this email already exists. Sign in instead.",
     network: "We couldn't reach the server. Check your connection and try again.",

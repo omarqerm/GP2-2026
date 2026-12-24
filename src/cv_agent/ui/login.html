@@ -52,6 +52,14 @@
               <p class="field__error" id="password-error"></p>
             </div>
 
+            <div class="field" id="code-field" hidden>
+              <label class="field__label" for="code" data-text="codeLabel"></label>
+              <input class="input" id="code" type="text" autocomplete="one-time-code" maxlength="16"
+                     placeholder="123456" aria-describedby="code-hint code-error" />
+              <p class="field__hint" id="code-hint" data-text="codeHint"></p>
+              <p class="field__error" id="code-error"></p>
+            </div>
+
             <div class="form-row">
               <label class="checkbox">
                 <input type="checkbox" id="remember" />

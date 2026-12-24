@@ -7,9 +7,19 @@ const USER_KEY = "cvinsight_user";
 // Roles: job_seeker, hr_manager, integrator, admin.
 // login/register return { token, user }, or throw an Error whose message is a key in
 // strings.errors: "credentials", "disabled", "emailTaken", "network" or "server".
+// login also throws "codeRequired" when the account uses two-factor: ask for the code, call again.
+const LOGIN_ERRORS = {
+  two_factor_required: "codeRequired",
+  invalid_two_factor_code: "codeWrong",
+  account_locked: "locked",
+};
 
-export async function login(email, password, remember) {
-  const res = await post(LOGIN_PATH, { email, password, remember });
+export async function login(email, password, remember, code) {
+  const res = await post(LOGIN_PATH, { email, password, remember, code: code || null });
+  if (!res.ok) {
+    const problem = (await res.clone().json().catch(() => null))?.error?.code;
+    if (LOGIN_ERRORS[problem]) throw new Error(LOGIN_ERRORS[problem]);
+  }
   if (res.status === 400 || res.status === 401 || res.status === 422) throw new Error("credentials");
   if (res.status === 403) throw new Error("disabled");
   return readSession(res);
@@ -25,6 +35,7 @@ export async function register({ firstName, lastName, email, password, role, com
     company_name: company || null,
   });
   if (res.status === 409) throw new Error("emailTaken");
+  if (res.status === 422) throw new Error("signupInvalid");
   if (res.status === 429) throw new Error("tooMany");
   return readSession(res);
 }

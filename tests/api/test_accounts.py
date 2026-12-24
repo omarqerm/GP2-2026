@@ -18,7 +18,7 @@ async def _register(
         "first_name": "Lina",
         "last_name": "Haddad",
         "email": email,
-        "password": "secret123",
+        "password": "secret-123",
         "role": role,
         **extra,
     }
@@ -42,7 +42,7 @@ async def test_register_login_me_logout(anon_client: AsyncClient) -> None:
     assert out["user"]["email"] == "lina@example.com" and out["role"] == "job_seeker"
     assert out["expires_in"] == 30 * 60
 
-    r = await anon_client.post("/auth/register", json={**out["user"], "password": "secret123"})
+    r = await anon_client.post("/auth/register", json={**out["user"], "password": "secret-123"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "email_taken"
 
     r = await anon_client.post(
@@ -50,7 +50,7 @@ async def test_register_login_me_logout(anon_client: AsyncClient) -> None:
     )
     assert r.status_code == 401 and r.json()["error"]["code"] == "invalid_credentials"
     r = await anon_client.post(
-        "/auth/login", json={"email": "LINA@example.com", "password": "secret123"}
+        "/auth/login", json={"email": "LINA@example.com", "password": "secret-123"}
     )
     assert r.status_code == 200
     token = r.json()["access_token"]
@@ -65,7 +65,7 @@ async def test_register_login_me_logout(anon_client: AsyncClient) -> None:
 
 
 async def test_registration_rules(anon_client: AsyncClient) -> None:
-    base = {"first_name": "A", "last_name": "B", "email": "a@b.co", "password": "secret123"}
+    base = {"first_name": "A", "last_name": "B", "email": "a@b.co", "password": "secret-123"}
     assert (
         await anon_client.post("/auth/register", json={**base, "role": "admin"})
     ).status_code == 422
@@ -196,7 +196,7 @@ async def test_admin_manages_users(anon_client: AsyncClient, db: Database) -> No
     await _make_admin(db, "boss@example.com")
     admin = (
         await anon_client.post(
-            "/auth/login", json={"email": "boss@example.com", "password": "secret123"}
+            "/auth/login", json={"email": "boss@example.com", "password": "secret-123"}
         )
     ).json()["access_token"]
     target = await _register(anon_client, "target@example.com")
@@ -213,7 +213,7 @@ async def test_admin_manages_users(anon_client: AsyncClient, db: Database) -> No
     r = await anon_client.get("/auth/me", headers=_bearer(target["access_token"]))
     assert r.status_code == 401
     r = await anon_client.post(
-        "/auth/login", json={"email": "target@example.com", "password": "secret123"}
+        "/auth/login", json={"email": "target@example.com", "password": "secret-123"}
     )
     assert r.status_code == 403 and r.json()["error"]["code"] == "account_disabled"
 

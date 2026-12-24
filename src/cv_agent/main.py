@@ -88,7 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 def _plain_error(error: Any) -> dict[str, Any]:
     plain = {k: v for k, v in dict(error).items() if k not in ("ctx", "url")}
-    secret = "password" in [str(part) for part in plain.get("loc", ())]
+    secret = any("password" in str(part) for part in plain.get("loc", ()))
     if secret or not isinstance(plain.get("input"), str | int | float | bool | None):
         plain.pop("input", None)
     return plain
