@@ -30,6 +30,9 @@ class JobManager:
         self._tasks: dict[str, asyncio.Task[Any]] = {}
         self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = {}
         self._accepting = True
+        # One CV at a time: the model is shared, so taking turns would only delay the first CV.
+        self._turn = asyncio.Lock()
+        self._waiting: list[str] = []
 
     def start(self, analysis_id: uuid.UUID, *, resume: bool = False) -> bool:
         """Schedule a run. Returns False when the analysis is already running."""
@@ -51,8 +54,12 @@ class JobManager:
 
     async def _guarded(self, analysis_id: uuid.UUID, resume: bool) -> None:
         assert self.run_fn is not None
+        aid = str(analysis_id)
+        self._waiting.append(aid)
         try:
-            await self.run_fn(analysis_id, resume=resume)
+            async with self._turn:
+                await self._leave_line(aid)
+                await self.run_fn(analysis_id, resume=resume)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -60,6 +67,21 @@ class JobManager:
             await self.publish(
                 ProgressEvent(str(analysis_id), "failed", data={"error": "internal error"})
             )
+        finally:
+            if aid in self._waiting:  # stopped before its turn
+                await self._leave_line(aid)
+
+    async def _leave_line(self, aid: str) -> None:
+        self._waiting.remove(aid)
+        for other in list(self._waiting):
+            await self.publish(ProgressEvent(other, "queued", data={"ahead": self.ahead(other)}))
+
+    def ahead(self, analysis_id: uuid.UUID | str) -> int:
+        """How many CVs finish before this one starts. 0 when it is running or done."""
+        aid = str(analysis_id)
+        if aid not in self._waiting:
+            return 0
+        return self._waiting.index(aid) + int(self._turn.locked())
 
     async def cancel(self, analysis_id: uuid.UUID | str) -> bool:
         task = self._tasks.get(str(analysis_id))

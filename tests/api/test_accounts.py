@@ -282,3 +282,50 @@ def test_route_template() -> None:
 
     path = "/v1/analyses/1f0c/export"
     assert _template(path, {"analysis_id": "1f0c"}) == "/v1/analyses/{analysis_id}/export"
+
+
+async def test_deleting_the_last_report_deletes_the_cv_text(client: AsyncClient) -> None:
+    async def analyse(section: str) -> dict:
+        body = {"text": "Backend engineer in Amman, Python and SQL. " * 5, "sections": [section]}
+        r = await client.post("/v1/analyses/text", json=body)
+        return await _wait_terminal(client, r.json()["analysis_id"])
+
+    first, second = await analyse("ats_score"), await analyse("career_fields")
+    cv = f"/v1/cvs/{first['cv_id']}"
+    assert second["cv_id"] == first["cv_id"]
+    assert (await client.delete(f"/v1/analyses/{first['id']}")).status_code == 204
+    assert (await client.get(cv)).status_code == 200
+    assert (await client.delete(f"/v1/analyses/{second['id']}")).status_code == 204
+    assert (await client.get(cv)).status_code == 404
+
+
+async def test_delete_account_removes_everything(anon_client: AsyncClient, db: Database) -> None:
+    out = await _register(anon_client, "leaving@example.com", role="hr_manager")
+    await _register(anon_client, "staying@example.com")
+    auth = _bearer(out["access_token"])
+    files = {"file": ("lina-haddad.txt", b"Backend engineer in Amman, Python and SQL. " * 5)}
+    r = await anon_client.post("/v1/analyses", headers=auth, files=files)
+    assert r.status_code == 202, r.text
+    items = (await anon_client.get("/v1/analyses", headers=auth)).json()["items"]
+    assert items[0]["file_name"] == "lina-haddad.txt"
+
+    url = "/auth/delete-account"
+    r = await anon_client.post(url, headers=auth, json={"password": "wrong-pass-1"})
+    assert r.status_code == 403
+    r = await anon_client.post(url, headers=auth, json={"password": "secret-123"})
+    assert r.status_code == 204, r.text
+    assert (await anon_client.get("/auth/me", headers=auth)).status_code == 401
+    async with db.engine.connect() as conn:
+        for table, left in (("users", 1), ("cvs", 0), ("analyses", 0)):
+            assert await conn.scalar(text(f"SELECT count(*) FROM {table}")) == left
+
+
+async def test_last_admin_cannot_delete_the_account(anon_client: AsyncClient, db: Database) -> None:
+    out = await _register(anon_client, "boss@example.com")
+    await _make_admin(db, "boss@example.com")
+    r = await anon_client.post(
+        "/auth/delete-account",
+        headers=_bearer(out["access_token"]),
+        json={"password": "secret-123"},
+    )
+    assert r.status_code == 403

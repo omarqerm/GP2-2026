@@ -70,3 +70,30 @@ async def test_shutdown_waits_then_cancels() -> None:
     assert cancelled.is_set()
     with pytest.raises(ServiceUnavailableError):
         m.start(uuid.uuid4())
+
+
+async def test_one_cv_finishes_before_the_next_starts() -> None:
+    m = JobManager()
+    gates = {uuid.uuid4(): asyncio.Event() for _ in range(3)}
+    started: list[uuid.UUID] = []
+
+    async def run(aid: uuid.UUID, *, resume: bool = False) -> None:
+        started.append(aid)
+        await gates[aid].wait()
+
+    m.run_fn = run
+    first, second, third = gates
+    q = m.subscribe(third)
+    for aid in gates:
+        m.start(aid)
+    await asyncio.sleep(0.01)
+    assert started == [first]
+    assert [m.ahead(a) for a in gates] == [0, 1, 2]
+
+    await m.cancel(second)
+    assert m.ahead(third) == 1
+    gates[first].set()
+    await asyncio.sleep(0.01)
+    assert started == [first, third] and m.ahead(third) == 0
+    assert [q.get_nowait()["data"]["ahead"] for _ in range(q.qsize())][-1] == 1
+    gates[third].set()

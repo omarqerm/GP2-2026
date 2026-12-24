@@ -141,3 +141,51 @@ def test_scanned_arabic_pdf_is_read_with_ocr(fixture_path: Path) -> None:
     text = normalize.normalize_text(doc.text)
     assert doc.extractor == "tesseract" and "مهندس برمجيات" in text
     assert normalize.detect_script(text) in {"arabic", "mixed"}
+
+
+def _pdf(path: Path, rows: list[tuple[str, str]], x: int = 230) -> Path:
+    from reportlab.pdfgen import canvas
+
+    c = canvas.Canvas(str(path))
+    c.drawString(40, 800, "Lina Haddad, backend developer in Amman with ten years of experience")
+    for i, (left, right) in enumerate(rows):
+        c.drawString(40, 770 - i * 18, left)
+        c.drawString(x, 770 - i * 18, right)
+    c.save()
+    return path
+
+
+def test_pdf_columns_are_read_one_after_the_other(tmp_path: Path) -> None:
+    rows = [(f"Skill number {i}", f"Built payment service {i} for three banks") for i in range(9)]
+    text = extractors.extract(_pdf(tmp_path / "two.pdf", rows), "pdf").text
+    lines = text.splitlines()
+    assert lines[0].startswith("Lina Haddad")
+    assert lines[1:10] == [left for left, _ in rows]
+    assert lines[10:] == [right for _, right in rows]
+
+
+def test_pdf_dates_stay_beside_their_jobs(tmp_path: Path) -> None:
+    rows = [(f"Developer at company {i}", f"201{i} - 202{i}") for i in range(9)]
+    text = extractors.extract(_pdf(tmp_path / "dates.pdf", rows, x=450), "pdf").text
+    assert "Developer at company 3 2013 - 2023" in text
+
+
+def test_docx_text_boxes_are_read_once(tmp_path: Path) -> None:
+    from docx import Document
+    from docx.oxml import parse_xml
+
+    ns = (
+        'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+    )
+    box = "<w:txbxContent><w:p><w:r><w:t>Kubernetes</w:t></w:r></w:p></w:txbxContent>"
+    doc = Document()
+    doc.add_paragraph("Lina Haddad")._p.append(
+        parse_xml(
+            f"<w:r {ns}><mc:AlternateContent><mc:Choice Requires='wps'>{box}</mc:Choice>"
+            f"<mc:Fallback>{box}</mc:Fallback></mc:AlternateContent></w:r>"
+        )
+    )
+    path = tmp_path / "box.docx"
+    doc.save(str(path))
+    assert extractors.extract(path, "docx").text.split() == ["Lina", "Haddad", "Kubernetes"]

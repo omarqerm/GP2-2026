@@ -51,6 +51,7 @@ class AnalysisAccepted(BaseModel):
 class AnalysisOut(ORMModel):
     id: uuid.UUID
     cv_id: uuid.UUID
+    file_name: str | None = Field(default=None, description="Name of the CV file, in lists only")
     status: str
     requested_sections: list[str]
     sections_completed: list[str]
