@@ -77,6 +77,7 @@ export const api = {
     request(`${BASE}/admin/problem-reports/${id}`, { method: 'PATCH', json: { resolved } }),
   twoFactorSetup: () => request('/auth/2fa/setup', { method: 'POST' }),
   twoFactorEnable: (code) => request('/auth/2fa/enable', { method: 'POST', json: { code } }),
+  deleteAccount: (password) => request('/auth/delete-account', { method: 'POST', json: { password } }),
   twoFactorDisable: (password) => request('/auth/2fa/disable', { method: 'POST', json: { password } }),
   meta: () => request(`${BASE}/meta`),
   listAll: (limit = 100) => request(`${BASE}/analyses?limit=${limit}`),

@@ -15,8 +15,8 @@ let ctx = null;
 let current = 'analyses';
 let newKey = null;
 
-export function setupPanels({ role, toast, onShowAnalyses }) {
-  ctx = { role, toast, onShowAnalyses };
+export function setupPanels({ role, toast, onShowAnalyses, onOpenAnalysis }) {
+  ctx = { role, toast, onShowAnalyses, onOpenAnalysis };
   for (const tab of document.querySelectorAll('[data-view]')) {
     const roles = tab.dataset.roles?.split(' ');
     tab.hidden = !!roles && !roles.includes(role);
@@ -66,7 +66,7 @@ async function candidates() {
     <div class="panel__head">
       <div>
         <h1 class="panel__title">Candidates</h1>
-        <p class="muted small">Everyone you screened, best job match first.</p>
+        <p class="muted small">Everyone you screened, best job match first. Click a file name to open the report.</p>
       </div>
       <div class="actions">
         <button type="button" class="btn btn--secondary btn--sm" data-bulk="json">${icon('download')} JSON</button>
@@ -83,7 +83,8 @@ async function candidates() {
       <tbody>${each(items, (a) => {
         const r = a.result ?? {};
         return `<tr>
-          <td><strong>${esc(a.profile?.headline || 'Candidate')}</strong></td>
+          <td><button type="button" class="link-btn" data-report="${esc(a.id)}" dir="auto">${esc(a.file_name || 'Pasted CV')}</button>
+            <br /><span class="small muted" dir="auto">${esc(a.profile?.headline ?? '')}</span></td>
           <td>${esc(a.profile?.seniority ?? '')}</td>
           <td>${esc(a.profile?.total_years_experience ?? '')}</td>
           <td>${score(r.ats_score?.overall_score)}</td>
@@ -279,6 +280,10 @@ async function onClick(e) {
   if (!btn) return;
   const d = btn.dataset;
   if (d.bulk) return run(() => api.download(`/analyses/export?format=${d.bulk}`));
+  if (d.report) {
+    await show('analyses');
+    return ctx.onOpenAnalysis(d.report);
+  }
   if (d.one) return run(() => api.download(`/analyses/${d.one}/export?format=json`));
   if (d.account) {
     let redraw = false;

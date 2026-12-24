@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from cv_agent.errors import UnsupportedMediaTypeError
+from cv_agent.ingestion.columns import split_columns
 from cv_agent.ingestion.rtl import has_arabic, is_backwards, reading_order, without_marks
 
 log = logging.getLogger(__name__)
@@ -242,13 +243,21 @@ def _read_pdfplumber(path: Path) -> tuple[str, int]:
 
     with pdfplumber.open(path) as pdf:
         pages = pdf.pages[:MAX_PDF_PAGES]
-        text = "\n\n".join(_page_text(p.extract_text) for p in pages)
+        text = "\n\n".join(_page_text(partial(_plain_page_text, p)) for p in pages)
         if is_backwards(text):
             text = "\n\n".join(_page_text(partial(_arabic_page_text, p)) for p in pages)
         return text, len(pdf.pages)
 
 
+def _plain_page_text(page: Any) -> str:
+    return "\n".join(part.extract_text() for part in split_columns(page)).strip()
+
+
 def _arabic_page_text(page: Any) -> str:
+    return "\n".join(_arabic_text(part) for part in split_columns(page)).strip()
+
+
+def _arabic_text(page: Any) -> str:
     """The page with every letter in page order, ready to be turned round. Joined letters such as
     "لا" are one glyph that holds both letters in reading order, so they are flipped here. Vowel
     marks sit above other letters and would split the word, so they are left out."""
@@ -368,6 +377,7 @@ def _extract_docx(path: Path) -> ExtractedDocument:
     for child in doc.element.body.iterchildren():
         if child.tag == qn("w:p"):
             parts.append(Paragraph(child, doc).text)
+            parts += [Paragraph(p, doc).text for p in _text_box_paragraphs(child)]
         elif child.tag == qn("w:tbl"):
             table = Table(child, doc)
             for row in table.rows:
@@ -386,6 +396,19 @@ def _extract_docx(path: Path) -> ExtractedDocument:
         except Exception:
             pass
     return ExtractedDocument(text="\n".join(parts), kind="docx", extractor="python-docx")
+
+
+def _text_box_paragraphs(paragraph: Any) -> list[Any]:
+    """Word saves a text box twice, the second time as a fallback for old versions."""
+    from docx.oxml.ns import qn
+
+    fallback = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+    return [
+        p
+        for box in paragraph.iter(qn("w:txbxContent"))
+        if not any(a.tag == fallback for a in box.iterancestors())
+        for p in box.iter(qn("w:p"))
+    ]
 
 
 def _extract_txt(data: bytes) -> ExtractedDocument:

@@ -59,6 +59,8 @@ const state = {
   /** Usual length of each section, to turn `chars` into a percentage. */
   usual: {},
   timings: {},
+  /** CVs that finish before this one starts. */
+  ahead: 0,
   mode: 'file',
   /** Chosen CV files (only ever one for job seekers). */
   files: [],
@@ -122,6 +124,7 @@ function renderContent() {
     chars: state.chars,
     usual: state.usual,
     timings: state.timings,
+    ahead: state.ahead,
     elapsedMs: elapsed(a),
     opened: state.opened,
     sections: SECTIONS,
@@ -158,7 +161,7 @@ function renderHistory() {
     return `<li class="history__item ${a.id === state.current?.id ? 'is-active' : ''}">
       <button type="button" class="history__open" data-open="${esc(a.id)}"
         ${a.id === state.current?.id ? 'aria-current="true"' : ''}>
-        <span class="history__name">${esc(a.profile?.headline || (HR ? 'Candidate' : 'CV report'))}</span>
+        <span class="history__name">${esc((HR && a.file_name) || a.profile?.headline || (HR ? 'Candidate' : 'CV report'))}</span>
         <span class="history__meta">${esc(fmtDate(a.created_at))} · ${a.progress.total} sections</span>
         <span class="badge badge--${tone}">${esc(label)}</span>
       </button>
@@ -275,7 +278,7 @@ function describe(err) {
 async function boot() {
   document.querySelectorAll('[data-logo]').forEach(renderLogo);
   setupThemeToggle($('#theme-toggle'));
-  setupPanels({ role: ROLE, toast, onShowAnalyses: () => void loadHistory() });
+  setupPanels({ role: ROLE, toast, onShowAnalyses: () => void loadHistory(), onOpenAnalysis });
   applyText();
   renderSectionChecks();
   renderMode();
@@ -301,6 +304,11 @@ async function boot() {
   // Coming back to the page while a CV is being analysed: show it again.
   const running = state.history.find((a) => !TERMINAL.has(a.status));
   if (running && !state.current) await open(running.id);
+}
+
+async function onOpenAnalysis(id) {
+  await open(id);
+  showReport();
 }
 
 function applyText() {
@@ -408,7 +416,9 @@ async function launch(request) {
 // "Retry" on a failed section: re-run only that section on the CV the server already has.
 function retry(key) {
   const a = state.current;
-  void launch(() => api.reanalyze(a.cv_id, { sections: [key], output_language: a.output_language }));
+  const options = { sections: [key], output_language: a.output_language };
+  if (a.job_description) options.job_description = a.job_description;
+  void launch(() => api.reanalyze(a.cv_id, options));
 }
 
 // "Copy" on a card, or "Copy all": copies the readable text of the cards.
@@ -483,6 +493,7 @@ function resetLive() {
   state.drafts = {};
   state.chars = {};
   state.timings = {};
+  state.ahead = 0;
 }
 
 function watch(id) {
@@ -583,6 +594,7 @@ async function onEvent(id, evt) {
       return;
     case 'snapshot': {
       const d = evt.data ?? {};
+      state.ahead = d.ahead ?? 0;
       patch({
         status: d.status ?? a.status,
         sections_completed: d.sections_completed ?? a.sections_completed,
@@ -590,7 +602,12 @@ async function onEvent(id, evt) {
       });
       return;
     }
+    case 'queued':
+      state.ahead = evt.data?.ahead ?? 0;
+      scheduleRender();
+      return;
     case 'started':
+      state.ahead = 0;
       patch({ status: 'running', started_at: a.started_at ?? new Date().toISOString() });
       return;
     case 'profile_ready':
