@@ -14,7 +14,6 @@ const AR = {
   Stop: 'إيقاف',
   'Copy all': 'نسخ الكل',
   'Download PDF report': 'تنزيل التقرير PDF',
-  'Sections complete': 'الأقسام المكتملة',
   '{done} of {total}': '{done} من {total}',
   'sections complete': 'أقسام مكتملة',
   '{n} failed': 'أقسام لم تكتمل: {n}',
@@ -23,18 +22,21 @@ const AR = {
   '{m}m {s}s': '{m} د {s} ث',
   'Candidate at a glance': 'لمحة عن المرشّح',
   'Your profile at a glance': 'لمحة عن ملفك المهني',
-  'Reading the CV…': 'جارٍ قراءة السيرة الذاتية…',
+  'Reading the CV': 'قراءة السيرة الذاتية',
+  'Whole report': 'التقرير كاملًا',
+  'Written from top to bottom': 'تُكتب الأقسام من الأعلى إلى الأسفل',
+  'Open a section to read it': 'افتح أي قسم لقراءته',
+  'Open all': 'فتح الكل',
+  'Close all': 'إغلاق الكل',
   '{n} years': 'سنوات الخبرة: {n}',
   'read with {p} confidence': 'دقة القراءة: {p}',
-  '+{n} more': '+{n} أخرى',
   'This section could not be written ({why}).': 'تعذّرت كتابة هذا القسم ({why}).',
-  'This section was not produced.': 'لم يُكتب هذا القسم.',
   Retry: 'إعادة المحاولة',
 
   // Card frame
-  Queued: 'في الانتظار',
+  Waiting: 'في الانتظار',
+  'Starting…': 'يبدأ الآن…',
   Writing: 'جارٍ الكتابة',
-  Done: 'تم',
   Failed: 'تعذّر',
   'Not produced': 'لم يُكتب',
   'Copy {label}': 'نسخ {label}',
@@ -61,6 +63,13 @@ const AR = {
   'Work style': 'أسلوب العمل',
   'Career direction': 'الاتجاه المهني',
   'Skill shelf life': 'مدة صلاحية المهارات',
+
+  // The one-line result of a finished section
+  '{n} tips': 'عدد النصائح: {n}',
+  '{n} questions': 'عدد الأسئلة: {n}',
+  'Next role:': 'الوظيفة التالية:',
+  'Risk level:': 'مستوى الخطر:',
+  'per month': 'شهريًا',
 
   // Professional summary and career fields
   '{n} yrs': 'سنوات الخبرة: {n}',

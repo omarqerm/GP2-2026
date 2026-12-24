@@ -69,6 +69,12 @@ export const api = {
   me: () => request('/auth/me'),
   changePassword: (current_password, new_password) =>
     request('/auth/password', { method: 'POST', json: { current_password, new_password } }),
+  problemReports: () => request(`${BASE}/problem-reports`),
+  sendProblemReport: (topic, message) =>
+    request(`${BASE}/problem-reports`, { method: 'POST', json: { topic, message } }),
+  allProblemReports: () => request(`${BASE}/admin/problem-reports`),
+  resolveProblemReport: (id, resolved) =>
+    request(`${BASE}/admin/problem-reports/${id}`, { method: 'PATCH', json: { resolved } }),
   twoFactorSetup: () => request('/auth/2fa/setup', { method: 'POST' }),
   twoFactorEnable: (code) => request('/auth/2fa/enable', { method: 'POST', json: { code } }),
   twoFactorDisable: (password) => request('/auth/2fa/disable', { method: 'POST', json: { password } }),

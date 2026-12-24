@@ -14,7 +14,7 @@ How the pieces fit together, for anyone changing the code.
 The graph (`agent/graph.py`):
 
 ```
-validate_input -> extract_profile -> [requested sections, in parallel] -> aggregate
+validate_input -> extract_profile -> [requested sections, started in the requested order] -> aggregate
 ```
 
 A section that fails records its error in `state["errors"]`, so the analysis ends as `partial`

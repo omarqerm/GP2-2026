@@ -12,11 +12,12 @@ commands work as written, and `make db-up`, `make db-setup`, `make db-reset` are
 
 | Database | Used by | Contents |
 | --- | --- | --- |
-| `cv_agent` | the API (`DATABASE_URL`) | `users`, `user_sessions`, `api_keys`, `cvs`, `analyses`, `alembic_version`, `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` |
+| `cv_agent` | the API (`DATABASE_URL`) | `users`, `user_sessions`, `api_keys`, `problem_reports`, `cvs`, `analyses`, `alembic_version`, `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` |
 | `cv_agent_test` | the test suite (`TEST_DATABASE_URL`) | recreated from scratch on every test run, never put real data here |
 
 `users`, `user_sessions` and `api_keys` hold accounts, signed-in sessions and integrators' keys
-(sessions and keys are stored only as SHA-256 hashes). `cvs` holds one row per unique CV text per
+(sessions and keys are stored only as SHA-256 hashes). `problem_reports` holds what users write on
+the **About us** page; admins read and resolve them on the **Admin** page. `cvs` holds one row per unique CV text per
 user (deduplicated by SHA-256) with the extracted text. The uploaded file itself is never stored:
 it is written to a private temporary folder while the text is read, then deleted straight away
 (see "How it works" in the README). `analyses` holds one row per analysis

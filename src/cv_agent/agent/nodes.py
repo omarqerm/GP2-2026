@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langgraph.config import get_stream_writer
+from langgraph.types import Send
 
 from cv_agent.agent.cv_text import add_check_tips, cv_char_limit, cv_excerpt, is_academic
 from cv_agent.agent.schemas import SECTION_DISCLAIMERS, SECTION_SCHEMAS, CandidateProfile
@@ -229,8 +230,9 @@ class Nodes:
         return {"status": status, "usage_summary": {"per_node": per_node, "totals": totals}}
 
 
-def route_sections(state: AgentState) -> list[str]:
-    """After profile extraction: fan out to the requested sections, or straight to aggregate."""
+def route_sections(state: AgentState) -> list[Send] | str:
+    """After profile extraction: fan out to the requested sections, or straight to aggregate.
+    Send keeps the requested order; plain node names would be started alphabetically."""
     if state.get("profile") is None:
-        return ["aggregate"]
-    return list(state.get("requested_sections") or SECTIONS)
+        return "aggregate"
+    return [Send(name, state) for name in state.get("requested_sections") or SECTIONS]
