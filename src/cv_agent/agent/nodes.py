@@ -12,11 +12,12 @@ from langgraph.config import get_stream_writer
 
 from cv_agent.agent.cv_text import add_check_tips, cv_char_limit, cv_excerpt, is_academic
 from cv_agent.agent.schemas import SECTION_DISCLAIMERS, SECTION_SCHEMAS, CandidateProfile
-from cv_agent.agent.scoring import anchor, without_tools
+from cv_agent.agent.scoring import anchor, without_stray_letters, without_tools
 from cv_agent.agent.state import AgentState, NodeError, NodeUsage
 from cv_agent.config import SECTIONS
 from cv_agent.errors import LLMCallError
-from cv_agent.llm.prompts.base import system_prompt, user_prompt
+from cv_agent.ingestion.normalize import main_language
+from cv_agent.llm.prompts.base import language_note, system_prompt, user_prompt
 from cv_agent.llm.prompts.sections import ACADEMIC_GUIDES, PROFILE_PROMPT, SECTION_PROMPTS
 from cv_agent.llm.structured_call import CallResult, StructuredCaller, wrap_cv, wrap_job
 from cv_agent.salary_reference import reference_block, sources_for
@@ -105,13 +106,17 @@ class Nodes:
     def __init__(self, caller: StructuredCaller) -> None:
         self.caller = caller
 
+    @staticmethod
+    def _language_note(node: str, state: AgentState) -> str | None:
+        return language_note(state["output_language"], main_language(state["cv_text"]), node)
+
     async def validate_input(self, state: AgentState) -> dict[str, Any]:
         text = (state.get("cv_text") or "").strip()
         if len(text) < 30:
             raise ValueError("CV text is empty or too short to analyse")
         language = state.get("output_language") or "en"
         if language == "auto":
-            language = "ar" if state.get("cv_script") == "arabic" else "en"
+            language = main_language(text)
         requested = [s for s in (state.get("requested_sections") or SECTIONS) if s in SECTIONS]
         if not requested:
             requested = list(SECTIONS)
@@ -137,6 +142,7 @@ class Nodes:
                     profile_json=None,
                     cv_block=state["cv_block"],
                 ),
+                closing=self._language_note(node, state),
                 node=node,
                 on_start=lambda: _announce({"type": "profile_started"}),
             )
@@ -145,12 +151,14 @@ class Nodes:
                 "profile extraction failed", extra={"code": exc.code, "error": exc.message[:300]}
             )
             return {"profile": None, "errors": [_error(node, exc)]}
-        return {"profile": res.value.model_dump(mode="json"), "usage": [_usage(node, res)]}
+        return {
+            "profile": without_stray_letters(res.value.model_dump(mode="json")),
+            "usage": [_usage(node, res)],
+        }
 
     def section_node(self, name: str) -> Callable[[AgentState], Awaitable[dict[str, Any]]]:
         schema = SECTION_SCHEMAS[name]
         prompt = SECTION_PROMPTS[name]
-        disclaimer = SECTION_DISCLAIMERS.get(name)
 
         worker = WORKER_OF[name]
 
@@ -171,13 +179,14 @@ class Nodes:
                         job_block=job_block(name, state),
                         reference_block=salary_block(name, state),
                     ),
+                    closing=self._language_note(name, state),
                     node=name,
                     on_start=_started,
                 )
             except LLMCallError as exc:
                 log.warning("section failed", extra={"section": name, "code": exc.code})
                 return {name: None, "errors": [_error(name, exc)]}
-            payload = res.value.model_dump(mode="json")
+            payload = without_stray_letters(res.value.model_dump(mode="json"))
             if name == "ats_score":
                 payload["mode"] = "job_match" if job_block(name, state) else "general"
             cv_text, profile = state.get("cv_text") or "", state.get("profile")
@@ -188,6 +197,7 @@ class Nodes:
                     payload["tips"], cv_text, profile, state["output_language"]
                 )
             payload = anchor(name, payload, cv_text)
+            disclaimer = SECTION_DISCLAIMERS[state["output_language"]].get(name)
             if disclaimer:
                 payload["disclaimer"] = disclaimer
             if name == "salary_estimate":

@@ -519,6 +519,7 @@ blockquote { margin: 0; padding-inline-start: var(--space-4); border-inline-star
 .pole.end { text-align: end; }
 .track { position: relative; height: var(--space-2); border-radius: var(--radius-full); background: var(--color-bg-soft); }
 .marker { position: absolute; top: 50%; width: var(--space-4); height: var(--space-4); translate: -50% -50%; border: 3px solid var(--color-surface); border-radius: var(--radius-full); background: var(--color-primary); box-shadow: var(--shadow-sm); }
+[dir="rtl"] .marker { translate: 50% -50%; }
 
 details summary { cursor: pointer; color: var(--color-link); font-weight: var(--weight-medium); }
 details[open] summary { margin-block-end: var(--space-2); }
