@@ -25,9 +25,10 @@ from cv_agent.api.schemas.analyses import (
 )
 from cv_agent.api.schemas.common import ERROR_RESPONSES
 from cv_agent.config import SECTIONS, Settings, default_sections_for, sections_for
-from cv_agent.db.models import TERMINAL_STATUSES, Analysis
+from cv_agent.db.models import TERMINAL_STATUSES, Analysis, Cv
 from cv_agent.db.repositories import AnalysisRepository, CvRepository
 from cv_agent.errors import NotFoundError, ValidationFailedError
+from cv_agent.ingestion.normalize import main_language
 from cv_agent.ingestion.service import ingest_bytes, ingest_text
 from cv_agent.jobs.manager import STOPPED
 from cv_agent.llm.prompts.base import PROMPT_VERSION
@@ -53,7 +54,7 @@ async def _create_and_start(
     session: AsyncSession,
     settings: Settings,
     *,
-    cv_id: uuid.UUID,
+    cv: Cv,
     options: AnalysisOptions,
     principal: Principal,
 ) -> Analysis:
@@ -72,13 +73,17 @@ async def _create_and_start(
             details={"not_allowed": blocked, "allowed": list(sections_for(role))},
         )
 
+    language = options.output_language or settings.output_language
+    if language == "auto":  # stored as the real language, so the page knows how to show it
+        language = main_language(cv.raw_text)
+
     repo = AnalysisRepository(session)
     key: dict[str, Any] = {
-        "cv_id": cv_id,
+        "cv_id": cv.id,
         "requested_sections": sections,
         "provider": provider,
         "model": model_name,
-        "output_language": options.output_language or settings.output_language,
+        "output_language": language,
         "pipeline_version": PIPELINE_VERSION,
         "prompt_version": PROMPT_VERSION,
         "job_description": (options.job_description or "").strip() or None,
@@ -144,7 +149,7 @@ async def start_analysis(
         request,
         session,
         settings,
-        cv_id=cv_id,
+        cv=cv,
         options=options or AnalysisOptions(),
         principal=principal,
     )
@@ -195,7 +200,7 @@ async def upload_and_analyze(
         user_id=principal.user_id,
     )
     analysis = await _create_and_start(
-        request, session, settings, cv_id=ingested.cv.id, options=options, principal=principal
+        request, session, settings, cv=ingested.cv, options=options, principal=principal
     )
     _accepted_response(response, analysis)
     return _accepted(analysis, deduplicated=ingested.deduplicated)
@@ -220,7 +225,7 @@ async def text_and_analyze(
         session, settings, text=body.text, filename=body.filename, user_id=principal.user_id
     )
     analysis = await _create_and_start(
-        request, session, settings, cv_id=ingested.cv.id, options=body, principal=principal
+        request, session, settings, cv=ingested.cv, options=body, principal=principal
     )
     _accepted_response(response, analysis)
     return _accepted(analysis, deduplicated=ingested.deduplicated)

@@ -20,7 +20,23 @@ def load() -> dict[str, Any]:
 
 @cache
 def _pattern(keyword: str) -> re.Pattern[str]:
-    return re.compile(r"(?<![a-z0-9])" + re.escape(keyword) + r"(?![a-z0-9])")
+    return re.compile(r"(?<![a-z0-9ء-ي])" + re.escape(keyword) + r"(?![a-z0-9ء-ي])")
+
+
+_ARABIC_SPELLING = str.maketrans("أإآىة", "ااايه")
+
+
+def _plain(text: str) -> str:
+    """Lower case, with Arabic spelling differences and the article "ال" taken out."""
+    return re.sub(
+        r"(?<![ء-ي])(?:ال|لل|وال|بال)(?=[ء-ي]{3})", "", text.lower().translate(_ARABIC_SPELLING)
+    )
+
+
+@cache
+def _keywords(title: str) -> list[str]:
+    role = next(r for r in load()["roles"] if r["title"] == title)
+    return [_plain(k) for k in (*role["keywords"], *role.get("keywords_ar", []))]
 
 
 def _hits(keywords: list[str], text: str) -> int:
@@ -33,11 +49,11 @@ def match_roles(profile: dict[str, Any] | None, limit: int = MAX_ROLES) -> list[
     titles = " ".join(str(r.get("title") or "") for r in profile.get("experience") or [])
     about = " ".join(str(profile.get(k) or "") for k in ("headline", "primary_domain"))
     skills = " ".join(str(s.get("name") or "") for s in profile.get("skills") or [])
-    titles, about, skills = titles.lower(), about.lower(), skills.lower()
+    titles, about, skills = _plain(titles), _plain(about), _plain(skills)
 
     scored = []
     for role in load()["roles"]:
-        kws = role["keywords"]
+        kws = _keywords(role["title"])
         score = 3 * _hits(kws, titles) + 2 * _hits(kws, about) + _hits(kws, skills)
         if score:
             scored.append((score, role))

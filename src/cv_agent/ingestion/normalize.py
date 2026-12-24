@@ -12,6 +12,7 @@ _ARABIC = re.compile(r"[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]")
 _LATIN = re.compile(r"[A-Za-zÀ-ɏ]")
 _BULLETS = re.compile(r"^[ \t]*[•●▪◦‣⁃·∙]+[ \t]*", re.M)
 _WS = re.compile(r"[ \t ​‌‍﻿]+")
+_DIRECTION_MARKS = re.compile(r"[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]")
 _NL = re.compile(r"\n{3,}")
 
 
@@ -19,6 +20,7 @@ def normalize_text(text: str) -> str:
     text = text.replace("\x00", "")
     text = unicodedata.normalize("NFKC", text)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = _DIRECTION_MARKS.sub("", text)
     text = _BULLETS.sub("- ", text)
     text = _WS.sub(" ", text)
     text = "\n".join(line.strip() for line in text.split("\n"))
@@ -38,6 +40,11 @@ def detect_script(text: str) -> Script:
     if ratio <= 0.15:
         return "latin"
     return "mixed"
+
+
+def main_language(text: str) -> Literal["en", "ar"]:
+    """The language most of the letters are in. Arabic CVs often list tools in English."""
+    return "ar" if len(_ARABIC.findall(text)) > len(_LATIN.findall(text)) else "en"
 
 
 def assess_quality(text: str, *, page_count: int | None = None) -> tuple[Quality, list[str]]:

@@ -83,10 +83,12 @@ async def test_failed_when_profile_fails(cv_text: str) -> None:
     assert all(final.get(s) is None for s in SECTIONS)
 
 
-async def test_auto_language_follows_script(cv_text: str) -> None:
+async def test_auto_language_follows_the_cv(cv_text: str, fixture_path: Path) -> None:
     _, graph = make()
-    ar = await graph.ainvoke(state(cv_text, language="auto", script="arabic"), config=CFG)
+    arabic = (fixture_path / "cv_ar.txt").read_text(encoding="utf-8")
+    ar = await graph.ainvoke(state(arabic, language="auto", script="arabic"), config=CFG)
     assert ar["output_language"] == "ar"
+    assert "الرواتب" in ar["salary_estimate"]["disclaimer"]
     _, graph = make()
     en = await graph.ainvoke(state(cv_text, language="auto", script="latin"), config=CFG)
     assert en["output_language"] == "en"
