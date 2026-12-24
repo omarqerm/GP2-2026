@@ -76,8 +76,29 @@ let closeStream = null;
 let ticker = null;
 
 let frame = 0;
+// A redraw replaces every button in the report. One that happens between pressing and releasing
+// the mouse would lose the click, so redraws wait until the button is released.
+let pressing = false;
+
+function watchPresses() {
+  $('#content').addEventListener('pointerdown', () => (pressing = true));
+  for (const type of ['pointerup', 'pointercancel']) {
+    window.addEventListener(type, () => {
+      if (!pressing) return;
+      setTimeout(() => {
+        pressing = false;
+        scheduleRender();
+      });
+    });
+  }
+}
+
 function scheduleRender() {
-  if (!frame) frame = requestAnimationFrame(() => ((frame = 0), renderContent()));
+  if (pressing) return;
+  if (!frame) frame = requestAnimationFrame(() => {
+    frame = 0;
+    if (!pressing) renderContent();
+  });
 }
 
 function renderContent() {
@@ -277,6 +298,9 @@ async function boot() {
   }
   await loadMeta();
   await loadHistory();
+  // Coming back to the page while a CV is being analysed: show it again.
+  const running = state.history.find((a) => !TERMINAL.has(a.status));
+  if (running && !state.current) await open(running.id);
 }
 
 function applyText() {
@@ -711,4 +735,5 @@ function wire() {
 }
 
 wire();
+watchPresses();
 void boot();
