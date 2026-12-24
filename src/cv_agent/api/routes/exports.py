@@ -7,13 +7,11 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 from fastapi.responses import Response
-from sqlalchemy import select
 
 from cv_agent.api.deps import HrDep, PrincipalDep, SessionDep
 from cv_agent.api.schemas.analyses import AnalysisOut
 from cv_agent.api.schemas.common import ERROR_RESPONSES
-from cv_agent.db.models import Cv
-from cv_agent.db.repositories import AnalysisRepository
+from cv_agent.db.repositories import AnalysisRepository, CvRepository
 from cv_agent.errors import NotFoundError
 from cv_agent.exporting import CANDIDATE_COLUMNS, analysis_csv, candidate_row, to_csv
 
@@ -47,11 +45,7 @@ async def export_candidates(
     rows = await AnalysisRepository(session).list_page(
         status=status, limit=limit, owner=principal.owner_filter, since=since
     )
-    cv_ids = {r.cv_id for r in rows}
-    names: dict[uuid.UUID, str | None] = {}
-    if cv_ids:
-        found = await session.execute(select(Cv.id, Cv.original_filename).where(Cv.id.in_(cv_ids)))
-        names = {cv_id: name for cv_id, name in found.all()}
+    names = await CvRepository(session).file_names({r.cv_id for r in rows})
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M")
     if format == "json":
         payload = [

@@ -39,6 +39,10 @@ class CvRepository:
         )
         return (await self.s.execute(stmt)).scalar_one_or_none()
 
+    async def file_names(self, cv_ids: set[uuid.UUID]) -> dict[uuid.UUID, str | None]:
+        stmt = select(Cv.id, Cv.original_filename).where(Cv.id.in_(cv_ids))
+        return {cv_id: name for cv_id, name in (await self.s.execute(stmt)).all()}
+
     async def create(self, **fields: Any) -> Cv:
         cv = Cv(**fields)
         self.s.add(cv)
@@ -56,6 +60,11 @@ class CvRepository:
     async def hard_delete(self, cv_id: uuid.UUID) -> bool:
         res = await self.s.execute(delete(Cv).where(Cv.id == cv_id))
         return bool(_rowcount(res))
+
+    async def delete_if_unused(self, cv_id: uuid.UUID) -> None:
+        """Delete the CV text once no analysis uses it any more."""
+        used = select(Analysis.id).where(Analysis.cv_id == cv_id).exists()
+        await self.s.execute(delete(Cv).where(Cv.id == cv_id, ~used))
 
     async def purge(self, *, older_than_days: int) -> int:
         """Hard-delete soft-deleted CVs and CVs older than the retention window."""
@@ -268,6 +277,10 @@ class AnalysisRepository:
     async def delete(self, analysis_id: uuid.UUID) -> bool:
         res = await self.s.execute(delete(Analysis).where(Analysis.id == analysis_id))
         return bool(_rowcount(res))
+
+    async def ids_of_user(self, user_id: uuid.UUID) -> list[uuid.UUID]:
+        stmt = select(Analysis.id).where(Analysis.user_id == user_id)
+        return list((await self.s.execute(stmt)).scalars().all())
 
 
 def _rowcount(res: Any) -> int:

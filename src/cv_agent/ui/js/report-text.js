@@ -5,6 +5,7 @@ const AR = {
   'Candidate report': 'تقرير المرشّح',
   'Your CV report': 'تقرير سيرتك الذاتية',
   'Waiting to start': 'بانتظار البدء',
+  'Waiting in line, {n} ahead': 'في الانتظار، قبلك: {n}',
   'Reading and analysing': 'جارٍ القراءة والتحليل',
   'Analysis complete': 'اكتمل التحليل',
   'Finished with some sections missing': 'اكتمل التحليل مع نقص بعض الأقسام',
