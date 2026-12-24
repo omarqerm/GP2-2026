@@ -11,10 +11,12 @@ import subprocess
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from cv_agent.errors import UnsupportedMediaTypeError
+from cv_agent.ingestion.rtl import has_arabic, is_backwards, reading_order, without_marks
 
 log = logging.getLogger(__name__)
 
@@ -214,8 +216,11 @@ def _extract_pdf(path: Path) -> ExtractedDocument:
             break
     if page_count and page_count > MAX_PDF_PAGES:
         notes.append(f"only the first {MAX_PDF_PAGES} of {page_count} pages were read")
+    text = _CID.sub("", best_text)
+    if is_backwards(text):
+        text = reading_order(text)
     return ExtractedDocument(
-        text=_CID.sub("", best_text),
+        text=text,
         kind="pdf",
         page_count=page_count,
         extractor=extractor,
@@ -236,8 +241,25 @@ def _read_pdfplumber(path: Path) -> tuple[str, int]:
     import pdfplumber
 
     with pdfplumber.open(path) as pdf:
-        pages = [_page_text(p.extract_text) for p in pdf.pages[:MAX_PDF_PAGES]]
-        return "\n\n".join(pages), len(pdf.pages)
+        pages = pdf.pages[:MAX_PDF_PAGES]
+        text = "\n\n".join(_page_text(p.extract_text) for p in pages)
+        if is_backwards(text):
+            text = "\n\n".join(_page_text(partial(_arabic_page_text, p)) for p in pages)
+        return text, len(pdf.pages)
+
+
+def _arabic_page_text(page: Any) -> str:
+    """The page with every letter in page order, ready to be turned round. Joined letters such as
+    "لا" are one glyph that holds both letters in reading order, so they are flipped here. Vowel
+    marks sit above other letters and would split the word, so they are left out."""
+    from pdfplumber.utils import extract_text
+
+    chars = [
+        {**c, "text": c["text"][::-1] if has_arabic(c["text"]) else c["text"]}
+        for c in page.chars
+        if c["adv"] != 0 and without_marks(c["text"])
+    ]
+    return str(extract_text(chars))
 
 
 def _read_pdfium(path: Path) -> tuple[str, int]:

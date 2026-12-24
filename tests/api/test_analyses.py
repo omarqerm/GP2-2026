@@ -288,3 +288,13 @@ async def test_failed_profile_says_why(
         body = await _wait_terminal(client, acc["analysis_id"])
     assert body["status"] == "failed"
     assert body["error"].startswith("reading the CV failed: llm_provider_error")
+
+
+async def test_auto_language_is_stored_as_the_cv_language(
+    client: AsyncClient, fixture_path: Path
+) -> None:
+    text = (fixture_path / "cv_ar.txt").read_text(encoding="utf-8")
+    r = await client.post("/v1/analyses/text", json={"text": text, "output_language": "auto"})
+    assert r.status_code == 202, r.text
+    row = (await client.get(f"/v1/analyses/{r.json()['analysis_id']}")).json()
+    assert row["output_language"] == "ar"

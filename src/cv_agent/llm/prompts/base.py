@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-PROMPT_VERSION = "8"
+PROMPT_VERSION = "9"
 
 LANGUAGE_NAMES = {"en": "English", "ar": "Modern Standard Arabic"}
 
@@ -28,6 +28,51 @@ only the values are written in {language}.
 
 def system_prompt(language: str) -> str:
     return SYSTEM_BASE.format(language=LANGUAGE_NAMES.get(language, "English"))
+
+
+# These go back into the CV or are matched against it, so they stay in its language.
+_CV_LANGUAGE_FIELDS = {
+    "ats_score": "matched_keywords and missing_keywords",
+    "improvement_tips": "ats_keywords_missing, example_before and example_after",
+}
+
+_ARABIC_REMINDERS = {
+    "extract_profile": "Write primary_domain in Arabic.",
+    "professional_summary": "Write primary_domain in Arabic.",
+    "salary_estimate": (
+        "The country is الأردن and the currency is دينار أردني. For by_sector, name kinds of "
+        "employer, not the companies in the CV."
+    ),
+}
+
+
+def language_note(output_language: str, cv_language: str, node: str) -> str | None:
+    """Repeats the output language when it is Arabic or differs from the CV. Without it a small
+    model drifts back to the language of the CV and the schema, which are mostly English."""
+    if output_language == "en" and cv_language == "en":
+        return None
+    name = LANGUAGE_NAMES[output_language]
+    if node == "extract_profile" and cv_language != output_language:
+        # Translating the facts adds mistakes, and the salary data is matched on job titles.
+        return (
+            f"Language: copy job titles, companies, education, skills and certificates in "
+            f"{LANGUAGE_NAMES[cv_language]}, exactly as in the CV, without translating them. "
+            f"Write only headline and primary_domain in {name}."
+        )
+    note = (
+        f"Language: write every sentence, title, label and list item in {name}, even "
+        "where the CV or these instructions use another language. Keep the fixed values listed "
+        "under enum as they are, and write names of companies, technologies and certificates "
+        "exactly as in the CV (Python stays Python)."
+    )
+    fields = _CV_LANGUAGE_FIELDS.get(node)
+    if fields and cv_language != output_language:
+        note += f" Exception: {fields} are written in {LANGUAGE_NAMES[cv_language]}, like the CV."
+    if output_language == "ar":
+        if node in _ARABIC_REMINDERS:
+            note += " " + _ARABIC_REMINDERS[node]
+        note += " اكتب بالعربية الفصحى جملًا قصيرة وواضحة."
+    return note
 
 
 def user_prompt(
