@@ -9,11 +9,11 @@ from fastapi import APIRouter, Query, Request
 from sqlalchemy import func, select
 
 from cv_agent import __version__
-from cv_agent.accounts import Accounts
+from cv_agent.accounts import Accounts, Principal
 from cv_agent.api.deps import AdminDep, SessionDep, SettingsDep
 from cv_agent.api.schemas.accounts import UserOut, UserUpdateIn
 from cv_agent.api.schemas.common import ERROR_RESPONSES
-from cv_agent.db.models import Analysis, Role
+from cv_agent.db.models import Analysis, Role, User
 from cv_agent.errors import ForbiddenError, NotFoundError
 from cv_agent.ingestion import tempstore
 from cv_agent.monitoring import ollama_status, summarize
@@ -102,6 +102,21 @@ async def list_users(
     return [UserOut.model_validate(u) for u in rows]
 
 
+async def _check_admin_stays(
+    accounts: Accounts, principal: Principal, user: User, body: UserUpdateIn
+) -> None:
+    """Refuses a change that would leave the site without a working admin."""
+    demoting = body.role is not None and body.role != Role.admin.value
+    disabling = body.is_active is False
+    if not demoting and not disabling:
+        return
+    if user.id == principal.user_id:
+        raise ForbiddenError("You cannot disable or demote your own account")
+    is_active_admin = user.role == Role.admin.value and user.is_active
+    if is_active_admin and await accounts.count_admins() <= 1:
+        raise ForbiddenError("Keep at least one active admin")
+
+
 @router.patch("/users/{user_id}", response_model=UserOut, summary="Disable, enable or re-role")
 async def update_user(
     session: SessionDep, principal: AdminDep, user_id: uuid.UUID, body: UserUpdateIn
@@ -110,13 +125,8 @@ async def update_user(
     user = await accounts.get(user_id)
     if user is None:
         raise NotFoundError("User not found")
-    demoting = body.role is not None and body.role != Role.admin.value
-    disabling = body.is_active is False
-    if user.id == principal.user_id and (demoting or disabling):
-        raise ForbiddenError("You cannot disable or demote your own account")
-    last_admin = user.role == Role.admin.value and user.is_active
-    if last_admin and (demoting or disabling) and await accounts.count_admins() <= 1:
-        raise ForbiddenError("Keep at least one active admin")
+    await _check_admin_stays(accounts, principal, user, body)
+
     if body.role is not None:
         user.role = body.role
     if body.is_active is not None:
@@ -126,6 +136,7 @@ async def update_user(
         accounts.clear_failures(user)
     if body.two_factor_enabled is False:
         accounts.disable_two_factor(user)
+    # Sign the user out everywhere, so the change works right away.
     if body.is_active is False or body.password is not None:
         await accounts.revoke_all_sessions(user.id)
     await session.commit()

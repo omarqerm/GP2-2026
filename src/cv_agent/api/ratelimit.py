@@ -15,6 +15,7 @@ _LIMITS: dict[str, str] = {"analyses": _DISABLED_LIMIT, "login": _DISABLED_LIMIT
 
 
 def _client_key(request: Request) -> str:
+    """Counts requests per key or session, or per address when nobody is signed in."""
     key = request.headers.get("x-api-key") or request.headers.get("authorization") or ""
     if key:
         return hashlib.sha256(key.encode()).hexdigest()[:16]
