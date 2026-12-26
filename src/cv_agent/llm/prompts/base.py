@@ -52,7 +52,6 @@ def language_note(output_language: str, cv_language: str, node: str) -> str | No
         return None
     name = LANGUAGE_NAMES[output_language]
     if node == "extract_profile" and cv_language != output_language:
-        # Salary data is matched on job titles, so the facts are not translated.
         return (
             f"Language: copy job titles, companies, education, skills and certificates in "
             f"{LANGUAGE_NAMES[cv_language]}, exactly as in the CV, without translating them. "

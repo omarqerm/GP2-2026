@@ -24,7 +24,7 @@ ATS_VERDICTS = ((80, "strong_match"), (65, "good_match"), (45, "partial_match"))
 RISK_LEVELS = ((70, "high"), (50, "elevated"), (30, "moderate"))
 PRIORITIES = ("high", "medium", "low")
 MAX_TIPS = 4
-MAX_REPETITIVE = 75  # for a CV that repeats its duty lines
+MAX_REPETITIVE = 75
 MINIMUM_WAGE_JOD = 290
 
 
@@ -46,7 +46,6 @@ def _in_cv(phrase: str, flat_cv: str) -> bool:
 
 
 def _on_one_line(phrase: str, cv_text: str) -> bool:
-    """So "developed curricula" also counts as "curriculum development"."""
     stems = [w[:5] for w in _flat(phrase).split()]
     return bool(stems) and any(
         all(any(w.startswith(s) if len(s) == 5 else w == s for w in words) for s in stems)
@@ -118,7 +117,6 @@ def anchor_ats(payload: dict[str, Any], cv_text: str = "") -> dict[str, Any]:
 
 
 def _invents_facts(after: str, cv_text: str) -> bool:
-    """True when a rewrite has a number or a name that is not in the CV."""
     known = set(re.findall(r"\w+", cv_text.casefold()))
     for sentence in re.split(r"[.!?:;|\n]\s*", after):
         words = re.findall(r"\w+", sentence)

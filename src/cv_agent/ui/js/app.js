@@ -50,21 +50,16 @@ const state = {
   history: [],
   current: null,
   events: [],
-  // Partial JSON per section while it streams.
   drafts: {},
-  // Characters written per section.
   chars: {},
-  // Usual length of each section, used for the percentage.
   usual: {},
   timings: {},
-  // How many CVs are ahead of this one.
   ahead: 0,
   mode: 'file',
   files: [],
   available: SECTIONS,
   selected: new Set(),
   confirmDelete: null,
-  // Rows the user opened (true) or closed (false).
   opened: new Map(),
   apiOk: null,
 };
@@ -105,10 +100,8 @@ function renderContent() {
     host.innerHTML = renderEmpty(HR);
     return;
   }
-  // Keeps CSS animations running instead of restarting them on every redraw.
   host.style.setProperty('--phase', `-${Date.now() % 2000}ms`);
   const open = new Set([...host.querySelectorAll('details[open][data-key]')].map((d) => d.dataset.key));
-  // Keep the keyboard focus after a redraw.
   const active = host.contains(document.activeElement) ? document.activeElement : null;
   const focusAttr = active && [...active.attributes].find((at) => at.name.startsWith('data-'));
   host.innerHTML = renderAnalysis(a, {
@@ -127,7 +120,6 @@ function renderContent() {
   for (const d of host.querySelectorAll('details[data-key]')) {
     if (open.has(d.dataset.key)) d.open = true;
   }
-  // Show the newest lines of the section being written.
   for (const body of host.querySelectorAll('.card--writing .card__body')) body.scrollTop = body.scrollHeight;
   if (focusAttr) host.querySelector(`[${focusAttr.name}="${CSS.escape(focusAttr.value)}"]`)?.focus();
 }
@@ -235,7 +227,7 @@ function renderSectionCount() {
   updateStart();
 }
 
-let starting = ''; // button text while starting, '' when idle
+let starting = '';
 function updateStart() {
   const button = $('#start');
   const running = !!state.current && !TERMINAL.has(state.current.status);
@@ -291,7 +283,6 @@ async function boot() {
   }
   await loadMeta();
   await loadHistory();
-  // Show the running analysis again after a page reload.
   const running = state.history.find((a) => !TERMINAL.has(a.status));
   if (running && !state.current) await open(running.id);
 }
@@ -408,7 +399,6 @@ function retry(key) {
 }
 
 async function copyCards(cards) {
-  // Closed sections have no text to copy, so open them all for a moment.
   const closed = cards.filter((c) => !c.classList.contains('is-open'));
   closed.forEach((c) => c.classList.add('is-open'));
   const text = cards
@@ -499,9 +489,7 @@ function connect(id) {
       log(err ? `stream error: ${err.message ?? err}` : 'stream closed by server');
       try {
         await refresh(id);
-      } catch {
-        /* keep what we have */
-      }
+      } catch {}
       if (state.current?.id === id && !TERMINAL.has(state.current.status) && closeStream) {
         setTimeout(() => closeStream && state.current?.id === id && connect(id), 1500);
       } else {
@@ -655,7 +643,7 @@ function wire() {
   $('#file-input').multiple = RECRUITER;
   $('#file-input').addEventListener('change', (e) => {
     pickFiles(e.target.files ?? []);
-    e.target.value = ''; // so the same file can be chosen again
+    e.target.value = '';
   });
   drop.addEventListener('dragover', (e) => {
     e.preventDefault();

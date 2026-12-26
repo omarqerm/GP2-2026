@@ -103,7 +103,6 @@ class StructuredCaller:
                 on_start()
             for attempt in range(1, max_repairs + 2):
                 try:
-                    # lets the stream tell a repair apart from the first answer
                     out = await asyncio.wait_for(
                         runnable.ainvoke(messages, config={"metadata": {"llm_attempt": attempt}}),
                         timeout=self.timeout_s,
@@ -254,11 +253,10 @@ def compact_schema(schema: type[BaseModel]) -> dict[str, Any]:
 
 
 def salvage_json(text: str) -> dict[str, Any] | None:
-    """Finds the JSON inside a reply that has other text around it."""
     if not text:
         return None
     text = _THINK.sub("", text)
-    if "</think>" in text:  # the opening tag can be missing
+    if "</think>" in text:
         text = text.rsplit("</think>", 1)[1]
     fenced = _FENCE.search(text)
     if fenced:

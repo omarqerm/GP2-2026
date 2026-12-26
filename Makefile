@@ -1,12 +1,12 @@
 .PHONY: dev test test-unit lint fmt typecheck migrate revision setup-checkpointer up down fixtures db-up db-down db-setup db-psql db-reset db-seed
 
-dev:            ## run the API with reload
+dev:
 	uv run cv-agent serve --reload
 
 test:           ## full test suite (integration tests need TEST_DATABASE_URL)
 	uv run pytest -q
 
-test-unit:      ## fast tests only
+test-unit:
 	uv run pytest -q -m "not integration and not live"
 
 lint:
@@ -18,7 +18,7 @@ fmt:
 typecheck:
 	uv run mypy
 
-migrate:        ## apply Alembic migrations (uses DATABASE_URL_DIRECT when set)
+migrate:
 	uv run alembic upgrade head
 
 revision:       ## autogenerate a migration: make revision m="add thing"
@@ -27,27 +27,26 @@ revision:       ## autogenerate a migration: make revision m="add thing"
 setup-checkpointer:
 	uv run cv-agent setup-checkpointer
 
-up:             ## local stack via docker compose (postgres + api; add --profile ollama)
+up:
 	docker compose up --build -d
 
 down:
 	docker compose down
 
-fixtures:       ## regenerate synthetic CV fixtures
+fixtures:
 	uv run python scripts/make_fixtures.py
 
-# local Postgres (docker compose service `db`, see docs/database.md)
-db-up:          ## start only the Postgres container and wait until it is healthy
+db-up:
 	docker compose up -d --wait db
 
-db-down:        ## stop Postgres, keep the data
+db-down:
 	docker compose stop db
 
-db-setup:       ## create the app tables and the LangGraph checkpoint tables
+db-setup:
 	uv run alembic upgrade head
 	uv run cv-agent setup-checkpointer
 
-db-psql:        ## psql shell inside the container
+db-psql:
 	docker compose exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
 db-reset:       ## DELETES all local data: drop the volume, start fresh, recreate the tables
@@ -55,5 +54,5 @@ db-reset:       ## DELETES all local data: drop the volume, start fresh, recreat
 	docker volume rm cv_agent_pgdata
 	$(MAKE) db-up db-setup
 
-db-seed:        ## two sample analyses through the running API (fake provider)
+db-seed:
 	uv run python scripts/seed_db.py
