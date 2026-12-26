@@ -1,5 +1,4 @@
-// The fixed words of a report (titles, labels, levels) in Arabic, keyed by their English text.
-// The words the model writes arrive in the report's language already.
+// Fixed words of the report in Arabic, keyed by the English text.
 const AR = {
   // Report header and profile
   'Candidate report': 'تقرير المرشّح',
@@ -221,13 +220,13 @@ export function setReportLanguage(lang) {
 
 export const isArabic = () => arabic;
 
-// A label in the report's language. {name} parts are filled from `values`.
+// {name} parts are filled from `values`.
 export function t(text, values = {}) {
   const found = (arabic && AR[text]) || text;
   return String(found ?? '').replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
 }
 
-// A fixed value from the server such as "high". `group` picks wording that depends on its use.
+// `group` picks the wording when a word has more than one use.
 export function term(value, group) {
   return (arabic && (AR[`${group}.${value}`] ?? AR[value])) || String(value ?? '');
 }

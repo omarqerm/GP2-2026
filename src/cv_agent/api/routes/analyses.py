@@ -59,7 +59,7 @@ async def _create_and_start(
     principal: Principal,
 ) -> Analysis:
     provider = options.provider or settings.llm_provider.value
-    # resolve the model name through the registry so misconfiguration fails here, not in the job
+    # Fails here if the model settings are wrong, not later in the job.
     graph_for = request.app.state.graph_for
     graph_for(provider, options.model)
     model_name = request.app.state.model_name_for(provider, options.model)
@@ -96,7 +96,7 @@ async def _create_and_start(
             await session.commit()
             return copy
     analysis = await repo.create(**key)
-    await session.commit()  # the background task reads through its own connection
+    await session.commit()  # the background task uses its own connection
     request.app.state.jobs.start(analysis.id)
     return analysis
 

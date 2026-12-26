@@ -78,7 +78,5 @@ class ServiceUnavailableError(AppError):
 
 
 class LLMCallError(AppError):
-    """Raised by the LLM layer; carried into analysis results as a section failure."""
-
     status_code = 502
     code = "llm_error"

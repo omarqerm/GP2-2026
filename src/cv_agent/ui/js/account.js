@@ -1,4 +1,3 @@
-// "My account" view: change password, two-factor login on or off, delete the account.
 import { api } from './api.js';
 import { clearSession, updateUser } from './auth-service.js';
 import { icon } from './components.js';
@@ -6,8 +5,8 @@ import { each, esc, when } from './html.js';
 import { PASSWORD_RULE, passwordIsStrong } from './password.js';
 import qrcode from './vendor/qrcode.js';
 
-let setup = null; // { secret, uri } while the QR code is on screen
-let backupCodes = null; // shown once, right after two-factor is turned on
+let setup = null;
+let backupCodes = null; // shown only once
 
 export async function accountView() {
   const { user } = await api.me();
@@ -59,7 +58,7 @@ const introHtml = () => `
   <button type="button" class="btn btn--primary" data-account="setup">${icon('shield')} Turn on two-factor login</button>`;
 
 function qrSvg(text) {
-  const qr = qrcode(0, 'M'); // 0 = pick the smallest size that fits
+  const qr = qrcode(0, 'M'); // 0 = smallest size that fits
   qr.addData(text);
   qr.make();
   return qr.createSvgTag({ cellSize: 5, margin: 20, scalable: true });
@@ -98,7 +97,7 @@ const turnOffHtml = () => `
     <button class="btn btn--danger" type="submit">Turn off two-factor login</button>
   </form>`;
 
-/** Handles the buttons on this page. Returns true when the page must be drawn again. */
+// Returns true when the page must be drawn again.
 export async function accountClick(action, toast) {
   if (action === 'copy') {
     await navigator.clipboard.writeText(backupCodes.join('\n'));
@@ -111,7 +110,7 @@ export async function accountClick(action, toast) {
   return true;
 }
 
-/** Forget the QR code and backup codes when the user leaves the page. */
+// Clears the QR code and backup codes when the user leaves the page.
 export function leaveAccount() {
   setup = null;
   backupCodes = null;
@@ -130,7 +129,7 @@ const forms = {
     await api.deleteAccount(password);
     clearSession();
     location.replace('/');
-    return false; // leaving the page, so nothing to draw again
+    return false;
   },
   'password-form': async (values, toast) => {
     if (!passwordIsStrong(values.new_password)) throw new Error(PASSWORD_RULE);
@@ -142,7 +141,7 @@ const forms = {
 
 export const isAccountForm = (form) => form.id in forms;
 
-/** Sends a form on this page. Errors are shown inside the form's panel; returns true when the page must be drawn again. */
+// Returns true when the page must be drawn again.
 export async function accountSubmit(form, toast) {
   const button = form.querySelector('button[type="submit"]');
   const error = form.querySelector('.form-error') ?? form.parentElement.querySelector('.form-error');

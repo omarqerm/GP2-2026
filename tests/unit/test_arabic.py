@@ -1,5 +1,3 @@
-"""Arabic CVs are read in the right order, and Arabic reports are Arabic throughout."""
-
 from __future__ import annotations
 
 import re

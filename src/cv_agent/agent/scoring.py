@@ -1,5 +1,4 @@
-"""Scores worked out in code from the parts the model gave, so the same parts always give the
-same total."""
+"""Works out the scores in code, so the same parts always give the same total."""
 
 from __future__ import annotations
 
@@ -25,7 +24,7 @@ ATS_VERDICTS = ((80, "strong_match"), (65, "good_match"), (45, "partial_match"))
 RISK_LEVELS = ((70, "high"), (50, "elevated"), (30, "moderate"))
 PRIORITIES = ("high", "medium", "low")
 MAX_TIPS = 4
-MAX_REPETITIVE = 75  # presentation score of a CV that repeats its duty lines
+MAX_REPETITIVE = 75  # for a CV that repeats its duty lines
 MINIMUM_WAGE_JOD = 290
 
 
@@ -47,8 +46,7 @@ def _in_cv(phrase: str, flat_cv: str) -> bool:
 
 
 def _on_one_line(phrase: str, cv_text: str) -> bool:
-    """The words of the phrase share a line, in any form ("curriculum development" is shown by
-    "developed curricula")."""
+    """So "developed curricula" also counts as "curriculum development"."""
     stems = [w[:5] for w in _flat(phrase).split()]
     return bool(stems) and any(
         all(any(w.startswith(s) if len(s) == 5 else w == s for w in words) for s in stems)
@@ -64,8 +62,7 @@ _TOOLS = re.compile(
 
 
 def without_tools(payload: dict[str, Any], cv_text: str) -> dict[str, Any]:
-    """Small models ask every software person for programming tools. For university staff, drop
-    advice built on tools that the CV never mentions."""
+    """University staff should not be told to learn programming tools their CV never mentions."""
     flat_cv = _flat(cv_text)
 
     def asks_for_tool(text: str) -> bool:
@@ -86,7 +83,7 @@ _CHINESE = re.compile(r"\s*[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]+")
 
 
 def without_stray_letters(value: Any) -> Any:
-    """Qwen now and then slips a Chinese word into Arabic text; take it out."""
+    """Qwen sometimes puts a Chinese word into Arabic text."""
     if isinstance(value, dict):
         return {k: without_stray_letters(v) for k, v in value.items()}
     if isinstance(value, list):
@@ -121,7 +118,7 @@ def anchor_ats(payload: dict[str, Any], cv_text: str = "") -> dict[str, Any]:
 
 
 def _invents_facts(after: str, cv_text: str) -> bool:
-    """True when a rewrite has a figure or a name that the CV does not."""
+    """True when a rewrite has a number or a name that is not in the CV."""
     known = set(re.findall(r"\w+", cv_text.casefold()))
     for sentence in re.split(r"[.!?:;|\n]\s*", after):
         words = re.findall(r"\w+", sentence)

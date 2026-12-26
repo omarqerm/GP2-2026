@@ -15,7 +15,7 @@ export const SECTIONS = [
   { key: 'salary_estimate', label: 'Jordan salary estimate', icon: 'coins', desc: 'Expected monthly salary in Jordan, in JOD.' },
 ];
 
-// HR accounts read the same sections about someone else, so a few get their own names.
+// Other names for HR, who read about someone else.
 const HR_TEXT = {
   professional_summary: ['Candidate summary', 'Who this person is, in a few lines.'],
   ats_score: ['Job match score', 'How well the CV fits the job you are hiring for.'],
@@ -26,8 +26,7 @@ const HR_TEXT = {
   skill_half_life: ['Skill shelf life', 'Which of their skills stay useful and which fade.'],
 };
 
-// The sections an account works with, in its own order and wording. Sections outside `keys`
-// (from older analyses) are kept at the end so old reports still render.
+// Sections outside `keys` go last, so old reports still show.
 export function sectionsFor(role, keys) {
   const order = keys?.length ? keys : SECTIONS.map((s) => s.key);
   const rest = SECTIONS.filter((s) => !order.includes(s.key)).map((s) => s.key);
@@ -55,8 +54,7 @@ const ATS_PARTS = [
 ];
 const jod = (n) => (n == null ? '–' : t('{n} JOD', { n: Number(n).toLocaleString('en-US') }));
 
-// Score ring, same look as the home page's "87 ATS score" ring.
-// higherIsBetter=false for risk scores: then a high value is shown in red.
+// higherIsBetter=false is for risk scores: a high value is red.
 export function ring(value, label, higherIsBetter = true) {
   const v = pct(value);
   const good = higherIsBetter ? v : 100 - v;
@@ -74,8 +72,7 @@ export function ring(value, label, higherIsBetter = true) {
 const STATUS_ICON = { done: 'check', failed: 'alert' };
 const STATUS_NOTE = { queued: 'Waiting', writing: 'Starting…', failed: 'Failed', skipped: 'Not produced' };
 
-// The most useful line of each finished section, readable without opening it.
-// `score` gets a coloured number (higher is better unless `low` is set), `value` a plain one.
+// The line shown on a closed row. `low` means a lower score is better.
 const TAKEAWAYS = {
   profile: (p) => ({
     note: [
@@ -104,7 +101,6 @@ const scoreTone = (value, low) => {
   return v >= 70 ? 'good' : v >= 40 ? 'medium' : 'bad';
 };
 
-/** The bar of one section while it waits or is being written. */
 const sectionBar = (label, percent) => `
   <div class="card__progress">
     <div class="meter ${percent ? '' : 'is-starting'}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="${esc(label)}">
@@ -113,8 +109,6 @@ const sectionBar = (label, percent) => `
     <span class="card__percent">${percent}%</span>
   </div>`;
 
-// One row of the report: icon, title, one line about it, and either its progress bar or its result.
-// The body opens below the row. `percent` is only used while the section is written.
 export function shell(section, status, body, { open = false, percent = 0, note = '', payload = null, actions = '' } = {}) {
   const label = t(section.label);
   const live = status === 'writing';
@@ -413,7 +407,6 @@ const RENDERERS = {
     ${twoLists('Ideal environment', p.ideal_environment, 'Potential blind spots', p.potential_blind_spots)}`,
 };
 
-// One finished (or still streaming) section: its formatted content plus confidence and evidence.
 export function sectionCard(section, p, { status = 'done', ...options } = {}) {
   const render = RENDERERS[section.key];
   const body = render ? render(p, section.key) : `<pre>${esc(JSON.stringify(p, null, 2))}</pre>`;

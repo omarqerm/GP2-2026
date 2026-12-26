@@ -1,4 +1,4 @@
-"""JSON logs on stderr. Never log CV text, profiles or model output."""
+"""Never log CV text, profiles or model output."""
 
 from __future__ import annotations
 

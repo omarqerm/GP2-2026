@@ -1,7 +1,4 @@
-"""Builds the analysis graph:
-
-START -> validate_input -> extract_profile -> [requested sections, in parallel] -> aggregate -> END
-"""
+"""validate_input -> extract_profile -> requested sections -> aggregate"""
 
 from __future__ import annotations
 

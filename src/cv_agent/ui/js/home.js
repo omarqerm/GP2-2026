@@ -1,4 +1,3 @@
-// Home page: logos, theme switch and the live ATS demo.
 import { getUser, logout } from "./auth-service.js";
 import { renderLogo, renderScanDemo, setupThemeToggle } from "./components.js";
 import { teamCards } from "./team.js";

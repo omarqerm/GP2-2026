@@ -1,10 +1,5 @@
-"""Shared fixtures.
-
-- Unit tests need nothing external.
-- Tests under tests/integration and tests/api need TEST_DATABASE_URL (a dedicated Postgres
-  database); they are skipped otherwise.
-- Tests marked `live` additionally need LIVE_PROVIDER=ollama.
-"""
+"""Tests in tests/api and tests/integration need TEST_DATABASE_URL and are skipped without it.
+Tests marked `live` also need LIVE_PROVIDER=ollama."""
 
 from __future__ import annotations
 
@@ -55,7 +50,6 @@ if eventloop.WINDOWS:
 
 @pytest.fixture(scope="session")
 def _schema() -> Iterator[None]:
-    """Recreate the schema once per test session (fresh loop, so no fixture-loop conflicts)."""
     if not TEST_DB_URL:
         yield
         return

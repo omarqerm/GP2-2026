@@ -1,5 +1,3 @@
-/* Home (landing) page. Uses tokens.css + components.css. */
-
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
@@ -9,7 +7,7 @@ html { scroll-behavior: smooth; }
 .skip-link { position: absolute; inset-inline-start: var(--space-4); top: calc(-1 * var(--space-16)); }
 .skip-link:focus { top: var(--space-4); z-index: 100; padding: var(--space-2) var(--space-4); background: var(--color-surface); }
 
-/* ---------- Nav ---------- */
+/* Nav */
 .nav {
   position: sticky;
   top: 0;
@@ -27,10 +25,9 @@ html { scroll-behavior: smooth; }
 
 .nav__user { font-size: var(--text-sm); font-weight: var(--weight-medium); }
 
-/* Links for visitors, and for people who are signed in (js/signed-in.js) */
 :root[data-signed-in] .guest-only, :root:not([data-signed-in]) .member-only { display: none; }
 
-/* ---------- Hero ---------- */
+/* Hero */
 .hero { background: linear-gradient(180deg, var(--color-bg-soft), var(--color-bg)); }
 .hero__inner {
   display: grid;
@@ -71,7 +68,7 @@ html { scroll-behavior: smooth; }
 }
 .hero__visual .scan-demo { font-size: 1.1rem; }
 
-/* ---------- Sections ---------- */
+/* Sections */
 .section { padding-block: var(--space-24); }
 .section__title { font-size: clamp(var(--text-xl), 3.5vw, 2.5rem); }
 .section__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-4); }
@@ -189,7 +186,6 @@ html { scroll-behavior: smooth; }
 .footer__links { display: flex; flex-wrap: wrap; gap: var(--space-6); }
 .footer__note { width: 100%; font-size: var(--text-xs); color: var(--color-text-muted); }
 
-/* ---------- Responsive ---------- */
 /* About us */
 .section--soft { background: var(--color-bg-soft); }
 .about-us { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-12); align-items: center; }

@@ -1,9 +1,6 @@
-// Small reusable UI pieces shared by the home, login and sign-up pages.
 import { strings } from "./strings.js";
 
-// ---------- Logo ----------
-// Same drawing as assets/logo-icon.svg, inlined so the scan line can animate.
-// Colors come from CSS (.logo__bg, .logo__ink...), so the logo follows the theme.
+// Same drawing as assets/logo-icon.svg, inline so it can animate and follow the theme.
 const LOGO_SVG = `
 <svg class="logo__icon" viewBox="0 0 64 64" aria-hidden="true">
   <rect class="logo__bg" width="64" height="64" rx="15"/>
@@ -23,7 +20,7 @@ export function renderLogo(el) {
   el.setAttribute("aria-label", "CV Insight");
 }
 
-// ---------- Icons: one stroke style everywhere (paths from the Lucide set) ----------
+// Icon paths from the Lucide set.
 export const icons = {
   file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/>',
   gauge: '<path d="M12 21a9 9 0 1 1 9-9M12 7v5l3 2M16 19l2 2 4-4"/>',
@@ -50,7 +47,6 @@ export const icons = {
 };
 export const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name] ?? ''}</svg>`;
 
-// ---------- ScanDemo: CV card + live ATS score ----------
 export function renderScanDemo(el, score = 87) {
   el.classList.add("scan-demo");
   el.setAttribute("aria-hidden", "true");
@@ -76,7 +72,6 @@ export function renderScanDemo(el, score = 87) {
   animateScore(el, score);
 }
 
-// Counts the number up from 0 and fills the ring at the same time.
 function animateScore(el, target) {
   const value = el.querySelector(".score__value");
   const ring = el.querySelector(".score__fill");
@@ -93,13 +88,12 @@ function animateScore(el, target) {
   const start = performance.now() + delay;
   function frame(now) {
     const t = Math.min(Math.max((now - start) / duration, 0), 1);
-    show(Math.round(target * (1 - (1 - t) ** 3))); // ease-out: fast, then settles
+    show(Math.round(target * (1 - (1 - t) ** 3))); // fast, then slows down
     if (t < 1) requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 }
 
-// ---------- AuthLayout brand panel ----------
 export function renderAuthBrand(el) {
   el.innerHTML = `
     <a href="/" data-logo data-size="40" data-tone="dark"></a>
@@ -113,13 +107,11 @@ export function renderAuthBrand(el) {
       </ul>
     </div>`;
   renderLogo(el.querySelector("[data-logo]"));
-  // Only animate the demo when it is visible (desktop).
+  // The demo is hidden on small screens.
   if (matchMedia("(min-width: 961px)").matches) renderScanDemo(el.querySelector("[data-scan-demo]"));
 }
 
-// ---------- Role switch (Job seeker / Recruiter) ----------
-// Reads ?role=recruiter from the URL so links can open the right tab.
-// Calls onChange(role) now and whenever the user switches. Returns a getter.
+// Calls onChange(role) now and on every switch. ?role=recruiter in the URL picks the tab.
 export function setupRoleSwitch(fieldset, onChange) {
   const fromUrl = new URLSearchParams(location.search).get("role");
   const wanted = { recruiter: "hr_manager", developer: "integrator" }[fromUrl] || fromUrl;
@@ -131,7 +123,6 @@ export function setupRoleSwitch(fieldset, onChange) {
   return current;
 }
 
-// ---------- PasswordInput ----------
 export function setupPasswordToggle(button) {
   const input = document.getElementById(button.getAttribute("aria-controls"));
   function update(show) {
@@ -143,7 +134,6 @@ export function setupPasswordToggle(button) {
   update(false);
 }
 
-// ---------- Button loading state ----------
 export function setLoading(button, loading, text) {
   button.disabled = loading;
   button.classList.toggle("is-loading", loading);
@@ -151,10 +141,8 @@ export function setLoading(button, loading, text) {
   button.querySelector(".btn__text").textContent = text;
 }
 
-// ---------- Form helpers ----------
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Show or clear the error message under a field.
 export function setFieldError(input, message) {
   document.getElementById(`${input.id}-error`).textContent = message || "";
   input.setAttribute("aria-invalid", message ? "true" : "false");
@@ -177,7 +165,6 @@ export function showBanner(message, type = "error") {
   banner.hidden = false;
 }
 
-// ---------- Theme ----------
 export function setupThemeToggle(button) {
   button.setAttribute("aria-label", strings.themeToggle);
   button.addEventListener("click", () => {
