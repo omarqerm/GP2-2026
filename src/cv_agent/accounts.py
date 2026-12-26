@@ -1,5 +1,3 @@
-"""Everything the database does for accounts: users, sign-in, two-factor, sessions, API keys."""
-
 from __future__ import annotations
 
 import uuid
@@ -22,24 +20,20 @@ from cv_agent.security import (
     new_totp_secret,
 )
 
-# The start of a token shows what kind it is.
 SESSION_PREFIX = "sess_"
 API_KEY_PREFIX = "cvk_"
 
 MAX_FAILED_LOGINS = 5
 LOCK_TIME = timedelta(minutes=15)
 
-# "Last used" times are saved at most this often, to avoid a database write on every request.
 SAVE_LAST_USED_EVERY = timedelta(seconds=30)
 
 
 @dataclass(frozen=True)
 class Principal:
-    """Who is making the current request, and what role they have."""
-
     role: Role
-    kind: str  # how they proved it: "session", "api_key" or "static_key"
-    user_id: uuid.UUID | None = None  # None for the server's own key
+    kind: str
+    user_id: uuid.UUID | None = None
     email: str | None = None
     session_id: uuid.UUID | None = None
 
@@ -49,14 +43,12 @@ class Principal:
 
     @property
     def owner_filter(self) -> uuid.UUID | None:
-        """Whose CVs and reports they may see. None means everyone's, for admins only."""
         if self.is_admin:
             return None
         return self.user_id
 
 
 def static_principal() -> Principal:
-    """For the keys in API_KEYS (.env). They belong to the server's owner, so they are admin."""
     return Principal(role=Role.admin, kind="static_key")
 
 
@@ -72,8 +64,6 @@ class Accounts:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session  # the database connection, not a signed-in session
 
-    # Finding and changing users
-
     async def by_email(self, email: str) -> User | None:
         stmt = select(User).where(User.email == clean_email(email))
         return (await self.session.execute(stmt)).scalar_one_or_none()
@@ -81,8 +71,7 @@ class Accounts:
     async def get(self, user_id: uuid.UUID) -> User | None:
         return await self.session.get(User, user_id)
 
-    # The next two also lock the user's row until the request is done. Two sign-in attempts at
-    # the same moment then wait for each other, and both are counted.
+    # The next two lock the row, so two sign-in attempts at once are both counted.
 
     async def by_email_for_update(self, email: str) -> User | None:
         stmt = select(User).where(User.email == clean_email(email)).with_for_update()
@@ -118,7 +107,6 @@ class Accounts:
         user.password_hash = hash_password(check_password_rules(password))
 
     async def delete_user(self, user_id: uuid.UUID) -> None:
-        """The database deletes everything that belongs to the user too."""
         await self.session.execute(delete(User).where(User.id == user_id))
 
     async def list_users(
@@ -143,8 +131,6 @@ class Accounts:
         )
         return int((await self.session.execute(stmt)).scalar_one())
 
-    # Locking an account after too many wrong tries
-
     def is_locked(self, user: User) -> bool:
         if user.locked_until is None:
             return False
@@ -160,17 +146,12 @@ class Accounts:
         user.failed_logins = 0
         user.locked_until = None
 
-    # Two-factor login
-
     def start_two_factor(self, user: User) -> str:
-        """Makes the secret for the QR code. Two-factor stays off until a code is confirmed."""
         user.totp_secret = new_totp_secret()
         user.totp_last_step = None
         return user.totp_secret
 
     def enable_two_factor(self, user: User, code: str) -> list[str] | None:
-        """Turns two-factor on if the code from the phone is right, which proves that the phone
-        is set up. Returns the backup codes, or None if the code is wrong."""
         if not user.totp_secret:
             return None
         step = match_totp(user.totp_secret, clean_code(code))
@@ -189,13 +170,12 @@ class Accounts:
         user.backup_code_hashes = []
 
     def check_second_factor(self, user: User, code: str) -> bool:
-        """Accepts the code from the phone or a backup code. Each works only once."""
         if not user.totp_secret:
             return False
 
         step = match_totp(user.totp_secret, clean_code(code), user.totp_last_step)
         if step is not None:
-            user.totp_last_step = step  # this code cannot be used again
+            user.totp_last_step = step
             return True
 
         typed_hash = hash_backup_code(code)
@@ -206,10 +186,7 @@ class Accounts:
 
         return False
 
-    # Sessions (someone signed in on the website)
-
     async def open_session(self, user: User, *, idle_timeout: timedelta, max_age: timedelta) -> str:
-        """Signs the user in and returns the token that their browser sends from now on."""
         token = new_token(SESSION_PREFIX)
         user_session = UserSession(
             user_id=user.id,
@@ -224,7 +201,6 @@ class Accounts:
         return token
 
     async def find_by_session_token(self, token: str) -> Principal | None:
-        """Returns who the token belongs to, or None if the session is over."""
         stmt = (
             select(UserSession, User)
             .join(User, User.id == UserSession.user_id)
@@ -254,8 +230,6 @@ class Accounts:
             session_id=user_session.id,
         )
 
-    # "Revoked" means cancelled: the row stays, but the token stops working.
-
     async def revoke_session(self, session_id: uuid.UUID) -> None:
         await self.session.execute(
             update(UserSession).where(UserSession.id == session_id).values(revoked_at=func.now())
@@ -264,7 +238,6 @@ class Accounts:
     async def revoke_all_sessions(
         self, user_id: uuid.UUID, *, keep: uuid.UUID | None = None
     ) -> None:
-        """Signs the user out everywhere, except in the session given as `keep`."""
         stmt = update(UserSession).where(
             UserSession.user_id == user_id, UserSession.revoked_at.is_(None)
         )
@@ -272,10 +245,7 @@ class Accounts:
             stmt = stmt.where(UserSession.id != keep)
         await self.session.execute(stmt.values(revoked_at=func.now()))
 
-    # API keys (for developers whose own programs call the API)
-
     async def create_api_key(self, user: User, name: str) -> tuple[str, ApiKey]:
-        """Returns the key itself, which is never stored, and its database row."""
         key = new_token(API_KEY_PREFIX)
         row = ApiKey(user_id=user.id, name=name.strip(), prefix=key[:12], key_hash=hash_token(key))
         self.session.add(row)
@@ -291,7 +261,6 @@ class Accounts:
         return list((await self.session.execute(stmt)).scalars().all())
 
     async def revoke_api_key(self, user_id: uuid.UUID, key_id: uuid.UUID) -> bool:
-        """Users can only revoke their own keys. Returns False if there is no such key."""
         result = await self.session.execute(
             update(ApiKey)
             .where(ApiKey.id == key_id, ApiKey.user_id == user_id, ApiKey.revoked_at.is_(None))
@@ -301,7 +270,6 @@ class Accounts:
         return result.first() is not None
 
     async def find_by_api_key(self, key: str) -> Principal | None:
-        """Returns who the key belongs to, or None if it is wrong or revoked."""
         stmt = (
             select(ApiKey, User)
             .join(User, User.id == ApiKey.user_id)

@@ -19,7 +19,6 @@ const ADDED_LATER = ['sources', 'disclaimer'];
 
 const sizeOf = (value) => JSON.stringify(value, (k, v) => (ADDED_LATER.includes(k) ? undefined : v)).length;
 
-// Uses earlier reports in the same language when there are any.
 export function usualLengths(history, language) {
   const sizes = {};
   for (const a of history) {

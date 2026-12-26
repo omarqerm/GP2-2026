@@ -26,8 +26,8 @@ CheckpointCleaner = Callable[[list[str]], Awaitable[None]]
 GraphResolver = Callable[[str | None, str | None], Any]
 
 STREAMING_NODES = (*SECTIONS, "extract_profile")
-STREAM_FLUSH_CHARS = 48  # send text once this much has arrived
-STREAM_FLUSH_S = 0.12  # or after this many seconds
+STREAM_FLUSH_CHARS = 48  # characters to collect before sending
+STREAM_FLUSH_S = 0.12
 
 
 @dataclass

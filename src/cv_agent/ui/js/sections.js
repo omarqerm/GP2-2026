@@ -26,7 +26,6 @@ const HR_TEXT = {
   skill_half_life: ['Skill shelf life', 'Which of their skills stay useful and which fade.'],
 };
 
-// Sections outside `keys` go last, so old reports still show.
 export function sectionsFor(role, keys) {
   const order = keys?.length ? keys : SECTIONS.map((s) => s.key);
   const rest = SECTIONS.filter((s) => !order.includes(s.key)).map((s) => s.key);

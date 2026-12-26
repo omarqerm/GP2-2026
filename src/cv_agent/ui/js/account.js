@@ -58,7 +58,7 @@ const introHtml = () => `
   <button type="button" class="btn btn--primary" data-account="setup">${icon('shield')} Turn on two-factor login</button>`;
 
 function qrSvg(text) {
-  const qr = qrcode(0, 'M'); // 0 = smallest size that fits
+  const qr = qrcode(0, 'M');
   qr.addData(text);
   qr.make();
   return qr.createSvgTag({ cellSize: 5, margin: 20, scalable: true });
@@ -97,7 +97,6 @@ const turnOffHtml = () => `
     <button class="btn btn--danger" type="submit">Turn off two-factor login</button>
   </form>`;
 
-// Returns true when the page must be drawn again.
 export async function accountClick(action, toast) {
   if (action === 'copy') {
     await navigator.clipboard.writeText(backupCodes.join('\n'));

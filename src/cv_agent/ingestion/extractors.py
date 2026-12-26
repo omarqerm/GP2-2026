@@ -1,5 +1,3 @@
-"""Gets the text out of PDF, DOC, DOCX and plain text files."""
-
 from __future__ import annotations
 
 import logging
@@ -114,7 +112,6 @@ def _looks_like_text(data: bytes) -> bool:
     try:
         sample.decode("utf-8")
     except UnicodeDecodeError:
-        # older encodings are fine if most of the text is printable
         printable = sum(1 for b in sample if b >= 32 or b in (9, 10, 13))
         return printable / len(sample) > 0.97
     return True

@@ -11,7 +11,6 @@ const LOGO_SVG = `
   <path class="logo__spark" d="M47 43.5l2.4 5.6 5.6 2.4-5.6 2.4-2.4 5.6-2.4-5.6-5.6-2.4 5.6-2.4z" stroke-width="3" stroke-linejoin="round"/>
 </svg>`;
 
-// <a data-logo data-size="40" data-variant="full|icon" data-tone="light|dark"></a>
 export function renderLogo(el) {
   const { size = "40", variant = "full", tone = "light" } = el.dataset;
   el.classList.add("logo", `logo--${tone}`);
@@ -75,7 +74,7 @@ export function renderScanDemo(el, score = 87) {
 function animateScore(el, target) {
   const value = el.querySelector(".score__value");
   const ring = el.querySelector(".score__fill");
-  const RING_LENGTH = 213.6; // 2 x pi x 34
+  const RING_LENGTH = 213.6;
   const show = (n) => {
     value.textContent = n;
     ring.style.strokeDashoffset = RING_LENGTH * (1 - n / 100);
@@ -88,7 +87,7 @@ function animateScore(el, target) {
   const start = performance.now() + delay;
   function frame(now) {
     const t = Math.min(Math.max((now - start) / duration, 0), 1);
-    show(Math.round(target * (1 - (1 - t) ** 3))); // fast, then slows down
+    show(Math.round(target * (1 - (1 - t) ** 3)));
     if (t < 1) requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -107,7 +106,6 @@ export function renderAuthBrand(el) {
       </ul>
     </div>`;
   renderLogo(el.querySelector("[data-logo]"));
-  // The demo is hidden on small screens.
   if (matchMedia("(min-width: 961px)").matches) renderScanDemo(el.querySelector("[data-scan-demo]"));
 }
 
@@ -149,7 +147,6 @@ export function setFieldError(input, message) {
   return !message;
 }
 
-// Check a field when the user leaves it, then again while they fix it.
 export function watchField(input, validate) {
   input.addEventListener("blur", validate);
   input.addEventListener("input", () => {

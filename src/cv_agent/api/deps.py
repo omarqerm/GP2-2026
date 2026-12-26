@@ -1,5 +1,3 @@
-"""Checks that run before a route: who is calling, and are they allowed to?"""
-
 from __future__ import annotations
 
 import secrets
@@ -53,7 +51,6 @@ async def _check_personal_api_key(request: Request, key: str) -> Principal:
 
 
 def _check_server_api_key(settings: Settings, key: str) -> Principal:
-    """Compares with the keys in API_KEYS (.env)."""
     if not settings.api_key_list:
         raise ServiceUnavailableError("API_KEYS is not configured", code="auth_not_configured")
     for server_key in settings.api_key_list:
@@ -95,7 +92,6 @@ async def require_session(principal: Annotated[Principal, Depends(require_auth)]
 
 
 def require_roles(*roles: Role) -> Callable[..., Coroutine[Any, Any, Principal]]:
-    """Makes a check that lets in only these roles. Admins are always let in."""
     allowed = {*roles, Role.admin}
 
     async def check_role(principal: Annotated[Principal, Depends(require_auth)]) -> Principal:
@@ -106,8 +102,6 @@ def require_roles(*roles: Role) -> Callable[..., Coroutine[Any, Any, Principal]]
     return check_role
 
 
-# Short names for routes. A route with an `AdminDep` parameter, for example, runs the admin check
-# before its own code.
 SettingsDep = Annotated[Settings, Depends(get_app_settings)]
 SessionDep = Annotated[AsyncSession, Depends(get_db_session)]
 PrincipalDep = Annotated[Principal, Depends(require_auth)]
