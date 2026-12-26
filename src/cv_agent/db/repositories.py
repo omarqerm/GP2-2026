@@ -62,7 +62,6 @@ class CvRepository:
         return bool(_rowcount(res))
 
     async def delete_if_unused(self, cv_id: uuid.UUID) -> None:
-        """Delete the CV text once no analysis uses it any more."""
         used = select(Analysis.id).where(Analysis.cv_id == cv_id).exists()
         await self.s.execute(delete(Cv).where(Cv.id == cv_id, ~used))
 
@@ -120,7 +119,6 @@ class AnalysisRepository:
         job_description: str | None,
         user_id: uuid.UUID | None,
     ) -> Analysis | None:
-        """The latest completed analysis of the same CV text with the same settings."""
         stmt = (
             select(Analysis)
             .where(
@@ -144,7 +142,7 @@ class AnalysisRepository:
         return None
 
     async def copy_finished(self, source: Analysis, *, requested_sections: list[str]) -> Analysis:
-        """A new completed analysis that repeats a stored one, without calling the model."""
+        """Copies a saved result instead of calling the model again."""
         a = Analysis(
             user_id=source.user_id,
             cv_id=source.cv_id,
@@ -219,7 +217,7 @@ class AnalysisRepository:
         )
 
     async def add_section(self, analysis_id: uuid.UUID, name: str, payload: dict[str, Any]) -> None:
-        """Atomic JSONB merge; idempotent on resume (array_remove then array_append)."""
+        """One atomic update, so a resumed run does not save a section twice."""
         await self.s.execute(
             update(Analysis)
             .where(Analysis.id == analysis_id)
@@ -260,7 +258,6 @@ class AnalysisRepository:
         await self.s.execute(update(Analysis).where(Analysis.id == analysis_id).values(**values))
 
     async def find_unfinished(self) -> list[Analysis]:
-        """Analyses left pending or running by a previous process."""
         stmt = select(Analysis).where(
             Analysis.status.in_([AnalysisStatus.pending.value, AnalysisStatus.running.value])
         )
@@ -284,5 +281,4 @@ class AnalysisRepository:
 
 
 def _rowcount(res: Any) -> int:
-    """Rows touched by an UPDATE/DELETE (a CursorResult; the async stubs type it as Result)."""
     return int(typed("CursorResult[Any]", res).rowcount or 0)

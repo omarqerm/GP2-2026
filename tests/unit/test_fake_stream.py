@@ -19,7 +19,7 @@ async def test_fake_model_streams_the_answer_in_pieces() -> None:
     chunks = [c async for c in model.astream([HumanMessage(content="x")], text=text)]
     assert len(chunks) > 3
     assert "".join(str(c.content) for c in chunks) == text
-    # usage rides on exactly one chunk, so the merged message carries it once
+    # only the last chunk carries the usage
     assert sum(1 for c in chunks if c.usage_metadata) == 1 and not chunks[0].usage_metadata
 
 

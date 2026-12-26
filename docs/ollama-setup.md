@@ -10,12 +10,6 @@ No API key or internet connection is needed once the model is downloaded.
 | Laptop, 8 GB RAM, no GPU | `qwen3.5:4b` (default) | About 4 GB download. Qwen 3.5 is trained on 201 languages, Arabic included, and follows a JSON schema reliably. |
 | 16 GB RAM, or a GPU with 8 GB+ VRAM | `qwen3.5:9b` | Same family, noticeably better Arabic writing and judgement, roughly twice the size and time. |
 
-DeepSeek R1 distills were considered and rejected: they always "think" first, writing hundreds to
-thousands of `<think>` tokens before the answer. Across nine calls per analysis that multiplies the
-run time on a laptop, eats the output budget, and the reasoning text breaks JSON parsing. Qwen 3.5
-can think too, so the app sends `think: false` (`OLLAMA_REASONING=false`) and the model answers
-with JSON straight away.
-
 ## Step by step
 
 1. **Install Ollama** from https://ollama.com/download (Windows, macOS or Linux). Use the latest
@@ -90,29 +84,6 @@ Then set `OLLAMA_MODEL=qwen3.5-4b-text` in `.env`. Set the Windows variables
 `OLLAMA_NUM_CTX=8192` in `.env`. With 8192 the app sends up to about 9,000 characters of an
 English CV (6,500 of an Arabic one) so the answer always fits; raise it to 12288 for very long
 CVs if `ollama ps` still shows `100% GPU`.
-
-**What the app does to keep it fast**
-
-- Every call starts with the same text (the rules, the CV, the key facts), and only the last part
-  changes per section, so Ollama can reuse what it has already read.
-- Sections get a short list of key facts from the profile, not the whole profile again.
-- The profile step only reads the key facts (roles, dates, education, skill names), and answers
-  have fixed, small list sizes written as compact JSON. `LLM_MAX_TOKENS` (4096) stops a runaway
-  reply.
-- The CV is cut to fit `OLLAMA_NUM_CTX`, so a long CV never pushes the rules out of the window.
-- `OLLAMA_KEEP_ALIVE` (default `30m`) keeps the model in memory between analyses, so only the
-  first request pays the loading time.
-
-## How the app keeps small models on the rails
-
-- The JSON schema of each section goes to Ollama's `format` field, so generation is constrained
-  to valid JSON, and is also written at the end of the prompt so the model knows what each field
-  means.
-- The rules tell the model to leave a field empty rather than guess, and to prefer a few
-  well-supported items over many weak ones.
-- If a reply still arrives wrapped in `<think>` text or markdown fences, the JSON is recovered
-  before validation; otherwise one repair round asks the model to fix the listed errors.
-- A failed section marks the analysis `partial` instead of failing the whole run.
 
 ## Troubleshooting
 

@@ -1,13 +1,9 @@
-// Talks to the backend for login and sign-up. Pages never call fetch() directly.
 import { API_BASE_URL, LOGIN_PATH, LOGOUT_PATH, REGISTER_PATH } from "./config.js";
 
 const TOKEN_KEY = "cvinsight_token";
 const USER_KEY = "cvinsight_user";
 
-// Roles: job_seeker, hr_manager, integrator, admin.
-// login/register return { token, user }, or throw an Error whose message is a key in
-// strings.errors: "credentials", "disabled", "emailTaken", "network" or "server".
-// login also throws "codeRequired" when the account uses two-factor: ask for the code, call again.
+// Errors carry a key from strings.errors. "codeRequired" means the account uses two-factor.
 const LOGIN_ERRORS = {
   two_factor_required: "codeRequired",
   invalid_two_factor_code: "codeWrong",
@@ -47,7 +43,7 @@ export async function logout() {
   try {
     await fetch(API_BASE_URL + LOGOUT_PATH, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
   } catch {
-    // the session is already forgotten locally
+    // already signed out on this side
   }
 }
 
@@ -70,8 +66,7 @@ async function readSession(res) {
   return { token: data.access_token, user: data.user };
 }
 
-// "Remember me" keeps the session after the browser closes (localStorage);
-// otherwise it only lives for this tab (sessionStorage).
+// "Remember me" uses localStorage; otherwise the session ends with the tab.
 export function saveSession({ token, user }, remember) {
   clearSession();
   const storage = remember ? localStorage : sessionStorage;

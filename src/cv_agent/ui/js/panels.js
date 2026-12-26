@@ -1,4 +1,3 @@
-// The role-specific views next to "Analyses": Candidates (HR), API access (developers), Admin.
 import { accountClick, accountSubmit, accountView, isAccountForm, leaveAccount } from './account.js';
 import { REPORT_FORM, TOPICS, aboutView, reportStatus, sendReport } from './about.js';
 import { api } from './api.js';
@@ -52,7 +51,7 @@ async function render() {
   }
 }
 
-// ---------- Candidates (HR managers) ----------
+// Candidates (HR managers)
 
 const score = (v) => (v == null ? '<span class="muted">–</span>' : `<strong>${esc(v)}</strong>`);
 const jod = (v) => (v == null ? '<span class="muted">–</span>' : `${Number(v).toLocaleString('en-US')}`);
@@ -101,7 +100,7 @@ async function candidates() {
   </section>`;
 }
 
-// ---------- API access (developers) ----------
+// API access (developers)
 
 async function apiAccess() {
   const keys = await api.apiKeys();
@@ -149,7 +148,7 @@ curl ${esc(origin)}/v1/analyses/ANALYSIS_ID -H "X-API-Key: YOUR_KEY"</pre>
   </section>`;
 }
 
-// ---------- Admin ----------
+// Admin
 
 const ok = (good, yes = 'OK', no = 'Problem') =>
   `<span class="badge badge--${good ? 'done' : 'failed'}">${good ? yes : no}</span>`;
@@ -263,8 +262,6 @@ async function admin() {
     </section>
   </div>`;
 }
-
-// ---------- Events ----------
 
 async function run(action, message) {
   try {

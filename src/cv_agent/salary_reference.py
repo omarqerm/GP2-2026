@@ -1,4 +1,4 @@
-"""Published Jordan salary figures that the salary_estimate section starts from."""
+"""Published Jordan salaries (see docs/salary-sources.md)."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ _ARABIC_SPELLING = str.maketrans("أإآىة", "ااايه")
 
 
 def _plain(text: str) -> str:
-    """Lower case, with Arabic spelling differences and the article "ال" taken out."""
+    """Evens out Arabic spelling and drops "ال"."""
     return re.sub(
         r"(?<![ء-ي])(?:ال|لل|وال|بال)(?=[ء-ي]{3})", "", text.lower().translate(_ARABIC_SPELLING)
     )

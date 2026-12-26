@@ -1,5 +1,4 @@
-"""File type sniffing and text extraction for PDF, DOC, DOCX and plain text. Synchronous by
-design; callers run it in a worker thread on a file in the temporary upload folder."""
+"""Gets the text out of PDF, DOC, DOCX and plain text files."""
 
 from __future__ import annotations
 
@@ -69,7 +68,7 @@ class ExtractedDocument:
 
 
 def sniff_kind(data: bytes, filename: str | None = None, declared_type: str | None = None) -> Kind:
-    """Decide the file kind from magic bytes first, then extension, then declared type."""
+    """Checks the first bytes, then the extension, then the declared type."""
     head = data[:8]
     ext = ("." + filename.rsplit(".", 1)[-1].lower()) if filename and "." in filename else ""
     if head.startswith(b"%PDF-"):
@@ -115,7 +114,7 @@ def _looks_like_text(data: bytes) -> bool:
     try:
         sample.decode("utf-8")
     except UnicodeDecodeError:
-        # may still be a legacy single-byte encoding; accept if mostly printable
+        # older encodings are fine if most of the text is printable
         printable = sum(1 for b in sample if b >= 32 or b in (9, 10, 13))
         return printable / len(sample) > 0.97
     return True
@@ -258,9 +257,8 @@ def _arabic_page_text(page: Any) -> str:
 
 
 def _arabic_text(page: Any) -> str:
-    """The page with every letter in page order, ready to be turned round. Joined letters such as
-    "لا" are one glyph that holds both letters in reading order, so they are flipped here. Vowel
-    marks sit above other letters and would split the word, so they are left out."""
+    """Letters in page order. Joined letters such as "لا" are flipped here, and vowel marks are
+    left out because they would split the word."""
     from pdfplumber.utils import extract_text
 
     chars = [
@@ -399,7 +397,7 @@ def _extract_docx(path: Path) -> ExtractedDocument:
 
 
 def _text_box_paragraphs(paragraph: Any) -> list[Any]:
-    """Word saves a text box twice, the second time as a fallback for old versions."""
+    """Word saves each text box twice; skip the copy."""
     from docx.oxml.ns import qn
 
     fallback = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"

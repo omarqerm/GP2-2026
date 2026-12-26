@@ -1,4 +1,4 @@
-"""Background analysis jobs: one asyncio task each, progress events, shutdown and recovery."""
+"""Runs the analyses in the background."""
 
 from __future__ import annotations
 
@@ -30,12 +30,12 @@ class JobManager:
         self._tasks: dict[str, asyncio.Task[Any]] = {}
         self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = {}
         self._accepting = True
-        # One CV at a time: the model is shared, so taking turns would only delay the first CV.
+        # One CV at a time, because they all share one model.
         self._turn = asyncio.Lock()
         self._waiting: list[str] = []
 
     def start(self, analysis_id: uuid.UUID, *, resume: bool = False) -> bool:
-        """Schedule a run. Returns False when the analysis is already running."""
+        """Returns False if it is already running."""
         if self.run_fn is None:
             raise RuntimeError("JobManager.run_fn is not configured")
         if not self._accepting:
@@ -77,7 +77,7 @@ class JobManager:
             await self.publish(ProgressEvent(other, "queued", data={"ahead": self.ahead(other)}))
 
     def ahead(self, analysis_id: uuid.UUID | str) -> int:
-        """How many CVs finish before this one starts. 0 when it is running or done."""
+        """How many CVs are ahead of this one."""
         aid = str(analysis_id)
         if aid not in self._waiting:
             return 0
@@ -92,7 +92,6 @@ class JobManager:
         return True
 
     async def stop(self, db: Database, analysis_id: uuid.UUID, reason: str) -> bool:
-        """Cancel the run if it is active here and mark an unfinished row as failed."""
         await self.cancel(analysis_id)
         async with db.session() as s:
             repo = AnalysisRepository(s)
@@ -151,8 +150,7 @@ class JobManager:
                 log.warning("dropping event for slow subscriber", extra={"type": event.type})
 
     async def recover(self, db: Database, *, resume: bool = True) -> dict[str, int]:
-        """Analyses left pending/running by a previous process are resumed, or with
-        resume=False marked as interrupted."""
+        """Resumes analyses the last server left running, or marks them as interrupted."""
         resumed = abandoned = 0
         rows: list[Analysis] = []
         async with db.session() as s:

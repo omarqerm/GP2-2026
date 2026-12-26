@@ -1,4 +1,4 @@
-"""Runs one analysis through the graph. The only place that writes progress during a run."""
+"""Runs one analysis and saves its progress."""
 
 from __future__ import annotations
 
@@ -26,14 +26,12 @@ CheckpointCleaner = Callable[[list[str]], Awaitable[None]]
 GraphResolver = Callable[[str | None, str | None], Any]
 
 STREAMING_NODES = (*SECTIONS, "extract_profile")
-STREAM_FLUSH_CHARS = 48  # coalesce LLM tokens into deltas of at least this size ...
-STREAM_FLUSH_S = 0.12  # ... or this often, whichever comes first
+STREAM_FLUSH_CHARS = 48  # send text once this much has arrived
+STREAM_FLUSH_S = 0.12  # or after this many seconds
 
 
 @dataclass
 class _NodeStream:
-    """Accumulated LLM output for one node during a run (one JSON document per LLM call)."""
-
     attempt: int = 1
     text: str = ""
     pending: str = ""
@@ -43,8 +41,6 @@ class _NodeStream:
 @dataclass
 class ProgressEvent:
     analysis_id: str
-    # started | profile_started | profile_delta | profile_ready | section_started | section_delta
-    # | section_completed | section_failed | completed | partial | failed
     type: str
     section: str | None = None
     data: dict[str, Any] = field(default_factory=dict)
@@ -205,7 +201,6 @@ class AnalysisRunner:
         return final_status
 
     async def _handle_marker(self, aid: str, chunk: Any) -> None:
-        """Lifecycle markers written by nodes: profile_started, section_started (with worker)."""
         if not isinstance(chunk, dict) or chunk.get("type") not in (
             "profile_started",
             "section_started",
@@ -215,7 +210,6 @@ class AnalysisRunner:
         await self._emit(ProgressEvent(aid, chunk["type"], section=chunk.get("section"), data=data))
 
     async def _handle_token(self, aid: str, chunk: Any, streams: dict[str, _NodeStream]) -> None:
-        """Forward LLM tokens from `stream_mode="messages"` as coalesced text deltas."""
         try:
             message, meta = chunk
         except (TypeError, ValueError):
@@ -229,7 +223,7 @@ class AnalysisRunner:
         st = streams.setdefault(node, _NodeStream())
         attempt = int((meta or {}).get("llm_attempt") or 1)
         reset = False
-        if attempt != st.attempt:  # a repair round: the model starts a new document
+        if attempt != st.attempt:  # a repair starts the answer again
             st.attempt, st.text, st.pending, reset = attempt, "", "", True
         st.text += text
         st.pending += text
@@ -304,7 +298,6 @@ class AnalysisRunner:
 
 
 def _chunk_text(message: Any) -> str:
-    """Text carried by one streamed message chunk, whatever the provider's content shape."""
     content = getattr(message, "content", "")
     if isinstance(content, str):
         return content

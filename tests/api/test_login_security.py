@@ -33,7 +33,7 @@ async def _turn_on(client: AsyncClient, token: str) -> tuple[str, list[str]]:
         setup.json()["uri"].startswith("otpauth://totp/CV%20Insight")
         and secret in setup.json()["uri"]
     )
-    # The previous code is still valid, which leaves the current one for signing in.
+    # The previous code still works, which leaves the current one for signing in.
     code = security.totp_code(secret, int(time.time()) // 30 - 1)
     r = await client.post("/auth/2fa/enable", json={"code": code}, headers=_bearer(token))
     assert r.status_code == 200, r.text

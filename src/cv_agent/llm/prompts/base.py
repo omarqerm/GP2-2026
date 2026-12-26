@@ -30,7 +30,7 @@ def system_prompt(language: str) -> str:
     return SYSTEM_BASE.format(language=LANGUAGE_NAMES.get(language, "English"))
 
 
-# These go back into the CV or are matched against it, so they stay in its language.
+# These are matched against the CV, so they stay in its language.
 _CV_LANGUAGE_FIELDS = {
     "ats_score": "matched_keywords and missing_keywords",
     "improvement_tips": "ats_keywords_missing, example_before and example_after",
@@ -47,13 +47,12 @@ _ARABIC_REMINDERS = {
 
 
 def language_note(output_language: str, cv_language: str, node: str) -> str | None:
-    """Repeats the output language when it is Arabic or differs from the CV. Without it a small
-    model drifts back to the language of the CV and the schema, which are mostly English."""
+    """Without this reminder a small model drifts back to the language of the CV."""
     if output_language == "en" and cv_language == "en":
         return None
     name = LANGUAGE_NAMES[output_language]
     if node == "extract_profile" and cv_language != output_language:
-        # Translating the facts adds mistakes, and the salary data is matched on job titles.
+        # Salary data is matched on job titles, so the facts are not translated.
         return (
             f"Language: copy job titles, companies, education, skills and certificates in "
             f"{LANGUAGE_NAMES[cv_language]}, exactly as in the CV, without translating them. "
@@ -84,7 +83,7 @@ def user_prompt(
     job_block: str | None = None,
     reference_block: str | None = None,
 ) -> str:
-    # shared text first, per-call instructions last, so Ollama can reuse its prompt cache
+    # the shared text comes first so Ollama can reuse its cache
     parts = ["CV text:\n" + cv_block]
     if profile_json:
         parts.append(

@@ -1,5 +1,3 @@
-"""The web front end is served as static files at "/" without shadowing the API."""
-
 from __future__ import annotations
 
 from fastapi.testclient import TestClient

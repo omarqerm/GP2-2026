@@ -67,7 +67,6 @@ def build_chat_model(
 
 
 async def provider_ping(settings: Settings, *, provider: Provider | str | None = None) -> str:
-    """Checks the provider is reachable without generating anything."""
     prov = Provider(provider) if provider else settings.llm_provider
     if prov is Provider.fake:
         return "fake provider"

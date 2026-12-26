@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 _CONN_KWARGS: dict[str, Any] = {
     "autocommit": True,
     "row_factory": dict_row,
-    "prepare_threshold": None,  # works behind PgBouncer-style poolers too
+    "prepare_threshold": None,  # needed behind PgBouncer
 }
 
 
@@ -38,7 +38,6 @@ def make_saver(pool: AsyncConnectionPool) -> Any:
 
 
 async def setup_postgres_checkpointer(settings: Settings) -> None:
-    """Create/migrate checkpoint tables. Uses the direct endpoint; run once per environment."""
     from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
     async with await AsyncConnection.connect(settings.migration_url, **_CONN_KWARGS) as conn:

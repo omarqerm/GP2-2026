@@ -1,4 +1,4 @@
-"""Finds side-by-side columns on a PDF page, so each column is read on its own."""
+"""Finds columns on a PDF page, so each one is read on its own."""
 
 from __future__ import annotations
 
@@ -15,8 +15,7 @@ Row = list[dict[str, Any]]
 
 
 def split_columns(page: Any) -> list[Any]:
-    """The parts of the page in reading order: what is above the columns, each column, what is
-    below. A page without columns comes back whole."""
+    """Returns what is above the columns, each column, then what is below."""
     rows = _rows(page.extract_words())
     best: tuple[int, float, list[Row]] | None = None
     for step in range(20, 81):
@@ -51,7 +50,6 @@ def _rows(words: list[dict[str, Any]]) -> list[Row]:
 
 
 def _runs(rows: list[Row], x: float) -> list[list[Row]]:
-    """Neighbouring rows that leave the gap at `x` empty."""
     runs: list[list[Row]] = [[]]
     for row in rows:
         if any(w["x0"] < x + GAP / 2 and w["x1"] > x - GAP / 2 for w in row):
@@ -70,7 +68,7 @@ def _count(run: list[Row], x: float, *, left: bool) -> int:
 
 
 def _is_columns(run: list[Row], x: float) -> bool:
-    """Dates lined up beside the jobs they belong to are not a column of their own."""
+    """Dates beside the jobs are not a separate column."""
     for left in (True, False):
         texts = [t for t in (_side(row, x, left=left) for row in run) if t]
         if sum(1 for t in texts if _YEAR.search(t)) > 0.4 * len(texts):

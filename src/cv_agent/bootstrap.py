@@ -24,8 +24,7 @@ class Resources:
 
 
 class GraphRegistry:
-    """Compiled graphs keyed by (provider, model), sharing one checkpointer. Built lazily so a
-    request can pick a different provider or model without a restart."""
+    """Keeps one graph per provider and model, so a request can switch without a restart."""
 
     def __init__(self, settings: Settings, saver: Any) -> None:
         self.settings = settings
