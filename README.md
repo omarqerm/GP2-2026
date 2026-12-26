@@ -226,8 +226,8 @@ src/cv_agent/
   llm/         model setup, prompts, schema checking, the fake model for tests
   ingestion/   reading PDF, Word and text files
   db/          tables and queries
-  accounts.py  passwords, sessions, API keys and roles
-  security.py  password rule and two-factor codes
+  accounts.py  users, account lock, sessions, API keys and roles
+  security.py  password rule and hashing, tokens, two-factor codes
   monitoring.py  request latency and Ollama health for the admin page
   exporting.py   CSV and JSON exports
   jobs/        background job runner
