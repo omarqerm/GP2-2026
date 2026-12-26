@@ -1,3 +1,5 @@
+"""Checks that run before a route: who is calling, and are they allowed to?"""
+
 from __future__ import annotations
 
 import secrets
@@ -32,8 +34,33 @@ async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
         yield session
 
 
-def _presented(header_key: str | None, bearer: HTTPAuthorizationCredentials | None) -> str | None:
-    return header_key or (bearer.credentials if bearer else None)
+async def _check_session_token(request: Request, token: str) -> Principal:
+    async with request.app.state.db.session() as session:
+        principal = await Accounts(session).find_by_session_token(token)
+        await session.commit()
+    if principal is None:
+        raise UnauthorizedError("Your session has expired; sign in again", code="session_expired")
+    return principal
+
+
+async def _check_personal_api_key(request: Request, key: str) -> Principal:
+    async with request.app.state.db.session() as session:
+        principal = await Accounts(session).find_by_api_key(key)
+        await session.commit()
+    if principal is None:
+        raise UnauthorizedError("Invalid or revoked API key")
+    return principal
+
+
+def _check_server_api_key(settings: Settings, key: str) -> Principal:
+    """Compares with the keys in API_KEYS (.env)."""
+    if not settings.api_key_list:
+        raise ServiceUnavailableError("API_KEYS is not configured", code="auth_not_configured")
+    for server_key in settings.api_key_list:
+        # Takes the same time for every wrong key, so the time gives no hints.
+        if secrets.compare_digest(key.encode(), server_key.encode()):
+            return static_principal()
+    raise UnauthorizedError("Invalid API key")
 
 
 async def require_auth(
@@ -42,36 +69,22 @@ async def require_auth(
     header_key: Annotated[str | None, Security(_api_key_header)] = None,
     bearer: Annotated[HTTPAuthorizationCredentials | None, Security(_bearer)] = None,
 ) -> Principal:
-    presented = _presented(header_key, bearer)
-    if not presented:
+    """Finds out who is calling. Every protected route runs this first."""
+    token = header_key
+    if not token and bearer:
+        token = bearer.credentials
+    if not token:
         raise UnauthorizedError("Sign in or send an API key (X-API-Key header)")
 
-    if presented.startswith((SESSION_PREFIX, API_KEY_PREFIX)):
-        async with request.app.state.db.session() as session:
-            accounts = Accounts(session)
-            if presented.startswith(SESSION_PREFIX):
-                principal = await accounts.resolve_session(presented)
-                message = "Your session has expired; sign in again"
-                code = "session_expired"
-            else:
-                principal = await accounts.resolve_api_key(presented)
-                message = "Invalid or revoked API key"
-                code = "unauthorized"
-            await session.commit()
-        if principal is None:
-            raise UnauthorizedError(message, code=code)
-        request.state.principal = principal
-        return principal
+    if token.startswith(SESSION_PREFIX):
+        principal = await _check_session_token(request, token)
+    elif token.startswith(API_KEY_PREFIX):
+        principal = await _check_personal_api_key(request, token)
+    else:
+        principal = _check_server_api_key(settings, token)
 
-    configured = settings.api_key_list
-    if not configured:
-        raise ServiceUnavailableError("API_KEYS is not configured", code="auth_not_configured")
-    for key in configured:
-        if secrets.compare_digest(presented.encode(), key.encode()):
-            principal = static_principal()
-            request.state.principal = principal
-            return principal
-    raise UnauthorizedError("Invalid API key")
+    request.state.principal = principal
+    return principal
 
 
 async def require_session(principal: Annotated[Principal, Depends(require_auth)]) -> Principal:
@@ -82,16 +95,19 @@ async def require_session(principal: Annotated[Principal, Depends(require_auth)]
 
 
 def require_roles(*roles: Role) -> Callable[..., Coroutine[Any, Any, Principal]]:
-    allowed = set(roles) | {Role.admin}
+    """Makes a check that lets in only these roles. Admins are always let in."""
+    allowed = {*roles, Role.admin}
 
-    async def _check(principal: Annotated[Principal, Depends(require_auth)]) -> Principal:
+    async def check_role(principal: Annotated[Principal, Depends(require_auth)]) -> Principal:
         if principal.role not in allowed:
             raise ForbiddenError("Your account role cannot use this feature")
         return principal
 
-    return _check
+    return check_role
 
 
+# Short names for routes. A route with an `AdminDep` parameter, for example, runs the admin check
+# before its own code.
 SettingsDep = Annotated[Settings, Depends(get_app_settings)]
 SessionDep = Annotated[AsyncSession, Depends(get_db_session)]
 PrincipalDep = Annotated[Principal, Depends(require_auth)]
