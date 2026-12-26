@@ -21,7 +21,6 @@ h1, h2, h3 { line-height: var(--leading-tight); letter-spacing: -0.02em; font-we
   outline-offset: var(--focus-width);
 }
 
-/* Logo */
 .logo {
   display: inline-flex;
   align-items: center;
@@ -48,7 +47,6 @@ h1, h2, h3 { line-height: var(--leading-tight); letter-spacing: -0.02em; font-we
 .logo__scan { animation: logo-scan 1.1s var(--ease-out) 0.2s both; }
 @keyframes logo-scan { from { transform: translateY(-26px); } }
 
-/* Links */
 .link {
   color: var(--color-link);
   font-weight: var(--weight-medium);
@@ -57,7 +55,6 @@ h1, h2, h3 { line-height: var(--leading-tight); letter-spacing: -0.02em; font-we
 }
 .link:hover { text-decoration: underline; }
 
-/* Button */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -106,7 +103,6 @@ h1, h2, h3 { line-height: var(--leading-tight); letter-spacing: -0.02em; font-we
 .btn.is-loading .spinner { display: inline-block; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Icon button + theme toggle */
 .icon-btn {
   display: grid;
   place-items: center;
@@ -134,7 +130,6 @@ h1, h2, h3 { line-height: var(--leading-tight); letter-spacing: -0.02em; font-we
 [data-theme="dark"] .theme-toggle .icon-moon { display: none; }
 [data-theme="dark"] .theme-toggle .icon-sun { display: block; }
 
-/* Input */
 .field { margin-block-end: var(--space-5); }
 .field__label { display: block; margin-block-end: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .field__hint { margin-block-start: var(--space-2); font-size: var(--text-xs); color: var(--color-text-muted); }
@@ -158,7 +153,6 @@ h1, h2, h3 { line-height: var(--leading-tight); letter-spacing: -0.02em; font-we
 .field__error { font-size: var(--text-sm); color: var(--color-error); }
 .field__error:not(:empty) { margin-block-start: var(--space-2); animation: fade-in var(--duration) var(--ease-out); }
 
-/* PasswordInput */
 .password { position: relative; }
 .password .input { padding-inline-end: var(--space-12); }
 .password__toggle { position: absolute; inset-block: 0; inset-inline-end: var(--space-1); margin-block: auto; }
@@ -166,11 +160,9 @@ h1, h2, h3 { line-height: var(--leading-tight); letter-spacing: -0.02em; font-we
 .password__toggle[aria-pressed="true"] .icon-eye { display: none; }
 .password__toggle[aria-pressed="true"] .icon-eye-off { display: block; }
 
-/* Checkbox */
 .checkbox { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
 .checkbox input { width: var(--icon-sm); height: var(--icon-sm); margin: 0; accent-color: var(--color-primary); cursor: pointer; }
 
-/* Team contact cards */
 .team { display: grid; gap: var(--space-4); }
 .person {
   display: flex;
@@ -197,7 +189,6 @@ h1, h2, h3 { line-height: var(--leading-tight); letter-spacing: -0.02em; font-we
 .person__email { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .person__email .icon { flex: none; width: var(--icon-sm); height: var(--icon-sm); }
 
-/* Banner (server error / info) */
 .banner {
   display: flex;
   gap: var(--space-3);
@@ -216,7 +207,6 @@ h1, h2, h3 { line-height: var(--leading-tight); letter-spacing: -0.02em; font-we
 @keyframes fade-in { from { opacity: 0; transform: translateY(calc(var(--space-1) * -1)); } }
 
 /* CV scan demo */
-/* Sized in em: change font-size on .scan-demo to scale it. */
 .scan-demo { position: relative; width: 22em; max-width: 100%; padding-block: 1.5em; }
 
 .cv-card {

@@ -4,7 +4,6 @@ import re
 from typing import Any
 
 PROMPT_CV_CHARS = 20_000
-# The rules, facts and schema of the largest section take about 2,000 tokens.
 PROMPT_OTHER_TOKENS = 2_000
 ANSWER_TOKENS = 1_800
 MIN_CV_TOKENS = 1_500
@@ -30,7 +29,6 @@ def _key(line: str) -> str:
 
 
 def _is_prose(line: str) -> bool:
-    """A sentence rather than a heading, a job title or an employer's name."""
     words = re.findall(r"[^\W\d_]+", line)
     capitals = sum(w[0].isupper() for w in words)
     return len(words) >= 4 and capitals < len(words) / 2
@@ -63,7 +61,6 @@ def _without_repeats(lines: list[str]) -> list[str]:
 
 
 def _is_plain(line: str) -> bool:
-    """Plain text with no date or number: the first thing to cut."""
     return len(line.strip()) > SHORT_LINE and _is_prose(line) and not re.search(r"\d", line)
 
 
@@ -116,7 +113,6 @@ def _is_ongoing(role: dict[str, Any]) -> bool:
 
 
 def latest_roles(profile: dict[str, Any] | None) -> list[dict[str, Any]]:
-    """The roles the person holds now, or the one that ended last."""
     roles = (profile or {}).get("experience") or []
     ongoing = [r for r in roles if _is_ongoing(r)]
     return ongoing or sorted(roles, key=lambda r: str(r.get("end")), reverse=True)[:1]
@@ -204,7 +200,6 @@ def _check_tips(
 def add_check_tips(
     tips: list[dict[str, Any]], text: str, profile: dict[str, Any] | None, language: str
 ) -> list[dict[str, Any]]:
-    """Puts our own tips first, because they are always right."""
     checks = _check_tips(text, profile, language)
     others = [
         t

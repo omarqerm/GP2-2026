@@ -66,7 +66,7 @@ async def test_account_locks_after_five_wrong_passwords(
 async def test_two_factor_login(anon_client: AsyncClient) -> None:
     token = (await _register(anon_client, "two@example.com"))["access_token"]
     r = await anon_client.post("/auth/2fa/enable", json={"code": "123456"}, headers=_bearer(token))
-    assert r.status_code == 422  # no QR code asked for yet
+    assert r.status_code == 422
     secret, backup = await _turn_on(anon_client, token)
     again = await anon_client.post("/auth/2fa/setup", headers=_bearer(token))
     assert again.status_code == 409  # a signed-in browser cannot swap the phone

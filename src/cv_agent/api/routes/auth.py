@@ -1,5 +1,3 @@
-"""Sign up, sign in, sign out, password, two-factor and deleting an account."""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -40,7 +38,6 @@ router = APIRouter(prefix="/auth", tags=["auth"], responses=ERROR_RESPONSES)
 
 
 def _session_limits(settings: Settings, remember: bool) -> tuple[timedelta, timedelta]:
-    """How long a session lasts without activity, and how long it lasts in total."""
     if remember:
         remember_time = timedelta(days=settings.session_remember_days)
         return remember_time, remember_time
@@ -112,7 +109,7 @@ async def register(
         )
         out = await _start_session(accounts, settings, user, body.remember)
         await session.commit()
-    except IntegrityError as exc:  # someone else took the email a moment ago
+    except IntegrityError as exc:
         raise ConflictError(
             "An account with this email already exists", code="email_taken"
         ) from exc
@@ -183,10 +180,7 @@ async def _signed_in_user(accounts: Accounts, principal: Principal) -> User:
 async def _confirm_password(
     session: AsyncSession, accounts: Accounts, user: User, password: str
 ) -> None:
-    """Asks for the password again before an important change.
-
-    A wrong one answers 403, because the website reads 401 as "session ended".
-    """
+    """Answers 403, because the website reads 401 as "session ended"."""
     try:
         await _check_password(session, accounts, user, password)
     except UnauthorizedError as exc:

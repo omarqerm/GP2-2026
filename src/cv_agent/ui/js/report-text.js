@@ -1,6 +1,5 @@
 // Fixed words of the report in Arabic, keyed by the English text.
 const AR = {
-  // Report header and profile
   'Candidate report': 'تقرير المرشّح',
   'Your CV report': 'تقرير سيرتك الذاتية',
   'Waiting to start': 'بانتظار البدء',
@@ -33,7 +32,6 @@ const AR = {
   'This section could not be written ({why}).': 'تعذّرت كتابة هذا القسم ({why}).',
   Retry: 'إعادة المحاولة',
 
-  // Card frame
   Waiting: 'في الانتظار',
   'Starting…': 'يبدأ الآن…',
   Writing: 'جارٍ الكتابة',
@@ -45,7 +43,6 @@ const AR = {
   'Confidence {p}': 'درجة الثقة {p}',
   'Evidence from the CV ({n})': 'أدلة من السيرة الذاتية ({n})',
 
-  // Section titles
   'Professional summary': 'الملخص المهني',
   'Career field suggestions': 'المجالات المهنية المقترحة',
   'Improvement tips': 'نصائح لتحسين السيرة',
@@ -64,14 +61,12 @@ const AR = {
   'Career direction': 'الاتجاه المهني',
   'Skill shelf life': 'مدة صلاحية المهارات',
 
-  // The one-line result of a finished section
   '{n} tips': 'عدد النصائح: {n}',
   '{n} questions': 'عدد الأسئلة: {n}',
   'Next role:': 'الوظيفة التالية:',
   'Risk level:': 'مستوى الخطر:',
   'per month': 'شهريًا',
 
-  // Professional summary and career fields
   '{n} yrs': 'سنوات الخبرة: {n}',
   'Key strengths': 'أبرز نقاط القوة',
   'Best fit:': 'الأنسب:',
@@ -80,7 +75,6 @@ const AR = {
   'medium transition': 'انتقال متوسط الصعوبة',
   'high transition': 'انتقال صعب',
 
-  // Improvement tips
   'CV score': 'درجة السيرة',
   'Your overall CV score out of 100. The most useful changes come first.':
     'الدرجة الكلية لسيرتك من 100. التعديلات الأكثر فائدة تأتي أولًا.',
@@ -99,7 +93,6 @@ const AR = {
   keywords: 'الكلمات المفتاحية',
   formatting: 'التنسيق',
 
-  // Career trajectory
   'slow velocity': 'تقدّم بطيء',
   'steady velocity': 'تقدّم ثابت',
   'fast velocity': 'تقدّم سريع',
@@ -111,7 +104,6 @@ const AR = {
   Risks: 'المخاطر',
   Accelerators: 'عوامل التسريع',
 
-  // Skill half-life
   durable: 'طويلة الأمد',
   evolving: 'متطوّرة',
   perishable: 'سريعة التقادم',
@@ -126,7 +118,6 @@ const AR = {
   Refresh: 'التحديث',
   '{n} y': '{n}',
 
-  // Interview questions
   '{n} min': '{n} د',
   behavioral: 'سلوكي',
   technical: 'تقني',
@@ -140,7 +131,6 @@ const AR = {
   'What a strong answer includes': 'ما تتضمنه الإجابة القوية',
   'Red flags:': 'مؤشرات سلبية:',
 
-  // Automation risk
   risk: 'الخطر',
   low: 'منخفض',
   medium: 'متوسط',
@@ -155,7 +145,6 @@ const AR = {
   'Augmentation opportunities': 'فرص الاستفادة من الذكاء الاصطناعي',
   'Mitigation plan': 'خطة العمل',
 
-  // ATS score
   'Match score': 'درجة التوافق',
   'Strong match': 'توافق قوي',
   'Good match': 'توافق جيد',
@@ -172,7 +161,6 @@ const AR = {
   'Could get the CV rejected': 'قد يؤدي إلى رفض السيرة',
   'Quick fixes': 'تحسينات سريعة',
 
-  // Salary
   '{n} JOD': '{n} دينار',
   Low: 'الحد الأدنى',
   Typical: 'المتوقع',
@@ -186,7 +174,6 @@ const AR = {
   'Negotiation tips': 'نصائح للتفاوض',
   'Based on': 'المصادر',
 
-  // Cognitive style
   Analytical: 'تحليلي',
   Intuitive: 'حدسي',
   Structured: 'منظّم',
@@ -200,7 +187,6 @@ const AR = {
   'Ideal environment': 'بيئة العمل المناسبة',
   'Potential blind spots': 'جوانب قد تغيب عنه',
 
-  // Seniority levels
   intern: 'متدرب',
   junior: 'مستوى مبتدئ',
   mid: 'مستوى متوسط',

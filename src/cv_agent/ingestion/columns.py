@@ -7,7 +7,7 @@ from typing import Any
 
 from cv_agent.ingestion.rtl import has_arabic
 
-GAP = 12  # points of empty space between the columns
+GAP = 12
 MIN_ROWS = 6
 _YEAR = re.compile(r"(?:19|20)\d\d|[٠-٩]{4}")
 
