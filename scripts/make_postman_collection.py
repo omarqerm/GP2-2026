@@ -10,7 +10,7 @@ from typing import Any
 from cv_agent.agent.schemas import SECTION_SCHEMAS, CandidateProfile
 from cv_agent.api.schemas.accounts import TokenOut
 from cv_agent.api.schemas.analyses import AnalysisAccepted, AnalysisOut
-from cv_agent.config import SECTIONS
+from cv_agent.config import SECTIONS, sections_for
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "postman"
 CV_TEXT = (Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "cv_en.txt").read_text(
@@ -218,7 +218,7 @@ poll = [
     "const a = pm.response.json();",
     "const done = ['completed', 'partial', 'failed'].includes(a.status);",
     "const tries = Number(pm.collectionVariables.get('pollTries') || 0);",
-    "if (!done && tries < Number(pm.collectionVariables.get('maxPollTries'))) {",
+    "if (pm.response.code === 200 && !done && tries < Number(pm.collectionVariables.get('maxPollTries'))) {",
     "  pm.collectionVariables.set('pollTries', tries + 1);",
     "  postman.setNextRequest(pm.info.requestName);",
     "  setTimeout(() => {}, Number(pm.collectionVariables.get('pollDelayMs')));",
@@ -261,7 +261,7 @@ analyses = {
             "/v1/analyses/text",
             body={
                 "text": CV_TEXT,
-                "sections": list(SECTIONS),
+                "sections": list(sections_for("hr_manager")),  # the account made in part 2
                 "job_description": "Senior Python backend engineer. FastAPI, PostgreSQL, "
                 "Kubernetes, CI/CD.",
                 "output_language": "en",
