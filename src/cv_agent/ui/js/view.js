@@ -22,7 +22,6 @@ const STATUS_TEXT = {
   failed: 'Analysis failed',
 };
 
-// Grey placeholder lines shown until the first words of a section arrive.
 const skeleton = `<div class="skeleton"><span></span><span></span><span></span></div>`;
 
 const PROFILE = { key: 'profile', label: 'Reading the CV', icon: 'file' };
@@ -35,7 +34,6 @@ function profileBody(profile) {
     ${when(profile.extraction_confidence != null, () => `<p class="muted small">${esc(t('read with {p} confidence', { p: fmtPercent(profile.extraction_confidence) }))}</p>`)}`;
 }
 
-// Worker timeline, kept for the curious inside "Technical details".
 function lanes(ordered, timings) {
   const keys = ['profile', ...ordered.map((s) => s.key)].filter((k) => k in timings);
   if (keys.length === 0) return '';
@@ -54,17 +52,14 @@ function lanes(ordered, timings) {
   })}</div>`;
 }
 
-// `hr` switches the wording to "the candidate"; `technical` adds the model name and timeline.
-// `opened` holds the rows the user opened or closed; `chars` how much of each section is written.
+// `opened`: rows the user opened or closed. `chars`: how much of each section is written.
 export function renderAnalysis(a, { events, drafts, chars, usual, timings, ahead, elapsedMs, opened, sections, hr, technical }) {
   setReportLanguage(a.output_language);
   const running = !TERMINAL.has(a.status);
   const p = a.progress;
   const known = sections ?? SECTIONS;
-  // The server writes the sections in the order they were requested, so the page lists them that way.
   const ordered = a.requested_sections.map((key) => known.find((s) => s.key === key)).filter(Boolean);
 
-  // Sections still streaming arrive as partial JSON: parse what we have so far.
   const parsed = {};
   for (const [key, text] of Object.entries(drafts)) {
     const value = parsePartialJson(text);
@@ -77,7 +72,6 @@ export function renderAnalysis(a, { events, drafts, chars, usual, timings, ahead
   const steps = ['profile', ...ordered.map((s) => s.key)];
   const total = Math.round(steps.reduce((sum, key) => sum + percent(key), 0) / steps.length);
 
-  // ---- Run header: title, overall progress, actions ----
   const header = `
   <section class="panel run">
     <div class="run__top">
@@ -113,8 +107,7 @@ export function renderAnalysis(a, { events, drafts, chars, usual, timings, ahead
     ${when(a.error, () => `<p class="form-error">${esc(a.error)}</p>`)}
   </section>`;
 
-  // ---- One row per step, in the order they are written ----
-  // The row being written is open by default; finished ones show their result in one line.
+  // The row being written is open by default.
   const options = (key, writing = false) => ({
     open: opened.get(key) ?? writing,
     percent: percent(key),

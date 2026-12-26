@@ -24,7 +24,6 @@ def base_dir(configured: str | None = None) -> Path:
 
 @contextmanager
 def temporary_upload(data: bytes, suffix: str, configured_dir: str | None = None) -> Iterator[Path]:
-    """Write an upload to a private temporary folder and remove the folder when done."""
     folder = Path(tempfile.mkdtemp(prefix=PREFIX, dir=base_dir(configured_dir)))
     path = folder / f"upload{suffix}"
     try:
@@ -37,7 +36,7 @@ def temporary_upload(data: bytes, suffix: str, configured_dir: str | None = None
 
 
 def sweep(configured_dir: str | None = None, *, older_than_s: int = 3600) -> int:
-    """Remove upload folders left behind by a crash."""
+    """Removes folders left behind by a crash."""
     root = base_dir(configured_dir)
     cutoff = time.time() - older_than_s
     removed = 0

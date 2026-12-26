@@ -1,4 +1,3 @@
-// "About us" view: who owns CV Insight, how to reach them, and a form to report a problem.
 import { api } from './api.js';
 import { each, esc, fmtDate, when } from './html.js';
 import { teamCards } from './team.js';
@@ -64,7 +63,7 @@ export async function aboutView() {
   </div>`;
 }
 
-/** Sends the form. A refused report stays on screen with the reason; returns true once sent. */
+// Returns true once the report is sent.
 export async function sendReport(form, toast) {
   const button = form.querySelector('button[type="submit"]');
   const error = form.querySelector('.form-error');

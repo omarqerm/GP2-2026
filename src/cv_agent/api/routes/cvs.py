@@ -19,7 +19,7 @@ _CHUNK = 1024 * 1024
 
 
 async def read_upload_limited(file: UploadFile, limit: int) -> bytes:
-    """Read an upload in chunks and stop as soon as it exceeds the limit."""
+    """Stops reading as soon as the file is too big."""
     buf = bytearray()
     while chunk := await file.read(_CHUNK):
         buf.extend(chunk)

@@ -261,7 +261,7 @@ analyses = {
             "/v1/analyses/text",
             body={
                 "text": CV_TEXT,
-                "sections": list(sections_for("hr_manager")),  # the account made in part 2
+                "sections": list(sections_for("hr_manager")),
                 "job_description": "Senior Python backend engineer. FastAPI, PostgreSQL, "
                 "Kubernetes, CI/CD.",
                 "output_language": "en",

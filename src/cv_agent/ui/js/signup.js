@@ -1,4 +1,3 @@
-// Sign-up page: validation, create account, then go straight to the dashboard.
 import { strings, applyStrings } from "./strings.js";
 import { register, saveSession } from "./auth-service.js";
 import * as ui from "./components.js";
@@ -23,7 +22,6 @@ const SUBTITLES = {
   integrator: strings.integratorSignupSubtitle,
 };
 
-// HR managers must give their company; developers may.
 const getRole = ui.setupRoleSwitch(document.querySelector(".role-switch"), (role) => {
   document.getElementById("company-field").hidden = role === "job_seeker";
   document.querySelector('label[for="company"]').textContent =

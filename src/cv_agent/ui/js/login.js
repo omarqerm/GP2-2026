@@ -1,4 +1,3 @@
-// Login page: validation, submit, errors, redirect.
 import { strings, applyStrings } from "./strings.js";
 import { login, saveSession } from "./auth-service.js";
 import * as ui from "./components.js";
@@ -28,7 +27,6 @@ function validatePassword() {
   return ui.setFieldError(password, password.value ? "" : strings.errors.passwordRequired);
 }
 
-// The code field only appears for accounts that use two-factor login.
 function askForCode() {
   codeField.hidden = false;
   code.focus();

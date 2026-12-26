@@ -1,4 +1,4 @@
-// All UI text for the login and sign-up pages lives here, so it can be translated (e.g. Arabic) later.
+// All text of the login and sign-up pages.
 
 import { PASSWORD_RULE } from "./password.js";
 
@@ -84,7 +84,6 @@ export const strings = {
   },
 };
 
-// Fill every element that has data-text / data-placeholder / data-label.
 export function applyStrings(root = document) {
   root.querySelectorAll("[data-text]").forEach((el) => {
     el.textContent = strings[el.dataset.text];

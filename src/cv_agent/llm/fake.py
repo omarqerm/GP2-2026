@@ -1,4 +1,4 @@
-"""Fake chat model for tests. Returns the fixture for each schema and streams it in chunks."""
+"""Fake model for tests. Returns ready-made answers."""
 
 from __future__ import annotations
 
@@ -96,7 +96,6 @@ class FakeChatModel(BaseChatModel):
         text: str | None = None,
         **kwargs: Any,
     ) -> AsyncIterator[ChatGenerationChunk]:
-        """Types the answer out in small pieces so token streaming can be exercised offline."""
         full = text if text is not None else "fake response"
         size = max(1, self.chunk_chars)
         pieces = [full[i : i + size] for i in range(0, len(full), size)] or [""]
