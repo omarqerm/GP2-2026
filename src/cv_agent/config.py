@@ -20,8 +20,7 @@ SECTIONS: tuple[str, ...] = (
     "salary_estimate",
 )
 
-# ROLE_SECTIONS: what each account can pick, in display order. ROLE_DEFAULTS: what is ticked
-# at first. Admins and developers get everything.
+# What each account can pick, and what is ticked at first.
 ROLE_SECTIONS: dict[str, tuple[str, ...]] = {
     "job_seeker": (
         "ats_score",
@@ -91,7 +90,6 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3.5:4b"
     ollama_num_ctx: int = 16384
-    # False makes thinking models answer straight away.
     ollama_reasoning: bool | None = False
     ollama_keep_alive: str = "30m"
     # Temperature 0 makes small models repeat themselves. The seed keeps answers the same.
@@ -120,7 +118,7 @@ class Settings(BaseSettings):
     job_max_attempts: int = 3
     resume_unfinished: bool = False
     ready_check_provider: bool = False
-    rate_limit_analyses: str = "30/minute"  # empty turns it off
+    rate_limit_analyses: str = "30/minute"
     rate_limit_login: str = "10/minute"
     session_idle_minutes: int = 30
     session_max_hours: int = 12
@@ -147,17 +145,14 @@ class Settings(BaseSettings):
 
     @property
     def migration_url(self) -> str:
-        """For migrations and setup."""
         return _plain_pg_url(self.database_url_direct or self.database_url)
 
     @property
     def psycopg_conninfo(self) -> str:
-        """For the checkpointer."""
         return _plain_pg_url(self.database_url)
 
     @property
     def sqlalchemy_url(self) -> str:
-        """For SQLAlchemy."""
         return _sqlalchemy_url(self.database_url)
 
     @property
@@ -166,7 +161,6 @@ class Settings(BaseSettings):
 
     @property
     def effective_llm_concurrency(self) -> int:
-        """A local Ollama answers one request at a time."""
         if self.llm_max_concurrency:
             return self.llm_max_concurrency
         workers = len(SECTIONS)

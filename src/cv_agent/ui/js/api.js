@@ -89,7 +89,6 @@ export const api = {
   users: () => request(`${BASE}/admin/users`),
   updateUser: (id, changes) => request(`${BASE}/admin/users/${id}`, { method: 'PATCH', json: changes }),
 
-  // A normal link cannot send the Authorization header.
   async download(path) {
     const res = await send(`${BASE}${path}`);
     if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
@@ -122,7 +121,6 @@ export const api = {
     return request(`${BASE}/analyses/text`, { method: 'POST', json: { text, ...options } });
   },
 
-  // Returns a function that stops the stream.
   stream(id, onEvent, onClosed) {
     const controller = new AbortController();
     (async () => {
@@ -139,7 +137,6 @@ export const api = {
           const { value, done } = await reader.read();
           if (done) break;
           buffer += value;
-          // events are separated by a blank line
           let sep;
           while ((sep = buffer.search(/\r?\n\r?\n/)) >= 0) {
             const block = buffer.slice(0, sep);

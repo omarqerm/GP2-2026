@@ -85,7 +85,6 @@
   .auth__main { align-items: start; padding: var(--space-10) var(--space-5); }
 }
 
-/* Role switch: Job seeker / Recruiter */
 .role-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;

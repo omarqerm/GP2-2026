@@ -16,7 +16,7 @@ _DOCS_PATHS = ("/docs", "/redoc")
 
 _SECURITY_HEADERS = {
     b"x-content-type-options": b"nosniff",
-    b"x-frame-options": b"DENY",  # no showing our pages inside other sites
+    b"x-frame-options": b"DENY",
     b"referrer-policy": b"same-origin",
 }
 # Only scripts from our own server may run.
@@ -35,7 +35,7 @@ def _security_headers(path: str) -> dict[bytes, bytes]:
         headers[b"content-security-policy"] = _CONTENT_POLICY
     if path.startswith(_TRACKED_PREFIXES):  # never cache CV data or tokens
         headers[b"cache-control"] = b"no-store"
-    else:  # always check for a newer file
+    else:
         headers[b"cache-control"] = b"no-cache"
     return headers
 

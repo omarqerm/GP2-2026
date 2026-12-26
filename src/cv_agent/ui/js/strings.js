@@ -3,7 +3,6 @@
 import { PASSWORD_RULE } from "./password.js";
 
 export const strings = {
-  // Brand panel
   tagline: "See your CV the way recruiters and ATS systems see it.",
   point1Title: "AI parsing.",
   point1Text: "Your PDF or Word CV becomes clear, structured data in seconds.",
@@ -13,7 +12,6 @@ export const strings = {
   point3Text: "Analysis runs on our own servers with local AI. Your CV is never shared.",
   atsScore: "ATS score",
 
-  // Shared form text
   emailLabel: "Email",
   emailPlaceholder: "you@example.com",
   passwordLabel: "Password",
@@ -23,7 +21,6 @@ export const strings = {
   google: "Continue with Google",
   themeToggle: "Switch light or dark theme",
 
-  // Role switch
   roleLabel: "I am a",
   roleSeeker: "Job seeker",
   roleRecruiter: "HR manager",

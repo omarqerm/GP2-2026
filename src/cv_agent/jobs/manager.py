@@ -35,7 +35,6 @@ class JobManager:
         self._waiting: list[str] = []
 
     def start(self, analysis_id: uuid.UUID, *, resume: bool = False) -> bool:
-        """Returns False if it is already running."""
         if self.run_fn is None:
             raise RuntimeError("JobManager.run_fn is not configured")
         if not self._accepting:
@@ -68,7 +67,7 @@ class JobManager:
                 ProgressEvent(str(analysis_id), "failed", data={"error": "internal error"})
             )
         finally:
-            if aid in self._waiting:  # stopped before its turn
+            if aid in self._waiting:
                 await self._leave_line(aid)
 
     async def _leave_line(self, aid: str) -> None:
@@ -77,7 +76,6 @@ class JobManager:
             await self.publish(ProgressEvent(other, "queued", data={"ahead": self.ahead(other)}))
 
     def ahead(self, analysis_id: uuid.UUID | str) -> int:
-        """How many CVs are ahead of this one."""
         aid = str(analysis_id)
         if aid not in self._waiting:
             return 0

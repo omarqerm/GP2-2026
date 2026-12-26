@@ -74,7 +74,7 @@ async def _create_and_start(
         )
 
     language = options.output_language or settings.output_language
-    if language == "auto":  # stored as the real language, so the page knows how to show it
+    if language == "auto":
         language = main_language(cv.raw_text)
 
     repo = AnalysisRepository(session)
@@ -96,7 +96,7 @@ async def _create_and_start(
             await session.commit()
             return copy
     analysis = await repo.create(**key)
-    await session.commit()  # the background task uses its own connection
+    await session.commit()
     request.app.state.jobs.start(analysis.id)
     return analysis
 

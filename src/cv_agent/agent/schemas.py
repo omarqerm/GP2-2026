@@ -12,8 +12,7 @@ Seniority = Literal[
 
 
 class Answer(BaseModel):
-    """Every list needs a max_length: Ollama enforces it while the model writes, and without one a
-    small model can go on repeating items. Extra items from elsewhere are dropped, not refused."""
+    """Every list needs a max_length, or a small model can keep repeating items."""
 
     @model_validator(mode="before")
     @classmethod
@@ -51,7 +50,6 @@ class SkillItem(Answer):
 class CandidateProfile(Answer):
     """Key facts read from the CV. Kept small: every field is generated token by token."""
 
-    # No defaults: a small model skips optional fields.
     headline: str = Field(description="One line: role and specialisation as the CV presents it")
     detected_language: Literal["en", "ar", "other"]
     total_years_experience: float | None = Field(ge=0)
