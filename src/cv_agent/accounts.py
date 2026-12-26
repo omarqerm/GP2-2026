@@ -69,7 +69,7 @@ _DUMMY_HASH = hash_password(secrets.token_hex(8))
 
 
 def verify_nothing(password: str) -> None:
-    """Take as long as a real check, so timing does not reveal which emails have an account."""
+    """Takes as long as a real check, so timing does not reveal which emails exist."""
     verify_password(password, _DUMMY_HASH)
 
 
@@ -141,7 +141,7 @@ class Accounts:
         return user
 
     async def for_sign_in(self, email: str) -> User | None:
-        """Load the user and hold the row, so two attempts at once are counted one by one."""
+        """Locks the row, so two attempts at once are both counted."""
         stmt = select(User).where(User.email == email.strip().lower()).with_for_update()
         return (await self.s.execute(stmt)).scalar_one_or_none()
 
@@ -152,7 +152,6 @@ class Accounts:
         return user.locked_until is not None and now() < user.locked_until
 
     def record_failure(self, user: User) -> None:
-        """Count a wrong password or code. Too many in a row lock the account for a while."""
         user.failed_logins += 1
         if user.failed_logins >= MAX_FAILED_LOGINS:
             user.failed_logins = 0
@@ -166,7 +165,7 @@ class Accounts:
         user.password_hash = hash_password(check_password_rules(password))
 
     async def delete_user(self, user_id: uuid.UUID) -> None:
-        """The database removes the user's CVs, analyses, sessions, keys and reports with it."""
+        """The database deletes everything that belongs to the user too."""
         await self.s.execute(delete(User).where(User.id == user_id))
 
     def start_two_factor(self, user: User) -> str:
@@ -175,7 +174,7 @@ class Accounts:
         return user.totp_secret
 
     def enable_two_factor(self, user: User, code: str) -> list[str] | None:
-        """Turn it on if the first code is right. Returns the backup codes, shown only once."""
+        """Returns the backup codes, which are shown only once."""
         step = match_totp(user.totp_secret, clean_code(code)) if user.totp_secret else None
         if step is None:
             return None
@@ -192,7 +191,7 @@ class Accounts:
         user.backup_code_hashes = []
 
     def check_second_factor(self, user: User, code: str) -> bool:
-        """Accept the 6-digit code from the phone, or a backup code. Each works only once."""
+        """Accepts the code from the phone or a backup code. Each works only once."""
         if not user.totp_secret:
             return False
         step = match_totp(user.totp_secret, clean_code(code), user.totp_last_step)

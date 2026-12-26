@@ -1,5 +1,3 @@
-"""Per-key rate limit on the analysis routes (RATE_LIMIT_ANALYSES, empty disables)."""
-
 from __future__ import annotations
 
 import hashlib
@@ -24,12 +22,11 @@ def _client_key(request: Request) -> str:
 
 
 def client_address(request: Request) -> str:
-    """Key for sign-in limits. Headers are ignored here: the caller could change them each time."""
+    """Uses the address only, because the caller can change the headers."""
     return request.client.host if request.client else "anonymous"
 
 
 def analyses_limit() -> str:
-    """Limit provider; slowapi calls it with no arguments on every request."""
     return _LIMITS["analyses"]
 
 

@@ -75,7 +75,7 @@ async def require_auth(
 
 
 async def require_session(principal: Annotated[Principal, Depends(require_auth)]) -> Principal:
-    """Password and two-factor settings need a real sign-in; an API key is not enough."""
+    """Account settings need a real sign-in, not an API key."""
     if principal.kind != "session":
         raise ForbiddenError("Sign in with your email and password to change this")
     return principal

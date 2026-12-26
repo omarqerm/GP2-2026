@@ -1,4 +1,4 @@
-"""psycopg's async mode cannot run on the ProactorEventLoop that Windows uses by default."""
+"""psycopg cannot use Windows' default event loop."""
 
 from __future__ import annotations
 

@@ -59,7 +59,7 @@ class User(Base):
     )
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    # Two-factor login. The secret is saved at setup, but only used once two_factor_enabled is on.
+    # The secret is saved at setup but only used once two_factor_enabled is on.
     two_factor_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
@@ -69,7 +69,6 @@ class User(Base):
         ARRAY(String(64)), nullable=False, default=list, server_default=text("'{}'")
     )
 
-    # Wrong passwords or codes in a row, and when a locked account opens again.
     failed_logins: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=text("0")
     )
@@ -113,8 +112,6 @@ class ApiKey(Base):
 
 
 class ProblemReport(Base):
-    """A problem or suggestion a user sent from the About us page."""
-
     __tablename__ = "problem_reports"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

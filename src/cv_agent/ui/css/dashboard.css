@@ -1,11 +1,9 @@
-/* Dashboard (CV analysis page). Uses tokens.css + components.css only. */
-
 body { --dashboard-width: 88rem; background: var(--color-canvas); }
 .muted { color: var(--color-text-muted); }
 .small { font-size: var(--text-sm); }
 .text-danger { color: var(--color-danger); }
 
-/* ---------- Header (same look as the home page) ---------- */
+/* Header */
 .topbar {
   position: sticky;
   top: 0;
@@ -61,7 +59,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
 .key-pill--bad { color: var(--color-danger); background: var(--color-danger-bg); }
 .key-pill--bad .key-pill__dot { background: var(--color-danger); }
 
-/* ---------- Layout ---------- */
+/* Layout */
 .layout {
   display: grid;
   grid-template-columns: 22rem minmax(0, 1fr);
@@ -85,7 +83,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
 .panel__head { display: flex; align-items: center; justify-content: space-between; }
 .panel__head .panel__title { margin: 0; }
 
-/* ---------- New analysis ---------- */
+/* New analysis */
 .segmented {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -210,7 +208,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
   font-size: var(--text-sm);
 }
 
-/* ---------- Recent analyses ---------- */
+/* Recent analyses */
 .history { display: grid; gap: var(--space-2); margin-block-start: var(--space-4); }
 .history__item {
   display: flex;
@@ -241,7 +239,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
 .history__open .badge { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
 .history__item > .icon-btn, .history__item > .btn { margin-inline-end: var(--space-2); }
 
-/* ---------- Badges ---------- */
+/* Badges */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -260,7 +258,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
 .badge--failed { background: var(--color-danger-bg); color: var(--color-danger); }
 .badge--medium { background: var(--color-warning-bg); color: var(--color-warning); }
 
-/* ---------- Toast + modal ---------- */
+/* Toast + modal */
 .toast {
   position: fixed;
   inset-block-end: var(--space-6);
@@ -291,7 +289,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
 .modal p { margin-block-end: var(--space-5); }
 .modal__actions { display: flex; justify-content: flex-end; gap: var(--space-3); }
 
-/* ---------- Empty state ---------- */
+/* Empty state */
 .empty { display: grid; justify-items: center; gap: var(--space-3); padding-block: var(--space-16); text-align: center; }
 .empty__icon {
   display: grid;
@@ -327,7 +325,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
   font-weight: var(--weight-semibold);
 }
 
-/* ---------- Results: run header + progress ---------- */
+/* Results: run header + progress */
 .analysis { display: grid; gap: var(--space-5); }
 .run__top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
 .run__title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--text-lg); }
@@ -351,7 +349,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
 }
 @keyframes sweep { from { background-position: -100% 0; } to { background-position: 200% 0; } }
 
-/* ---------- The report: one row per section, written from top to bottom ---------- */
+/* Report rows */
 .report {
   border: var(--border-width) solid var(--color-divider);
   border-radius: var(--radius-lg);
@@ -395,7 +393,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
 .card__percent { min-width: 2.75rem; text-align: end; font-size: var(--text-sm); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
 .meter { position: relative; flex: 1; height: var(--space-2); border-radius: var(--radius-full); background: var(--color-divider); overflow: hidden; }
 .meter__fill { height: 100%; border-radius: inherit; background: var(--color-primary); }
-/* The model is still reading and has written nothing yet */
+/* Nothing written yet */
 .meter.is-starting::after {
   content: "";
   position: absolute;
@@ -432,10 +430,9 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
-/* Short blocks sit side by side, everything else takes the full width */
 .card__body > * { grid-column: 1 / -1; }
 .card__body > .item, .card__body > .ats-part { grid-column: auto; }
-/* While a section is written, its newest lines show in a box that keeps its height */
+/* Fixed height while a section is being written */
 .card--writing .card__body { height: 13rem; overflow: hidden; align-content: start; mask-image: linear-gradient(transparent, #000 3rem); }
 .card--writing .card__foot { display: none; }
 .card__body h4 { margin-block: var(--space-3) 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
@@ -473,7 +470,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
 .card__foot { margin-block-start: var(--space-5); padding-block-start: var(--space-4); border-block-start: var(--border-width) solid var(--color-divider); }
 .disclaimer { font-size: var(--text-xs); color: var(--color-text-muted); }
 
-/* ---------- Score rings (like the home page "87 ATS score") ---------- */
+/* Score rings */
 .score-row { display: flex; align-items: center; gap: var(--space-5); }
 .score-row p { flex: 1; }
 .salary { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
@@ -503,7 +500,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
 .ring__value { font-size: var(--text-xl); font-weight: var(--weight-bold); line-height: 1; font-variant-numeric: tabular-nums; }
 .ring__label { font-size: 0.6875rem; color: var(--color-text-muted); }
 
-/* ---------- Chips (like the home page skill pills) ---------- */
+/* Chips */
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .chip {
   display: inline-block;
@@ -521,7 +518,7 @@ body { --dashboard-width: 88rem; background: var(--color-canvas); }
 .chip[data-level="low"], .chip[data-level="easy"], .chip[data-cat="durable"] { border-color: transparent; background: var(--color-success-bg); color: var(--color-success); }
 .chip[data-cat="perishable"] { background: var(--color-danger-bg); color: var(--color-danger); border-color: transparent; }
 
-/* ---------- Content blocks used by the section renderers ---------- */
+/* Content blocks used by the section renderers */
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .num { margin-inline-start: auto; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
 .item { padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-soft); }
@@ -566,7 +563,7 @@ details summary { cursor: pointer; color: var(--color-link); font-weight: var(--
 details[open] summary { margin-block-end: var(--space-2); }
 .evidence li { color: var(--color-text-muted); }
 
-/* ---------- Technical details (worker timeline + event log) ---------- */
+/* Technical details (worker timeline + event log) */
 .tech summary { font-size: var(--text-sm); }
 .lanes { display: grid; gap: var(--space-2); margin-block: var(--space-3); }
 .lane { display: grid; grid-template-columns: 11rem 1fr 3rem; align-items: center; gap: var(--space-3); font-size: var(--text-xs); }
@@ -576,7 +573,7 @@ details[open] summary { margin-block-end: var(--space-2); }
 .lane__time { text-align: end; color: var(--color-text-muted); }
 .log { max-height: 14rem; overflow: auto; padding-inline-start: var(--space-5); font-size: var(--text-xs); color: var(--color-text-muted); }
 
-/* ---------- Responsive ---------- */
+/* Responsive */
 @media (max-width: 960px) {
   .layout { grid-template-columns: minmax(0, 1fr); padding: var(--space-4); }
   .topbar__inner { flex-wrap: wrap; gap: 0 var(--space-4); padding-block: var(--space-2); }
@@ -595,12 +592,12 @@ details[open] summary { margin-block-end: var(--space-2); }
   .lane { grid-template-columns: 6rem 1fr 2.5rem; }
 }
 
-/* ---------- Reduced motion ---------- */
+/* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .card--writing .card__body::after, .meter.is-starting::after, .skeleton span, .progress__fill.is-live, .toast, .modal[open] { animation: none; }
 }
 
-/* ---------- "Download PDF report": print only the report ---------- */
+/* "Download PDF report": print only the report */
 @media print {
   body { background: var(--white); }
   .topbar, .side, .run__actions, .report__bar, .card__tools, .card__note, .tech, .toast { display: none !important; }
@@ -613,7 +610,7 @@ details[open] summary { margin-block-end: var(--space-2); }
   details { display: block; }
 }
 
-/* ---------- Role views: Candidates, API access, Admin ---------- */
+/* Role views: Candidates, API access, Admin */
 .view-tab {
   padding: 0;
   border: 0;
@@ -653,7 +650,7 @@ pre.code { overflow-x: auto; padding: var(--space-4); border-radius: var(--radiu
 .stats span { color: var(--color-text-muted); font-size: var(--text-xs); text-transform: capitalize; }
 @media (max-width: 900px) { .admin-grid { grid-template-columns: 1fr; } }
 
-/* ---------- My account ---------- */
+/* My account */
 .admin-grid .panel__title .badge { margin-inline-start: var(--space-2); vertical-align: middle; }
 .admin-grid .panel > p { margin-block: var(--space-3); }
 .account-form { display: grid; gap: var(--space-3); justify-items: start; max-width: 24rem; margin-block-start: var(--space-4); }
@@ -663,7 +660,7 @@ pre.code { overflow-x: auto; padding: var(--space-4); border-radius: var(--radiu
 .qr svg { display: block; width: 100%; height: auto; }
 .backup-codes { display: grid; grid-template-columns: repeat(2, max-content); gap: var(--space-2) var(--space-8); margin: var(--space-4) 0; padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-soft); }
 
-/* ---------- About us ---------- */
+/* About us */
 .about { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); align-items: start; }
 .about .panel > p { margin-block-end: var(--space-3); }
 .report-form { margin-block-start: var(--space-4); }

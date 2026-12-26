@@ -61,7 +61,6 @@ async def _issue(accounts: Accounts, settings: Settings, user: User, remember: b
 async def _check_password(
     session: AsyncSession, accounts: Accounts, user: User, password: str
 ) -> None:
-    """Stop if the account is locked or the password is wrong. Wrong ones are counted."""
     if accounts.is_locked(user):
         raise AccountLockedError("Too many wrong attempts. Wait 15 minutes and try again")
     if not verify_password(password, user.password_hash):
@@ -155,9 +154,6 @@ async def me(session: SessionDep, principal: PrincipalDep) -> MeOut:
     )
 
 
-# ---------- My account: password, two-factor and deleting the account ----------
-
-
 async def _signed_in_user(accounts: Accounts, principal: Principal) -> User:
     user = await accounts.get_for_update(principal.user_id) if principal.user_id else None
     if user is None:
@@ -168,7 +164,7 @@ async def _signed_in_user(accounts: Accounts, principal: Principal) -> User:
 async def _confirm_password(
     session: AsyncSession, accounts: Accounts, user: User, password: str
 ) -> None:
-    """Same check as sign-in, but answers 403: the website treats 401 as "session ended"."""
+    """Answers 403, because the website reads 401 as "session ended"."""
     try:
         await _check_password(session, accounts, user, password)
     except UnauthorizedError as exc:

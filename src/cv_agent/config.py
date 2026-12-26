@@ -20,9 +20,8 @@ SECTIONS: tuple[str, ...] = (
     "salary_estimate",
 )
 
-# What each kind of account can run. The first list is what the account can pick from, in the
-# order it is shown; the second is what is ticked when the page opens (and what runs when an API
-# call names no sections). Admins and developers get everything.
+# ROLE_SECTIONS: what each account can pick, in display order. ROLE_DEFAULTS: what is ticked
+# at first. Admins and developers get everything.
 ROLE_SECTIONS: dict[str, tuple[str, ...]] = {
     "job_seeker": (
         "ats_score",
@@ -92,17 +91,14 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3.5:4b"
     ollama_num_ctx: int = 16384
-    # False sends think=false: thinking models (Qwen 3.x, DeepSeek R1) answer straight away instead
-    # of spending the output budget on <think> text. None leaves the model's own default.
+    # False makes thinking models answer straight away.
     ollama_reasoning: bool | None = False
     ollama_keep_alive: str = "30m"
-    # Qwen's suggested sampling without thinking. Greedy (temperature 0) makes small models loop.
-    # The fixed seed keeps the same CV giving the same answer.
+    # Temperature 0 makes small models repeat themselves. The seed keeps answers the same.
     llm_temperature: float | None = 0.7
     llm_top_p: float | None = 0.8
     llm_top_k: int | None = 20
     llm_seed: int | None = 42
-    # Analysing the same CV text again with the same settings returns the stored result.
     reuse_results: bool = True
     fake_delay_s: float = 0.0
     llm_timeout_s: int = 600
@@ -124,7 +120,7 @@ class Settings(BaseSettings):
     job_max_attempts: int = 3
     resume_unfinished: bool = False
     ready_check_provider: bool = False
-    rate_limit_analyses: str = "30/minute"  # empty string disables
+    rate_limit_analyses: str = "30/minute"  # empty turns it off
     rate_limit_login: str = "10/minute"
     session_idle_minutes: int = 30
     session_max_hours: int = 12
@@ -137,7 +133,7 @@ class Settings(BaseSettings):
 
     @property
     def api_key_list(self) -> list[str]:
-        # "change-me" is the example value from .env.example, so anyone could guess it.
+        # "change-me" is the example key, so it is never accepted.
         keys = [k.strip() for k in self.api_keys.split(",")]
         return [k for k in keys if k and k != "change-me"]
 
@@ -151,17 +147,17 @@ class Settings(BaseSettings):
 
     @property
     def migration_url(self) -> str:
-        """Plain libpq URL for migrations and one-off setup (direct endpoint when available)."""
+        """For migrations and setup."""
         return _plain_pg_url(self.database_url_direct or self.database_url)
 
     @property
     def psycopg_conninfo(self) -> str:
-        """Plain libpq URL for the psycopg pool that backs the LangGraph checkpointer."""
+        """For the checkpointer."""
         return _plain_pg_url(self.database_url)
 
     @property
     def sqlalchemy_url(self) -> str:
-        """SQLAlchemy async URL (psycopg 3 driver)."""
+        """For SQLAlchemy."""
         return _sqlalchemy_url(self.database_url)
 
     @property
@@ -170,8 +166,7 @@ class Settings(BaseSettings):
 
     @property
     def effective_llm_concurrency(self) -> int:
-        """How many LLM calls may run at once. A local Ollama works on one request at a time
-        unless OLLAMA_NUM_PARALLEL is raised, so it defaults to 1."""
+        """A local Ollama answers one request at a time."""
         if self.llm_max_concurrency:
             return self.llm_max_concurrency
         workers = len(SECTIONS)

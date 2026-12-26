@@ -1,12 +1,11 @@
-// Parses JSON that is still being written: closes whatever is open, or drops the last
-// incomplete member. Returns null until there is something usable.
+// Parses JSON that is still being written. Returns null until something is usable.
 export function parsePartialJson(text) {
   let candidate = text.trimStart();
   if (!candidate.startsWith('{') && !candidate.startsWith('[')) return null;
   try {
     return JSON.parse(candidate);
   } catch {
-    /* incomplete: repair below */
+    // not complete yet, repaired below
   }
   for (let attempt = 0; attempt < 8; attempt++) {
     const { closers, inString, cut } = scan(candidate);
@@ -14,7 +13,7 @@ export function parsePartialJson(text) {
     try {
       return JSON.parse(repaired);
     } catch {
-      /* dangling key, colon, comma or literal: drop the last member and retry */
+      // cut off in the middle: drop the last part and try again
     }
     if (cut <= 0) return null;
     candidate = candidate.slice(0, cut);

@@ -1,4 +1,4 @@
-// Home page (loaded in <head>): marks the page when someone is signed in, so it shows their links.
+// Loaded in <head>: shows the right links when someone is signed in.
 (function () {
   const KEY = "cvinsight_token";
   if (sessionStorage.getItem(KEY) || localStorage.getItem(KEY)) document.documentElement.dataset.signedIn = "";

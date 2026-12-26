@@ -24,7 +24,7 @@ def test_weak_passwords(password: str) -> None:
     ("moment", "code"), [(59, "287082"), (1111111109, "081804"), (20000000000, "353130")]
 )
 def test_codes_match_the_official_examples(moment: int, code: str) -> None:
-    """RFC 6238 appendix B, so any authenticator app shows the same digits."""
+    """Example values from RFC 6238, appendix B."""
     secret = base64.b32encode(b"12345678901234567890").decode()
     assert security.totp_code(secret, moment // 30) == code
 

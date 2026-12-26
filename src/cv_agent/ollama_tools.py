@@ -1,5 +1,4 @@
-"""Helpers for running Ollama well on a small graphics card: a speed check and a text-only copy
-of a vision model (the same weights without the image part, so more of it fits on the GPU)."""
+"""Speed check, and a text-only copy of the model for small graphics cards."""
 
 from __future__ import annotations
 
@@ -88,8 +87,7 @@ def speed_check(settings: Settings, models: list[str]) -> int:
 
 
 def text_only_modelfile(modelfile: str) -> str | None:
-    """Drop the vision projector from a Modelfile: every FROM after the first one, plus the
-    vision capability. None when the model has no separate projector."""
+    """Removes the image part of the model. Returns None when there is none."""
     kept: list[str] = []
     seen_from = False
     dropped = False

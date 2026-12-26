@@ -1,5 +1,3 @@
-"""Graph steps only call the model and return state updates; the runner saves progress."""
-
 from __future__ import annotations
 
 import json
@@ -25,14 +23,11 @@ from cv_agent.salary_reference import reference_block, sources_for
 
 log = logging.getLogger(__name__)
 
-# Fixed worker identity per section, in SECTIONS order. All section workers run as concurrent
-# tasks in one LangGraph superstep.
 WORKER_OF: dict[str, int] = {name: i + 1 for i, name in enumerate(SECTIONS)}
 SECTION_WORKERS = len(SECTIONS)
 
 
 def _announce(event: dict[str, Any]) -> None:
-    """Publish a lifecycle marker on LangGraph's custom stream (a no-op outside streaming)."""
     try:
         get_stream_writer()({**event, "at": time.time()})
     except Exception:
@@ -76,7 +71,7 @@ def salary_block(section: str, state: AgentState) -> str | None:
 
 
 def academic_guide(section: str, state: AgentState) -> str | None:
-    """A job description decides what counts, so the academic standards apply only without one."""
+    """The academic standards apply only when there is no job description."""
     if job_block(section, state) or not is_academic(state.get("profile")):
         return None
     return ACADEMIC_GUIDES.get(section)
@@ -231,8 +226,7 @@ class Nodes:
 
 
 def route_sections(state: AgentState) -> list[Send] | str:
-    """After profile extraction: fan out to the requested sections, or straight to aggregate.
-    Send keeps the requested order; plain node names would be started alphabetically."""
+    """Uses Send because plain node names would start in alphabetical order."""
     if state.get("profile") is None:
         return "aggregate"
     return [Send(name, state) for name in state.get("requested_sections") or SECTIONS]
