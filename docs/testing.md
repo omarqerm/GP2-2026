@@ -50,7 +50,7 @@ fake model, so they need no Ollama and finish in seconds. What is covered:
 
 The collection runs a full scenario in order: health, sign-up and login (including refused
 attempts), an analysis with a job description, then it waits for the result and checks the whole
-answer, every one of the ten sections and the profile against the API's JSON schemas. It then
+answer, every section an HR manager can run and the profile against the API's JSON schemas. It then
 tests exports, a developer's API key (create, use, revoke) and the admin monitoring endpoints.
 
 **In the Postman app**
