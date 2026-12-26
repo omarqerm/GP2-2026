@@ -43,7 +43,7 @@ def detect_script(text: str) -> Script:
 
 
 def main_language(text: str) -> Literal["en", "ar"]:
-    """The language most of the letters are in. Arabic CVs often list tools in English."""
+    """Goes by most letters, because Arabic CVs often list tools in English."""
     return "ar" if len(_ARABIC.findall(text)) > len(_LATIN.findall(text)) else "en"
 
 

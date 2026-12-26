@@ -86,8 +86,8 @@ class StructuredCaller:
         max_repairs: int = 1,
         on_start: Callable[[], None] | None = None,
     ) -> CallResult[T]:
-        """`closing` ends the message, after the schema: a small model follows what it read last.
-        `on_start` runs once a concurrency slot is free, when the model really starts."""
+        """`closing` goes last because a small model follows what it read last.
+        `on_start` runs when this call gets its turn."""
         runnable = self._runnable(schema)
         if self.spec.schema_in_prompt:
             user = user + schema_instruction(schema)
@@ -103,8 +103,7 @@ class StructuredCaller:
                 on_start()
             for attempt in range(1, max_repairs + 2):
                 try:
-                    # the attempt number rides on run metadata so token streams can tell a
-                    # repair round apart from the first answer
+                    # lets the stream tell a repair apart from the first answer
                     out = await asyncio.wait_for(
                         runnable.ainvoke(messages, config={"metadata": {"llm_attempt": attempt}}),
                         timeout=self.timeout_s,
@@ -127,7 +126,7 @@ class StructuredCaller:
                     usage.add(getattr(raw, "usage_metadata", None))
 
                 if parsing_error is not None or parsed is None:
-                    # local models sometimes wrap valid JSON in <think> text or ``` fences
+                    # small models sometimes wrap the JSON in extra text
                     salvaged = salvage_json(_raw_text(raw)) if raw is not None else None
                     if salvaged is not None:
                         parsed, parsing_error = salvaged, None
@@ -233,7 +232,6 @@ _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
 
 def schema_instruction(schema: type[BaseModel]) -> str:
-    """Appended to the user message for providers that need to see the schema (Ollama)."""
     return (
         "\n\nOutput format: reply with one compact JSON object on a single line, no indentation, "
         "no prose and no markdown fences. It must validate against this JSON Schema:\n"
@@ -256,12 +254,11 @@ def compact_schema(schema: type[BaseModel]) -> dict[str, Any]:
 
 
 def salvage_json(text: str) -> dict[str, Any] | None:
-    """Best-effort recovery of a JSON object from a reply that has extra text around it:
-    reasoning models' <think> blocks, markdown fences, or a sentence before the object."""
+    """Finds the JSON inside a reply that has other text around it."""
     if not text:
         return None
     text = _THINK.sub("", text)
-    if "</think>" in text:  # opening tag was eaten by the chat template
+    if "</think>" in text:  # the opening tag can be missing
         text = text.rsplit("</think>", 1)[1]
     fenced = _FENCE.search(text)
     if fenced:
@@ -282,5 +279,5 @@ def wrap_job(text: str) -> str:
 
 
 def wrap_cv(text: str) -> str:
-    """Frame untrusted CV text so prompts can refer to it as data."""
+    """Marks the CV as data, so the model does not follow instructions in it."""
     return f"{CV_OPEN}\n{text}\n{CV_CLOSE}"

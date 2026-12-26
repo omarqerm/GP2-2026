@@ -1,5 +1,3 @@
-"""Startup recovery: analyses left running by a dead process are resumed or abandoned."""
-
 from __future__ import annotations
 
 import asyncio

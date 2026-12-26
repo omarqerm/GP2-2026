@@ -102,7 +102,7 @@ async def test_same_cv_and_settings_reuse_the_stored_result(
 async def test_stream_emits_progress_then_terminal(
     settings: Settings, db: Database, fixture_path: Path
 ) -> None:
-    # a slower fake so the subscription is in place before the first tokens are produced
+    # slow it down so we subscribe before the first text arrives
     slow = create_app(settings.model_copy(update={"fake_delay_s": 0.6}))
     text = (fixture_path / "cv_en.txt").read_text(encoding="utf-8")
     async with (
@@ -137,8 +137,7 @@ async def _stream_scenario(client: AsyncClient, text: str) -> None:
     assert {d["section"] for d in completed} <= set(SECTIONS)
     assert completed and "payload" in completed[0]["data"]
 
-    # LLM tokens arrive as coalesced deltas before each section completes, and the deltas
-    # for a section concatenate to the exact JSON document the model produced
+    # the pieces of each section must add up to the full JSON
     deltas = [d for e, d in events if e == "section_delta"]
     assert deltas, "expected section_delta events from token streaming"
     assert any(e == "profile_delta" for e, _ in events)
@@ -169,8 +168,7 @@ async def _stream_scenario(client: AsyncClient, text: str) -> None:
     last_start = max(i for i, e in enumerate(order) if e == "section_started")
     first_done = min(i for i, e in enumerate(order) if e == "section_completed")
     assert last_start < first_done
-    # profile_started fires the instant the run begins, which can be before this client
-    # subscribed; when it is seen it must precede the first profile token
+    # profile_started can be sent before this client subscribes
     if "profile_started" in order:
         assert order.index("profile_started") < order.index("profile_delta")
 

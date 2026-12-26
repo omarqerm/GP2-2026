@@ -15,7 +15,7 @@ from cv_agent.config import Settings
 
 
 def create_engine(settings: Settings, *, url: str | None = None) -> AsyncEngine:
-    """Async engine. Prepared statements are off so it also works behind PgBouncer."""
+    """Prepared statements are off so it also works behind PgBouncer."""
     return create_async_engine(
         url or settings.sqlalchemy_url,
         pool_size=settings.db_pool_max,
@@ -31,8 +31,6 @@ def create_engine(settings: Settings, *, url: str | None = None) -> AsyncEngine:
 
 
 class Database:
-    """Owns the engine and hands out committed-on-success sessions."""
-
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
         self.session_factory = async_sessionmaker(engine, expire_on_commit=False)

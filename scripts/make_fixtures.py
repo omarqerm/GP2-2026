@@ -1,4 +1,4 @@
-"""Generate synthetic CV fixtures (English and Arabic) in PDF, DOCX and TXT. Run: make fixtures."""
+"""Creates the sample CVs used by the tests. Run: make fixtures"""
 
 from __future__ import annotations
 

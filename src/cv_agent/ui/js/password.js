@@ -1,4 +1,4 @@
-// The password rule. The server checks the same rule again (security.py).
+// The server checks the same rule again (security.py).
 export const PASSWORD_RULE = "At least 8 characters, with a number and a special character (like ! ? @ #).";
 
 export function passwordIsStrong(password) {

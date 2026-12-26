@@ -1,6 +1,3 @@
-"""Per-node prompt text. One SectionPrompt per graph node; `role` extends the system prompt and
-`task` opens the user message."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -182,7 +179,7 @@ SECTION_PROMPTS: dict[str, SectionPrompt] = {
     ),
 }
 
-# Added to the task when the person's latest role is at a university.
+# Added when the latest role is at a university.
 ACADEMIC_STANDARDS = (
     "This person works at a university, so judge the CV as an academic CV. What counts: "
     "doctorate, teaching and supervision, publications, research grants, curriculum and "

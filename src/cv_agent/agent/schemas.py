@@ -1,4 +1,4 @@
-"""Field descriptions are also instructions to the model, so keep them precise."""
+"""The field descriptions are sent to the model as instructions."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ class SkillItem(Answer):
 class CandidateProfile(Answer):
     """Key facts read from the CV. Kept small: every field is generated token by token."""
 
-    # No defaults: a small model leaves out whatever the schema marks as optional.
+    # No defaults: a small model skips optional fields.
     headline: str = Field(description="One line: role and specialisation as the CV presents it")
     detected_language: Literal["en", "ar", "other"]
     total_years_experience: float | None = Field(ge=0)

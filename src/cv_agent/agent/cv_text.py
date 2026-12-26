@@ -1,13 +1,10 @@
-"""Fits a CV into the model's context window and works out plain facts about it."""
-
 from __future__ import annotations
 
 import re
 from typing import Any
 
 PROMPT_CV_CHARS = 20_000
-# Measured with qwen3.5:4b. The rules, key facts, instructions and schema of the largest section
-# take about 2,000 tokens; whatever is left after the answer is for the CV.
+# The rules, facts and schema of the largest section take about 2,000 tokens.
 PROMPT_OTHER_TOKENS = 2_000
 ANSWER_TOKENS = 1_800
 MIN_CV_TOKENS = 1_500
@@ -40,7 +37,6 @@ def _is_prose(line: str) -> bool:
 
 
 def repeated_lines(text: str) -> list[str]:
-    """Longer lines that appear again later in the CV, in order, once per repeat."""
     seen: set[str] = set()
     repeats = []
     for line in text.splitlines():
@@ -67,7 +63,7 @@ def _without_repeats(lines: list[str]) -> list[str]:
 
 
 def _is_plain(line: str) -> bool:
-    """Running text with no date, number or amount: the first thing to give up."""
+    """Plain text with no date or number: the first thing to cut."""
     return len(line.strip()) > SHORT_LINE and _is_prose(line) and not re.search(r"\d", line)
 
 
@@ -85,8 +81,7 @@ def _keep_first_of_each_run(lines: list[str], keep: int) -> list[str]:
 
 
 def cv_excerpt(text: str, limit: int) -> str:
-    """The CV within `limit` characters. A long CV first loses repeated lines, then the tail of
-    long duty lists, so later sections (publications, grants, older roles) still get through."""
+    """Shortens a long CV: repeated lines go first, then the end of long duty lists."""
     if len(text) <= limit:
         return text
     lines = _without_repeats(text.splitlines())
@@ -109,7 +104,7 @@ _ACADEMIC = re.compile(
     r"|أستاذ (?:مساعد|مشارك|دكتور|جامعي)|محاضر|عضو هيئة تدريس",
     re.IGNORECASE,
 )
-# Titles that schools, companies or the army use too; they count only at a university.
+# Schools and companies use these titles too, so they need a university next to them.
 _ACADEMIC_AT_UNIVERSITY = re.compile(r"أستاذ|عميد|رئيس قسم")
 _UNIVERSITY = re.compile(r"جامع|كلية|universit|college", re.IGNORECASE)
 _ONGOING = re.compile(r"present|current|now|حتى الآن|الحالي|الآن", re.IGNORECASE)
@@ -169,7 +164,7 @@ _CHECK_TIPS = {
 }
 
 
-# A tip from the model on the same subject is dropped in favour of the one worked out here.
+# Used to drop a tip from the model when we already have one on the same subject.
 _SAME_SUBJECT = {
     "no_current_role": re.compile(r"current role|end date|الوظيفة الحالية|تاريخ الانتهاء", re.I),
     "repeats": re.compile(r"repeat|duplicat|identical|redundan|مكرر|تكرار", re.I),
@@ -209,7 +204,7 @@ def _check_tips(
 def add_check_tips(
     tips: list[dict[str, Any]], text: str, profile: dict[str, Any] | None, language: str
 ) -> list[dict[str, Any]]:
-    """Puts tips worked out from the CV itself, which are always right, ahead of the model's."""
+    """Puts our own tips first, because they are always right."""
     checks = _check_tips(text, profile, language)
     others = [
         t

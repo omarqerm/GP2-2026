@@ -36,7 +36,7 @@ def test_concurrency_defaults_follow_provider() -> None:
 
 
 def test_local_ollama_is_the_default_provider() -> None:
-    # read the declared defaults: CI exports LLM_PROVIDER=fake, which _settings() would pick up
+    # CI sets LLM_PROVIDER=fake, so read the defaults directly
     fields = Settings.model_fields
     assert fields["llm_provider"].default.value == "ollama"
     assert fields["ollama_model"].default == "qwen3.5:4b"

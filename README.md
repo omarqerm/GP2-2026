@@ -73,12 +73,13 @@ the sign-up page.
 
 ## Accounts and roles
 
-How sign-in is protected, in plain words: [docs/security.md](docs/security.md).
-
 People sign up with first name, last name, email and password. Passwords are stored as scrypt
-hashes. A session ends after 30 minutes without activity (`SESSION_IDLE_MINUTES`) or 12 hours in
-total (`SESSION_MAX_HOURS`); "Remember me" keeps it for 14 days (`SESSION_REMEMBER_DAYS`). Sign-in
-attempts are limited to 10 a minute per address (`RATE_LIMIT_LOGIN`).
+hashes. A password needs at least 8 characters with a number and a special character. Five wrong
+passwords or codes in a row lock the account for 15 minutes. Two-factor login with an
+authenticator app can be turned on under **My account**. A session ends after 30 minutes without
+activity (`SESSION_IDLE_MINUTES`) or 12 hours in total (`SESSION_MAX_HOURS`); "Remember me" keeps
+it for 14 days (`SESSION_REMEMBER_DAYS`). Sign-in attempts are limited to 10 a minute per address
+(`RATE_LIMIT_LOGIN`).
 
 | Role | Signs up as | What they see |
 |---|---|---|
@@ -104,12 +105,18 @@ be added.
 | AI automation risk | optional | – |
 | Cognitive style | – | optional ("Work style") |
 
-Developers and admins can run all ten. The lists live in `config.py` (`ROLE_SECTIONS`,
-`ROLE_DEFAULTS`); the API rejects a section that the account's role does not have, and runs the
-defaults when a request names none. `GET /auth/me` returns both lists.
+Developers and admins can run all ten. The lists are in `config.py` (`ROLE_SECTIONS`,
+`ROLE_DEFAULTS`).
 
 Each user only sees their own CVs and analyses; admins see all of them. Every analysis can be
 downloaded as JSON or CSV, or printed as a PDF report.
+
+If someone is locked out or lost their phone, they can sign in with a backup code, or an admin can
+reset their password or turn off two-factor on the **Admin** page. If the admin is locked out, run
+`uv run cv-agent unlock-user --email admin@example.com` on the server.
+
+Before putting the site on the internet, serve it over HTTPS and keep the database password and
+its backups private.
 
 To try a CV from the command line without the website:
 
@@ -177,8 +184,6 @@ key stays private.
    which shows the text while it is being written. If the server restarts mid-way, the analysis
    continues from where it stopped.
 
-More detail for developers is in [docs/architecture.md](docs/architecture.md).
-
 ## Development
 
 Testing tools (Swagger UI, Pytest, Postman) are described step by step in
@@ -201,9 +206,6 @@ uv run pytest -q -m "not integration and not live"
 uv run pytest -q
 $env:LIVE_PROVIDER = "ollama"; uv run pytest tests/live; Remove-Item Env:LIVE_PROVIDER
 ```
-
-Everything runs natively on Windows; async database access uses a selector event loop there,
-because psycopg cannot use the default Proactor loop.
 
 ## Running everything in Docker
 
@@ -232,5 +234,5 @@ src/cv_agent/
   ui/          the website (HTML, CSS, JS)
 migrations/    database migrations (Alembic)
 tests/         unit, agent, api, integration and live tests
-docs/          setup guides and developer notes
+docs/          setup and testing guides, salary sources
 ```
