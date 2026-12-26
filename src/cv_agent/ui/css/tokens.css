@@ -1,4 +1,4 @@
-/* CV Insight design tokens. Every page uses these variables, never raw values. */
+/* Every page uses these variables instead of raw values. */
 
 :root {
   /* Brand palette */

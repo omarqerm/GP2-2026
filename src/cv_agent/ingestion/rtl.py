@@ -1,5 +1,4 @@
-"""Puts Arabic text from PDFs back into reading order. A PDF stores letters by their place on the
-page, so a left-to-right reader returns every Arabic line backwards."""
+"""A PDF returns Arabic lines backwards; this turns them round."""
 
 from __future__ import annotations
 
@@ -9,7 +8,7 @@ import unicodedata
 _ARABIC = re.compile(r"[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-ﻼ]")
 _ARABIC_WORD = re.compile(r"[ء-ي]{3,}")
 _MARKS = re.compile(r"[ً-ْٰ]")
-# English phrases and numbers read left to right even inside an Arabic line.
+# English words and numbers keep their direction inside an Arabic line.
 _LEFT_TO_RIGHT = re.compile(
     r"[A-Za-zÀ-ɏ](?:[^؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-ﻼ\n]*[A-Za-zÀ-ɏ0-9])?"
     r"|\d+(?:[.,:/\-]\d+)*%?"
@@ -25,7 +24,7 @@ def without_marks(text: str) -> str:
 
 
 def is_backwards(text: str) -> bool:
-    """Arabic words often start with "ال" and end with "ة", and never start with "ة" or "ى"."""
+    """Arabic words often start with "ال" and end with "ة", never the other way round."""
     forwards = backwards = 0
     for word in _ARABIC_WORD.findall(_plain(text)):
         forwards += word.startswith("ال") + word.endswith(("ة", "ى"))
@@ -52,8 +51,6 @@ def _reverse_line(line: str) -> str:
 
 
 def reading_order(text: str) -> str:
-    """Turns backwards lines round. Vowel marks are dropped: their place among the letters is lost
-    on the page, and CVs do not need them."""
     return "\n".join(
         _reverse_line(without_marks(line)) if has_arabic(line) else line
         for line in text.split("\n")

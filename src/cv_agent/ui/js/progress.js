@@ -1,5 +1,4 @@
-// How far a section is. The server says how many characters are written so far; the usual length
-// of that section turns this into a percentage.
+// Percentage = characters written so far / usual length of the section.
 
 const USUAL_CHARS = {
   profile: 1800,
@@ -15,12 +14,12 @@ const USUAL_CHARS = {
   cognitive_style: 1200,
 };
 
-// Added by the server after the model has finished, so not part of what is being written.
+// Added by the server afterwards, so the model does not write these.
 const ADDED_LATER = ['sources', 'disclaimer'];
 
 const sizeOf = (value) => JSON.stringify(value, (k, v) => (ADDED_LATER.includes(k) ? undefined : v)).length;
 
-/** Usual length per section, taken from earlier reports in the same language when there are any. */
+// Uses earlier reports in the same language when there are any.
 export function usualLengths(history, language) {
   const sizes = {};
   for (const a of history) {
@@ -36,7 +35,7 @@ export function usualLengths(history, language) {
   return usual;
 }
 
-/** 0 to 97. A section longer than usual slows down near the end; only a finished one is 100. */
+// Stops at 97: only a finished section is 100.
 export function percentWritten(chars, usual) {
   if (!chars) return 0;
   const ratio = chars / (usual || 1500);

@@ -1,4 +1,3 @@
-// The owners of CV Insight, shown on the home page and on the About us page.
 import { icon } from './components.js';
 import { each, esc } from './html.js';
 

@@ -1,4 +1,4 @@
-// The stream is read with fetch() because EventSource cannot send the Authorization header.
+// EventSource cannot send the Authorization header, so the stream is read with fetch().
 import { clearSession, getToken } from './auth-service.js';
 
 const BASE = '/v1';
@@ -17,7 +17,7 @@ function authHeaders() {
   return { Authorization: `Bearer ${getToken()}` };
 }
 
-// The session ended (inactivity, sign-out elsewhere, or a disabled account): back to sign in.
+// The session has ended: go back to sign in.
 function sessionEnded() {
   clearSession();
   location.replace('login.html?expired=1');
@@ -89,7 +89,7 @@ export const api = {
   users: () => request(`${BASE}/admin/users`),
   updateUser: (id, changes) => request(`${BASE}/admin/users/${id}`, { method: 'PATCH', json: changes }),
 
-  /** Downloads a file from the API (the browser cannot add the Authorization header to a link). */
+  // A normal link cannot send the Authorization header.
   async download(path) {
     const res = await send(`${BASE}${path}`);
     if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
@@ -115,14 +115,14 @@ export const api = {
     return request(`${BASE}/analyses`, { method: 'POST', body: form });
   },
 
-  /** Re-run some sections on a CV the server already stored (used by "Retry"). */
+  // Runs some sections again on a CV that is already stored.
   reanalyze: (cvId, options) => request(`${BASE}/cvs/${cvId}/analyses`, { method: 'POST', json: options }),
 
   analyzeText(text, options) {
     return request(`${BASE}/analyses/text`, { method: 'POST', json: { text, ...options } });
   },
 
-  /** Returns a function that aborts the stream. */
+  // Returns a function that stops the stream.
   stream(id, onEvent, onClosed) {
     const controller = new AbortController();
     (async () => {
@@ -139,7 +139,7 @@ export const api = {
           const { value, done } = await reader.read();
           if (done) break;
           buffer += value;
-          // events are separated by a blank line; sse-starlette writes \r\n
+          // events are separated by a blank line
           let sep;
           while ((sep = buffer.search(/\r?\n\r?\n/)) >= 0) {
             const block = buffer.slice(0, sep);

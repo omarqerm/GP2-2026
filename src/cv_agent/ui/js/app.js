@@ -9,14 +9,12 @@ import { SECTIONS as ALL_SECTIONS, sectionsFor } from './sections.js';
 import { renderAnalysis, renderEmpty } from './view.js';
 
 const ROLE = getRole();
-// HR managers (and admins) can analyse several CVs in one go; everyone else one at a time.
 const RECRUITER = ROLE === 'hr_manager' || ROLE === 'admin';
 const HR = ROLE === 'hr_manager';
 const TECHNICAL = ROLE === 'admin' || ROLE === 'integrator';
 const MAX_FILES = RECRUITER ? 10 : 1;
 const ROLE_LABELS = { job_seeker: 'Job seeker', hr_manager: 'HR manager', integrator: 'Developer', admin: 'Admin' };
 
-// Wording that differs between the job seeker and the HR dashboard.
 const TEXT = HR
   ? {
       tab: 'Screen CVs',
@@ -52,25 +50,22 @@ const state = {
   history: [],
   current: null,
   events: [],
-  /** Partial JSON text per section while it streams. */
+  // Partial JSON per section while it streams.
   drafts: {},
-  /** Characters written per section, counted by the server. */
+  // Characters written per section.
   chars: {},
-  /** Usual length of each section, to turn `chars` into a percentage. */
+  // Usual length of each section, used for the percentage.
   usual: {},
   timings: {},
-  /** CVs that finish before this one starts. */
+  // How many CVs are ahead of this one.
   ahead: 0,
   mode: 'file',
-  /** Chosen CV files (only ever one for job seekers). */
   files: [],
-  /** Sections this account can pick, set from /auth/me. */
   available: SECTIONS,
   selected: new Set(),
   confirmDelete: null,
-  /** Report rows the user opened (true) or closed (false). */
+  // Rows the user opened (true) or closed (false).
   opened: new Map(),
-  /** true / false once /readyz and /v1/meta have answered. */
   apiOk: null,
 };
 
@@ -78,8 +73,7 @@ let closeStream = null;
 let ticker = null;
 
 let frame = 0;
-// A redraw replaces every button in the report. One that happens between pressing and releasing
-// the mouse would lose the click, so redraws wait until the button is released.
+// Redrawing between mouse down and mouse up would lose the click, so wait for the release.
 let pressing = false;
 
 function watchPresses() {
@@ -111,11 +105,10 @@ function renderContent() {
     host.innerHTML = renderEmpty(HR);
     return;
   }
-  // The page is redrawn on every streamed token. This keeps CSS animations (dots, cursor,
-  // shimmer) running smoothly instead of restarting on each redraw.
+  // Keeps CSS animations running instead of restarting them on every redraw.
   host.style.setProperty('--phase', `-${Date.now() % 2000}ms`);
   const open = new Set([...host.querySelectorAll('details[open][data-key]')].map((d) => d.dataset.key));
-  // Remember which button had keyboard focus so the redraw does not lose it.
+  // Keep the keyboard focus after a redraw.
   const active = host.contains(document.activeElement) ? document.activeElement : null;
   const focusAttr = active && [...active.attributes].find((at) => at.name.startsWith('data-'));
   host.innerHTML = renderAnalysis(a, {
@@ -134,7 +127,7 @@ function renderContent() {
   for (const d of host.querySelectorAll('details[data-key]')) {
     if (open.has(d.dataset.key)) d.open = true;
   }
-  // The section being written shows its newest lines, in a box that does not grow.
+  // Show the newest lines of the section being written.
   for (const body of host.querySelectorAll('.card--writing .card__body')) body.scrollTop = body.scrollHeight;
   if (focusAttr) host.querySelector(`[${focusAttr.name}="${CSS.escape(focusAttr.value)}"]`)?.focus();
 }
@@ -174,7 +167,6 @@ function renderHistory() {
   });
 }
 
-// Header: who is signed in, and a green "Connected" or red "Offline" pill.
 function renderHeader(ok) {
   if (ok !== undefined) state.apiOk = ok;
   const user = getUser();
@@ -243,9 +235,7 @@ function renderSectionCount() {
   updateStart();
 }
 
-// The start button is only enabled when there is a CV and at least one section,
-// and shows a spinner while an analysis is running.
-let starting = ''; // button text while analyses are being started, '' when idle
+let starting = ''; // button text while starting, '' when idle
 function updateStart() {
   const button = $('#start');
   const running = !!state.current && !TERMINAL.has(state.current.status);
@@ -301,7 +291,7 @@ async function boot() {
   }
   await loadMeta();
   await loadHistory();
-  // Coming back to the page while a CV is being analysed: show it again.
+  // Show the running analysis again after a page reload.
   const running = state.history.find((a) => !TERMINAL.has(a.status));
   if (running && !state.current) await open(running.id);
 }
@@ -359,8 +349,7 @@ async function start() {
   );
 }
 
-// Recruiters: one analysis per CV, started one after another. The first one opens live;
-// the others appear in "Recent analyses", where each candidate can be opened.
+// Recruiters: one analysis per CV. The first one opens; the rest are in "Recent analyses".
 async function startBatch(options) {
   setFormError(null);
   const ids = [];
@@ -386,13 +375,11 @@ async function startBatch(options) {
   updateStart();
 }
 
-// The form is taller than the screen: bring the top of the report into view.
 function showReport() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('#content').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 }
 
-// Starts an analysis and opens it live. Used by "Analyse my CV" and by "Retry".
 async function launch(request) {
   setFormError(null);
   starting = 'Starting…';
@@ -413,7 +400,6 @@ async function launch(request) {
   }
 }
 
-// "Retry" on a failed section: re-run only that section on the CV the server already has.
 function retry(key) {
   const a = state.current;
   const options = { sections: [key], output_language: a.output_language };
@@ -421,9 +407,8 @@ function retry(key) {
   void launch(() => api.reanalyze(a.cv_id, options));
 }
 
-// "Copy" on a card, or "Copy all": copies the readable text of the cards.
 async function copyCards(cards) {
-  // A closed section has no visible text to read, so open them all for a moment.
+  // Closed sections have no text to copy, so open them all for a moment.
   const closed = cards.filter((c) => !c.classList.contains('is-open'));
   closed.forEach((c) => c.classList.add('is-open'));
   const text = cards
@@ -651,9 +636,8 @@ function wire() {
     });
   }
 
-  // File picking: click, or drag and drop with a highlighted drop zone.
   const drop = $('#drop');
-  // Job seekers: a new file replaces the old one. Recruiters: files are added (no duplicates, max 10).
+  // Job seekers: a new file replaces the old one. Recruiters: files are added, up to 10.
   const pickFiles = (list) => {
     const picked = [...list];
     if (!picked.length) return;
@@ -671,7 +655,7 @@ function wire() {
   $('#file-input').multiple = RECRUITER;
   $('#file-input').addEventListener('change', (e) => {
     pickFiles(e.target.files ?? []);
-    e.target.value = ''; // so the same file can be chosen again after removing it
+    e.target.value = ''; // so the same file can be chosen again
   });
   drop.addEventListener('dragover', (e) => {
     e.preventDefault();
@@ -721,8 +705,6 @@ function wire() {
     }
   });
 
-  // Buttons inside the results: stop, retry, copy, open or close, copy all, PDF.
-  // A click anywhere on a row's header opens or closes it.
   $('#content').addEventListener('click', (e) => {
     const btn = e.target.closest('button') ?? e.target.closest('.card__head')?.querySelector('[data-toggle]');
     if (!btn) return;
