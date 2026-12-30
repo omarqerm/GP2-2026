@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+os.environ.pop("LLM_MAX_CONCURRENCY", None)
 
 from cv_agent import eventloop  # noqa: E402
 from cv_agent.config import Settings, _sqlalchemy_url  # noqa: E402

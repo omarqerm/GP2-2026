@@ -36,13 +36,15 @@ All free and open source.
 | Model | Qwen 3.5 (4B by default) on Ollama |
 | Backend | Python 3.13, FastAPI, LangGraph, LangChain |
 | Database | PostgreSQL 17 (Docker or a normal install), SQLAlchemy, Alembic |
-| Reading CVs | pdfplumber, pypdf, python-docx, LibreOffice (for old .doc files) |
+| Reading CVs | pdfplumber, pypdfium2, pypdf, python-docx, LibreOffice (for old .doc files), Tesseract (for scanned PDFs) |
 | Website | HTML, CSS, JavaScript, served by the backend |
 | Tooling | uv, ruff, mypy, pytest, Docker |
 
 ## Getting started
 
-You need [uv](https://docs.astral.sh/uv/), Docker Desktop (or PostgreSQL installed directly) and
+On Windows without Docker, follow [docs/run-on-windows.md](docs/run-on-windows.md) from top to bottom.
+
+With uv: you need [uv](https://docs.astral.sh/uv/), Docker Desktop (or PostgreSQL installed directly) and
 Ollama. Two guides walk through it step by step, Windows included:
 
 - [docs/database.md](docs/database.md): the local database
@@ -64,7 +66,7 @@ uv run alembic upgrade head
 uv run cv-agent setup-checkpointer
 ollama pull qwen3.5:4b
 uv run cv-agent doctor               # checks the database and the model
-uv run cv-agent create-user --email you@example.com --first-name Omar --last-name Q --role admin
+uv run cv-agent create-user --email you@example.com --first-name Site --last-name Admin --role admin
 uv run cv-agent serve --reload
 ```
 
@@ -181,8 +183,9 @@ key stays private.
    in the order shown on the page (at the same time if `LLM_MAX_CONCURRENCY` is raised). Each answer
    is checked against a schema; if it does not fit, the model gets one chance to fix it.
 4. **Save as it goes.** Each finished report is saved to the database and pushed to the website,
-   which shows the text while it is being written. If the server restarts mid-way, the analysis
-   continues from where it stopped.
+   which shows the text while it is being written. If the server stops mid-way, the analysis is
+   marked as failed after the restart and can be started again. With `RESUME_UNFINISHED=true` it
+   continues from where it stopped instead.
 
 ## Development
 
